@@ -42,68 +42,69 @@ type registry struct {
 	client *http.Client
 }
 
-// reference: an image as a registry is asked about it.
-type reference struct {
-	host, repository, tag, digest string
+// Reference: an image as a registry is asked about it. Two names of one image
+// in one registry read as the same Reference: `postgres:15` and
+// `docker.io/library/postgres:15`.
+type Reference struct {
+	Registry, Repository, Tag, Digest string
 }
 
-// parseReference splits an image into the registry that holds it, the
-// repository, and its tag or digest. A name with no registry is Docker Hub's,
-// and a one-part name is in Hub's library.
-func parseReference(image string) (reference, error) {
+// ParseReference splits an image into the registry that holds it, the
+// repository, and its tag and digest, each "" when image names none. A name
+// with no registry is Docker Hub's, and a one-part name there is in Hub's
+// library. Hub's images are named under docker.io and served by another host.
+func ParseReference(image string) Reference {
 	name, digest, _ := strings.Cut(image, "@")
 	first, rest, hasSlash := strings.Cut(name, "/")
-	ref := reference{digest: digest}
+	ref := Reference{Registry: "docker.io", Digest: digest}
 	if hasSlash && (strings.ContainsAny(first, ".:") || first == "localhost") {
-		ref.host, name = first, rest
-	} else {
-		ref.host = "registry-1.docker.io"
-		if !hasSlash {
+		ref.Registry, name = first, rest
+	}
+	if ref.Registry == "docker.io" {
+		ref.Registry = "registry-1.docker.io"
+		if !strings.Contains(name, "/") {
 			name = "library/" + name
 		}
 	}
 	slash := strings.LastIndex(name, "/")
 	if colon := strings.LastIndex(name, ":"); colon > slash {
-		ref.repository, ref.tag = name[:colon], name[colon+1:]
+		ref.Repository, ref.Tag = name[:colon], name[colon+1:]
 	} else {
-		ref.repository = name
+		ref.Repository = name
 	}
-	if ref.repository == "" || (ref.tag == "" && ref.digest == "") {
-		return reference{}, fmt.Errorf("%q names no tag and no digest", image)
-	}
-	return ref, nil
+	return ref
 }
 
-func (r reference) base() string {
+func (r Reference) base() string {
 	scheme := "https"
-	host := r.host
+	host := r.Registry
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") || net.ParseIP(host).IsLoopback() {
 		scheme = "http"
 	}
-	return scheme + "://" + r.host + "/v2/" + r.repository
+	return scheme + "://" + r.Registry + "/v2/" + r.Repository
 }
 
 // digest: the digest of the bytes image names. A digest in the image is
 // itself the answer; a tag is resolved by reading the manifest it names and
 // hashing what was read, so the answer is never only the registry's word.
 func (r registry) digest(image string) (string, error) {
-	ref, err := parseReference(image)
-	if err != nil {
-		return "", err
+	ref := ParseReference(image)
+	if ref.Digest != "" {
+		return ref.Digest, nil
 	}
-	if ref.digest != "" {
-		return ref.digest, nil
+	if ref.Tag == "" {
+		return "", fmt.Errorf("%q names no tag and no digest", image)
 	}
-	body, header, err := r.get(ref, "/manifests/"+ref.tag, manifestAccept)
+	body, header, err := r.get(ref, "/manifests/"+ref.Tag, manifestAccept)
 	if err != nil {
 		return "", err
 	}
 	digest := sha256Digest(body)
 	if said := header.Get("Docker-Content-Digest"); said != "" && said != digest {
-		return "", fmt.Errorf("the registry says %s is %s, and what it sent hashes to %s", ref.tag, said, digest)
+		return "", fmt.Errorf("the registry says %s is %s, and what it sent hashes to %s", ref.Tag, said, digest)
 	}
 	return digest, nil
 }
@@ -114,10 +115,7 @@ func (r registry) digest(image string) (string, error) {
 // manifests whose one layer is the bundle; each manifest names digest as its
 // subject.
 func (r registry) attestations(image, digest string) ([]verify.SignedEntity, error) {
-	ref, err := parseReference(image)
-	if err != nil {
-		return nil, err
-	}
+	ref := ParseReference(image)
 	body, _, err := r.get(ref, "/manifests/"+strings.Replace(digest, ":", "-", 1), ociIndex)
 	if errors.Is(err, errNotFound) {
 		return nil, errNoAttestation
@@ -150,7 +148,7 @@ func (r registry) attestations(image, digest string) ([]verify.SignedEntity, err
 
 // bundle reads one artifact manifest and the bundle it holds, holding each to
 // the digest it was asked for by.
-func (r registry) bundle(ref reference, manifestDigest, subject string) (*bundle.Bundle, error) {
+func (r registry) bundle(ref Reference, manifestDigest, subject string) (*bundle.Bundle, error) {
 	body, _, err := r.get(ref, "/manifests/"+manifestDigest, ociManifest)
 	if err != nil {
 		return nil, err
@@ -197,7 +195,7 @@ var errNotFound = errors.New("not found")
 
 // get reads one document of ref's repository, answering a registry's bearer
 // challenge with an anonymous token for pulling that repository.
-func (r registry) get(ref reference, path, accept string) ([]byte, http.Header, error) {
+func (r registry) get(ref Reference, path, accept string) ([]byte, http.Header, error) {
 	address := ref.base() + path
 	resp, err := r.do(address, accept, "")
 	if err != nil {
@@ -206,7 +204,7 @@ func (r registry) get(ref reference, path, accept string) ([]byte, http.Header, 
 	if resp.StatusCode == http.StatusUnauthorized {
 		challenge := resp.Header.Get("WWW-Authenticate")
 		resp.Body.Close()
-		token, err := r.token(challenge, ref.repository)
+		token, err := r.token(challenge, ref.Repository)
 		if err != nil {
 			return nil, nil, err
 		}

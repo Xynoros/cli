@@ -41,6 +41,8 @@
 //	FAKERT_PULL_FAIL         substring; pulls of matching images fail
 //	FAKERT_DAEMON_DOWN       "1": every runtime command fails XPC-style;
 //	                         `container system status` reports the apiserver down
+//	FAKERT_IMAGE_<name minus xynolog->  the image a container runs, as it was asked for;
+//	                         `inspect` says it in the runtime's own form (image.go)
 //	FAKERT_RUN_*, FAKERT_IMAGE_CMD  a run's instance, attached (runs.go)
 //
 // And by marker files in FAKERT_DIR, one runtime each:
@@ -53,6 +55,8 @@
 //	                         does not answer
 //	images-missing           images, one a line, that no runtime has: `image inspect
 //	                         <image>` and `podman image exists <image>` fail for them
+//	images-moved             images, one a line, whose tag has moved: `image inspect` says
+//	                         another image than a container started from it runs
 //
 // A detached `run -d ... -p A:B` spawns this binary in __serve mode listening
 // on every published host port: it answers the routes that container serves,
@@ -1264,8 +1268,8 @@ func runtimeCmd(base string, args []string) {
 			pull(args[len(args)-1])
 			return
 		}
-		if len(args) == 3 && (args[1] == "inspect" || base == "podman" && args[1] == "exists") && imageMissing(args[2]) {
-			fmt.Fprintf(os.Stderr, "Error: no such image: %s\n", args[2])
+		if len(args) >= 3 && (args[1] == "inspect" || base == "podman" && args[1] == "exists") && imageMissing(args[len(args)-1]) {
+			fmt.Fprintf(os.Stderr, "Error: no such image: %s\n", args[len(args)-1])
 			os.Exit(1)
 		}
 		if len(args) == 3 && (args[1] == "inspect" && base != "container" || base == "podman" && args[1] == "exists") {
@@ -1386,14 +1390,13 @@ func runtimeCmd(base string, args []string) {
 			// docker/podman status form: inspect -f {{.State.Status}} <name>
 			fmt.Println(state)
 		case base == "container":
-			// FAKERT_IMAGE_<name minus xynolog-> scripts the image reference
-			// the container reports (a shared container's keep-if-current
-			// check reads it).
-			img := os.Getenv("FAKERT_IMAGE_" + strings.TrimPrefix(name, "xynolog-"))
-			fmt.Printf(`[{"configuration":{"initProcess":{"environment":[]},"image":{"reference":%q}},"status":%q}]`+"\n", img, state)
+			image := containerImage(base, name)
+			fmt.Printf(`[{"configuration":{"initProcess":{"environment":[]},"image":{"reference":%q,"descriptor":{"digest":%q}}},"status":%q}]`+"\n",
+				image.reference, image.id, state)
 		default:
 			// docker/podman full form: inspect <name>
-			fmt.Printf(`[{"Config":{"Env":[]},"State":{"Status":%q}}]`+"\n", state)
+			image := containerImage(base, name)
+			fmt.Printf(`[{"Config":{"Env":[],"Image":%q},"Image":%q,"State":{"Status":%q}}]`+"\n", image.reference, image.id, state)
 		}
 	case "run":
 		if slices.Contains(args, "--cidfile") {

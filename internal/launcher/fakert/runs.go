@@ -375,13 +375,20 @@ func imageCmd(img string) []string {
 // imageInspect: `image inspect`, in base's shape.
 func imageInspect(base string, args []string) {
 	img := args[len(args)-1]
+	here := imageHere(base, img)
 	config := map[string]any{"Cmd": imageCmd(img), "Env": []string{"PATH=" + imagePATH}, "User": "xynolog"}
-	var out any = config
-	if base == "container" {
-		out = []any{map[string]any{"name": img, "variants": []any{
+	var out any
+	switch {
+	case base == "container":
+		out = []any{map[string]any{"name": here.reference, "index": map[string]any{"digest": here.id}, "variants": []any{
 			map[string]any{"config": map[string]any{"os": "linux", "architecture": runtime.GOARCH, "config": config}},
 		}}}
-	} else if len(args) != 5 || args[2] != "--format" || args[3] != "{{json .Config}}" {
+	case len(args) == 5 && args[2] == "--format" && args[3] == "{{json .Config}}":
+		out = config
+	case len(args) == 5 && args[2] == "-f" && args[3] == "{{.Id}}":
+		fmt.Println(here.id)
+		return
+	default:
 		fmt.Fprintf(os.Stderr, "fakert image inspect: unscripted %v\n", args)
 		os.Exit(64)
 	}
