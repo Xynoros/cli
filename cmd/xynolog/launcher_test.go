@@ -11482,7 +11482,8 @@ func limitsReply(workers ...string) string {
 }
 
 func reportedEngine(provider, model, limits string) string {
-	return fmt.Sprintf(`{"id":"w-%[2]s","accepts":[{"jobType":"mark","params":{"motivation":"highlighting"}}],"engine":{"provider":"%[1]s","model":"%[2]s"},"limits":%[3]s}`, provider, model, limits)
+	worker := strings.NewReplacer(":", "-", ".", "-").Replace(model) // an id has neither
+	return fmt.Sprintf(`{"id":"%s","accepts":[{"jobType":"mark","params":{"motivation":"highlighting"}}],"engine":{"provider":"%s","model":"%s"},"limits":%s}`, worker, provider, model, limits)
 }
 
 func TestStatusShowsPlatformCeilings(t *testing.T) {
