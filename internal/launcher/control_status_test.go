@@ -184,10 +184,10 @@ func TestARunForgetsTheContainerItReplaced(t *testing.T) {
 		{"a run that failed", harness.Says{Exit: 125}, recorded},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			t.Setenv("XDG_STATE_HOME", t.TempDir())
 			shim := t.TempDir()
 			harness.StandIn(t, shim, "podman", c.says)
 			t.Setenv("PATH", shim)
+			harness.Home(t)
 			before := recorded
 			saveShared(&before)
 			x := &liveExec{u: NewUI(true), rt: "podman"}
