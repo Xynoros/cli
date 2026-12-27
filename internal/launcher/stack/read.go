@@ -15,7 +15,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -134,7 +136,7 @@ func check(kindName string, text []byte) ([]Refusal, []byte, error) {
 
 // compiledSchemas: the compiler holding every schema file, and each kind's
 // schema compiled from it. The compiler compiles a schema within a file on
-// demand (propertyNamesPlace), one at a time.
+// demand (fieldsOf, propertyNamesPlace), one at a time.
 type compiledSchemas struct {
 	kinds map[string]*jsonschema.Schema
 	mu    sync.Mutex
@@ -200,8 +202,13 @@ func refusalsOf(root *jsonschema.ValidationError, document *yaml.Node, instance 
 		location := e.InstanceLocation
 		switch k := e.ErrorKind.(type) {
 		case *kind.AdditionalProperties:
+			fields, err := fieldsOf(e.SchemaURL)
+			if err != nil {
+				unplaced = errors.Join(unplaced, err)
+				return
+			}
 			for _, field := range k.Properties {
-				add(append(append([]string{}, location...), field), "unknown-field", fmt.Sprintf("%q is no field of this document", field))
+				add(append(append([]string{}, location...), field), "unknown-field", fmt.Sprintf("%q is no field here. Fields here: %s", field, fields))
 			}
 		case *kind.Required:
 			for _, field := range k.Missing {
@@ -242,6 +249,27 @@ func refusalsOf(root *jsonschema.ValidationError, document *yaml.Node, instance 
 		return nil, unplaced
 	}
 	return refusals, nil
+}
+
+// fieldsOf: the fields the object schema at url has, for a refusal of one it
+// doesn't have.
+func fieldsOf(url string) (string, error) {
+	schemas, err := compiled()
+	if err != nil {
+		return "", err
+	}
+	schema, err := schemas.compile(url)
+	if err != nil {
+		return "", err
+	}
+	if len(schema.Properties) == 0 {
+		return "none", nil
+	}
+	var fields []string
+	for _, field := range slices.Sorted(maps.Keys(schema.Properties)) {
+		fields = append(fields, strconv.Quote(field))
+	}
+	return strings.Join(fields, ", "), nil
 }
 
 // propertyNamesPlace: the object a propertyNames refusal of name is made in.
