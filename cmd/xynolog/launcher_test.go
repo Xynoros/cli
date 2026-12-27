@@ -8141,6 +8141,46 @@ func TestStartOfAKnowledgeBaseThatNamesNoEngineBoot(t *testing.T) {
 	mustContain(t, "stop argv", strings.TrimPrefix(s.argv(t), before), "stop xynolog-worker")
 }
 
+// An older launcher ran no worker for such a knowledge base, and recorded its
+// stack so. Until that stack is started again, logs refuses it for its worker
+// and follows nothing, while each service that runs is followed by name. A
+// start records the worker, and logs follows it with the rest.
+func TestLogsOfAStackRecordedWithoutAWorker(t *testing.T) {
+	s := newScenario(t, "container")
+	writeDocument(t, s, "inference/no-engine.yaml", noJobEngines)
+	if err := os.MkdirAll(filepath.Dir(statePathFor(s.home)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	record := `{"schema":3,"stacks":{` + s.localRecord("container", `"services":{
+		"gateway":{"container":"xynolog-example.github.io-test-kb-gateway","id":"fid-xynolog-example.github.io-test-kb-gateway","provided":"launcher","startedAt":"2026-07-19T00:00:00Z"},
+		"worker":{"provided":"none","startedAt":"2026-07-19T00:00:00Z"}}`) + `}}`
+	if err := os.WriteFile(statePathFor(s.home), []byte(record), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	stdout, stderr, code := s.run(t, "logs")
+	if code != 1 {
+		t.Errorf("logs: exit %d, want 1\nstdout:\n%s", code, stdout)
+	}
+	mustContain(t, "logs stderr", stderr, "worker is not referenced by the running stack's config — nothing to follow.")
+	mustNotContain(t, "logs argv", s.argv(t), "logs --follow")
+
+	if stdout, stderr, code := s.run(t, "logs", "--service", "gateway"); code != 0 {
+		t.Errorf("logs --service gateway: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	mustContain(t, "logs --service gateway argv", s.argv(t), "logs --follow fid-xynolog-example.github.io-test-kb-gateway")
+
+	if stdout, stderr, code := s.run(t, "start", "--config", "no-engine"); code != 0 {
+		t.Fatalf("start: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	before := s.argv(t)
+	stdout, stderr, code = s.run(t, "logs")
+	if code != 0 {
+		t.Fatalf("logs after the start: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	mustContain(t, "logs argv after the start", strings.TrimPrefix(s.argv(t), before), "logs --follow fid-xynolog-worker", "logs --follow fid-xynolog-example.github.io-test-kb-gateway")
+}
+
 // The plan of that start is the start: the worker's document, pull, port,
 // container and health wait are in it.
 func TestStartOfAKnowledgeBaseThatNamesNoEngineDryRun(t *testing.T) {
