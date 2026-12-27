@@ -136,7 +136,7 @@ func attachedRun(args []string) {
 			if src, ok := strings.CutSuffix(v, ":ro"); ok && strings.LastIndex(src, ":") > 0 {
 				document = src[:strings.LastIndex(src, ":")]
 			}
-		case "--user", "--memory", "--publish":
+		case "--user", "--cap-drop", "--memory", "--publish":
 		default:
 			fmt.Fprintf(os.Stderr, "fakert run: unscripted flag %s in an attached run\n", a)
 			os.Exit(64)

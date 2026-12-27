@@ -956,6 +956,39 @@ func TestStartOptsEveryServiceIntoSupervision(t *testing.T) {
 	}
 }
 
+// Each of our own images is started on Docker with no capability. The others
+// are other people's, and are started with what their runtime gives them.
+func TestStartGivesOurOwnImagesNoCapabilityOnDocker(t *testing.T) {
+	for rt, none := range map[string]bool{"container": false, "docker": true, "podman": false} {
+		t.Run(rt, func(t *testing.T) {
+			s := newScenario(t, "container", "docker", "podman")
+			s.extraEnv = append(s.extraEnv, "FAKERT_NSLOOKUP=ok")
+			stdout, stderr, code := s.run(t, "start", "--runtime", rt)
+			if code != 0 {
+				t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+			}
+			ours, others := 0, 0
+			for _, line := range strings.Split(s.argv(t), "\n") {
+				if !strings.HasPrefix(line, rt+" run ") {
+					continue
+				}
+				own := strings.Contains(line, " ghcr.io/xynolog/")
+				if own {
+					ours++
+				} else {
+					others++
+				}
+				if has := strings.Contains(line, " --cap-drop ALL "); has != (own && none) {
+					t.Errorf("started with no capability: %v, want %v:\n%s", has, own && none, line)
+				}
+			}
+			if ours == 0 || others == 0 {
+				t.Fatalf("%d of our own images and %d of others were started, so this proved nothing", ours, others)
+			}
+		})
+	}
+}
+
 func TestStartDaemonDownAdvisesSystemStart(t *testing.T) {
 	s := newScenario(t, "container")
 	// The Apple container apiserver is down: the first command that NEEDS
