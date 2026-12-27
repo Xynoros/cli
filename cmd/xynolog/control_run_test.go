@@ -513,6 +513,7 @@ func TestRunCommandIsTheInstance(t *testing.T) {
 	if v, ok := s.containerEnv(t, container, "SMELTER_TOKEN"); !ok || v != secret {
 		t.Errorf("the instance's SMELTER_TOKEN is %q (%v), want the command's own", v, ok)
 	}
+	mustContain(t, "the run on Docker, which has no capability", log, "docker run --name "+container+" --cap-drop ALL ")
 	if !regexp.MustCompile(`docker run --name ` + regexp.QuoteMeta(container) + ` .* --publish 9124:9124 .*/usr/local/bin/xynolog-smelter --verbose\n`).MatchString(log) {
 		t.Errorf("the run does not publish 9124 or give the program --verbose alone:\n%s", log)
 	}

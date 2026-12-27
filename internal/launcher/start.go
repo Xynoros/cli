@@ -904,7 +904,7 @@ const kbMountTarget = "/kb"
 // administers the realm itself, so none sits in the container's inspectable
 // env.
 func gatewayArgs(key string, stage string, e exposure, clientSecret, jwt, img, mem string, port int, userEnv, otel []string, state ...string) []string {
-	a := []string{"run", "-d", "--name", roleContainer("gateway", key)} // no --rm: see providedRunArgs
+	a := ownImageRun(e.rt, roleContainer("gateway", key))
 	a = append(a, e.publish("--publish", "gateway", port, port)...)
 	a = append(a, "--memory", mem,
 		"--volume", stage+"/"+gatewayDocumentFile+":"+gatewayDocumentTarget+":ro")
@@ -922,6 +922,27 @@ func gatewayArgs(key string, stage string, e exposure, clientSecret, jwt, img, m
 		"--env", "JWT_SECRET="+jwt)
 	a = append(a, superviseEnv()...)
 	return append(a, img)
+}
+
+// ownImageRun: how the `run` of a container of one of our own images begins:
+// its name, and no capability (withoutCapabilities). No --rm: see
+// providedRunArgs.
+func ownImageRun(rt, name string) []string {
+	return append([]string{"run", "-d", "--name", name}, withoutCapabilities(rt)...)
+}
+
+// withoutCapabilities: the `run` arguments that have Docker start a container
+// of one of our own images with no capability. Each runs as a user of its own
+// and needs none. With none, Linux keeps what the runtime starts in the
+// container from a program that opens somebody else's file there (images'
+// packages/rust/bounded-program). Podman needs no telling (measured on 4.9.3
+// and 5.7.0, as root and without), and Apple container is given nothing. The
+// other images are other people's, and start with what their runtime gives them.
+func withoutCapabilities(rt string) []string {
+	if rt == "docker" {
+		return []string{"--cap-drop", "ALL"}
+	}
+	return nil
 }
 
 // superviseEnv is the per-run supervision opt-in: boot.sh wraps the image
@@ -947,8 +968,7 @@ func superviseEnv() []string {
 // service account at the issuer, and admits callers by verifying theirs (the
 // same fact the gateway's event read from it relies on).
 func archivistArgs(key string, kbRoot, stage string, e exposure, port int, clientSecret, img, mem string, userEnv, otel []string, state ...string) []string {
-	a := []string{"run", "-d", "--name", roleContainer("archivist", key), // no --rm: see providedRunArgs
-		"--memory", mem}
+	a := append(ownImageRun(e.rt, roleContainer("archivist", key)), "--memory", mem)
 	a = append(a, e.publish("--publish", "archivist", port, xynologDescriptor("archivist").ports[0].port)...)
 	a = append(a, "--volume", kbRoot+":"+kbMountTarget,
 		"--volume", stage+"/"+archivistDocumentFile+":"+archivistDocumentTarget+":ro")
@@ -978,8 +998,7 @@ func archivistArgs(key string, kbRoot, stage string, e exposure, port int, clien
 // (vectorsTokenEnv). It keeps the issuer's host entry, because it signs in at
 // the issuer by name. No JWT_SECRET: it signs nothing. Nothing dials it.
 func librarianArgs(key string, stage string, e exposure, port int, clientSecret, img, mem string, userEnv, otel, vectorsEnv []string, state ...string) []string {
-	a := []string{"run", "-d", "--name", roleContainer("librarian", key), // no --rm: see providedRunArgs
-		"--memory", mem}
+	a := append(ownImageRun(e.rt, roleContainer("librarian", key)), "--memory", mem)
 	a = append(a, e.publish("--publish", "librarian", port, xynologDescriptor("librarian").ports[0].port)...)
 	a = append(a, "--volume", stage+"/"+librarianDocumentFile+":"+librarianDocumentTarget+":ro")
 	a = append(a, state...)
@@ -1004,8 +1023,7 @@ func librarianArgs(key string, stage string, e exposure, port int, clientSecret,
 // carries every address already. It keeps the issuer's host entry, because it
 // signs in at the issuer by name.
 func dispatcherArgs(key string, stage string, e exposure, port int, clientSecret, img, mem string, userEnv, otel []string) []string {
-	a := []string{"run", "-d", "--name", roleContainer("dispatcher", key), // no --rm: see providedRunArgs
-		"--memory", mem}
+	a := append(ownImageRun(e.rt, roleContainer("dispatcher", key)), "--memory", mem)
 	a = append(a, e.publish("--publish", "dispatcher", port, xynologDescriptor("dispatcher").ports[0].port)...)
 	a = append(a, "--volume", stage+"/"+dispatcherDocumentFile+":"+dispatcherDocumentTarget+":ro")
 	a = append(a, userEnv...)
@@ -1030,8 +1048,7 @@ func dispatcherArgs(key string, stage string, e exposure, port int, clientSecret
 // entry, because it signs in at a local knowledge base's issuer by name.
 func workerArgs(document string, e exposure, clientKey, img, mem string, userEnv, otel []string) []string {
 	port := xynologDescriptor("worker").ports[0].port
-	a := []string{"run", "-d", "--name", sharedContainer("worker"), // no --rm: see providedRunArgs
-		"--memory", mem}
+	a := append(ownImageRun(e.rt, sharedContainer("worker")), "--memory", mem)
 	a = append(a, e.publish("--publish", "worker", port, port)...)
 	a = append(a, "--volume", document+":"+workerDocumentTarget+":ro")
 	a = append(a, userEnv...)
@@ -1058,8 +1075,7 @@ func workerArgs(document string, e exposure, clientKey, img, mem string, userEnv
 // token to a Qdrant the launcher runs is vectorsEnv (vectorsTokenEnv). It
 // keeps the issuer's host entry, because it signs in at the issuer by name.
 func smelterArgs(key string, stage string, e exposure, port int, clientSecret, img, mem string, userEnv, otel, vectorsEnv []string) []string {
-	a := []string{"run", "-d", "--name", roleContainer("smelter", key), // no --rm: see providedRunArgs
-		"--memory", mem}
+	a := append(ownImageRun(e.rt, roleContainer("smelter", key)), "--memory", mem)
 	a = append(a, e.publish("--publish", "smelter", port, xynologDescriptor("smelter").ports[0].port)...)
 	a = append(a, "--volume", stage+"/"+smelterDocumentFile+":"+smelterDocumentTarget+":ro")
 	a = append(a, userEnv...)
@@ -1085,8 +1101,7 @@ func smelterArgs(key string, stage string, e exposure, port int, clientSecret, i
 // own for a Neo4j it runs), which arrives among the user's. It keeps the
 // issuer's host entry, because it signs in at the issuer by name.
 func weaverArgs(key string, stage string, e exposure, port int, clientSecret, img, mem string, userEnv, otel []string) []string {
-	a := []string{"run", "-d", "--name", roleContainer("weaver", key), // no --rm: see providedRunArgs
-		"--memory", mem}
+	a := append(ownImageRun(e.rt, roleContainer("weaver", key)), "--memory", mem)
 	a = append(a, e.publish("--publish", "weaver", port, xynologDescriptor("weaver").ports[0].port)...)
 	a = append(a, "--volume", stage+"/"+weaverDocumentFile+":"+weaverDocumentTarget+":ro")
 	a = append(a, userEnv...)

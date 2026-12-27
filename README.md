@@ -1018,6 +1018,15 @@ cannot know what else the host is doing. On docker/podman the sum is quiet by
 design: caps are not reservations there, and the runtime's own VM setting is
 the real budget.
 
+### No capabilities on Docker
+
+Xynolog's own services run as a user of their own and need nothing of root's.
+So on Docker the launcher starts each with `--cap-drop ALL`: a PDF that takes
+over the program that reads it is then kept away from the other programs in the
+container. Podman does this without being told. The databases, the identity
+provider and the telemetry containers are other people's images, and start as
+their makers mean them to.
+
 ### Keeping services alive
 
 `xynolog start` exits once the stack is up, so nothing outside a container is

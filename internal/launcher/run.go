@@ -302,13 +302,15 @@ func runEnvironment(u *UI, spec runSpec, image imageRun) (string, bool) {
 }
 
 // runArgs: the runtime's `run` of spec's instance, attached: its container
-// named and labelled for its target, its identifier written to cidfile, the
-// launcher's own user, the documents' memory ceiling, its document mounted
-// read-only, each mount and each of PATH's first directories read-write at
-// its own path, its variables from envFile, each port published on the host
-// address, and the image's program given args in place of its own.
+// named, given no capability and labelled for its target, its identifier
+// written to cidfile, the launcher's own user, the documents' memory ceiling,
+// its document mounted read-only, each mount and each of PATH's first
+// directories read-write at its own path, its variables from envFile, each
+// port published on the host address, and the image's program given args in
+// place of its own.
 func runArgs(rt, key, container, cidfile, memory string, spec runSpec, image string, run imageRun, document, envFile, addr string) []string {
-	a := []string{"run", "--name", container, "--cidfile", cidfile, "--label", runLabel + "=" + key}
+	a := append([]string{"run", "--name", container}, withoutCapabilities(rt)...)
+	a = append(a, "--cidfile", cidfile, "--label", runLabel+"="+key)
 	a = append(a, runAsLauncher()...)
 	if memory != "" {
 		a = append(a, "--memory", memory)
