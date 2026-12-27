@@ -108,7 +108,7 @@ func TestYieldDelegateGathersCreatesAndFollowsItsJobInProcess(t *testing.T) {
 		t.Fatalf("created %d jobs, want one", len(creates))
 	}
 	asked := string(creates[0].Payload)
-	harness.MustContainAll(t, "job:create", asked, `"jobType":"yield"`, `"storageUri":"file://generated/out.md"`, `"title":"Derived"`, `"task":"summary"`, `"context"`, `"@id":"res-src"`)
+	harness.MustContainAll(t, "job:create", asked, `"jobType":"yield"`, `"yields":"resource"`, `"storageUri":"file://generated/out.md"`, `"title":"Derived"`, `"task":"summary"`, `"context"`, `"@id":"res-src"`)
 	// The dispatcher derives the job's resource from its context's focus: the command names none.
 	var command map[string]json.RawMessage
 	if err := json.Unmarshal(creates[0].Payload, &command); err != nil {
@@ -172,4 +172,18 @@ func TestYieldDelegateReportsAJobThatFailsInProcess(t *testing.T) {
 		t.Fatalf("a failed job must fail the command\n%s", out)
 	}
 	harness.MustContainAll(t, "failure", out, "Generation failed", "model refused")
+}
+
+// The job was asked for a resource, so one that says what became of a text
+// made nothing the caller asked for: the command fails.
+func TestYieldDelegateFailsWhenItsJobYieldedAText(t *testing.T) {
+	fake, restore := withFake(t)
+	defer restore()
+	text := jobEnd(t, bus.JobComplete.Channel(), map[string]any{"result": map[string]any{"anchoredText": "added", "contentChecksum": strings.Repeat("a", 64)}})
+
+	code, out := delegated(t, fake, text)
+	if code == 0 {
+		t.Fatalf("a job that made a text, and no resource, and the command succeeded\n%s", out)
+	}
+	harness.MustContainAll(t, "failure", out, "Job job-1 completed with what became of a text (added)", "asked for a resource")
 }

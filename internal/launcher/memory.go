@@ -51,22 +51,17 @@ func memCeilingGB(m string) float64 {
 }
 
 // startCeilingsGB sums the --memory ceilings THIS start will actually
-// request. The list mirrors the flow: the stack's services the plan runs, at
-// the ceilings their documents state (launchPlan.Memory), the worker at its
-// document's when its list serves a knowledge base, and the collector; the
-// daemons the launcher runs at the ceilings theirs state; traces and metrics
-// ride --observe. The shared Ollama is not counted: it is the host's when the
+// request. The list mirrors the flow: the stack's services, at the ceilings
+// their documents state (launchPlan.Memory), the worker at its document's, and
+// the collector; the daemons the launcher runs at the ceilings theirs state;
+// traces and metrics ride --observe. The shared Ollama is not counted: it is the host's when the
 // host has one, and only a fallback container when it does not.
 func startCeilingsGB(plan *launchPlan, opts startOptions) float64 {
 	sum := 0.0
 	for _, svc := range stackServices {
-		if plan.runs(svc) {
-			sum += memCeilingGB(plan.Memory[svc])
-		}
+		sum += memCeilingGB(plan.Memory[svc])
 	}
-	if plan.workerRuns() {
-		sum += memCeilingGB(plan.Memory["worker"])
-	}
+	sum += memCeilingGB(plan.Memory["worker"])
 	// The collector runs on every start too, but it is not one of ours:
 	// --no-observe declines the backends, never the collector.
 	sum += memCeilingGB(descriptorFor("collector", "otel").mem)

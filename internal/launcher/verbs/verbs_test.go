@@ -351,7 +351,7 @@ func TestGatherAnnotationUsesTheStreamingOperationInProcess(t *testing.T) {
 // Each verb that takes ids sends one given after "--" as it was given.
 func TestAnIdAfterDoubleDashIsSentAsGiven(t *testing.T) {
 	var generation []string
-	for _, param := range readSpecSchema(t, "GenerationJobRequest.json").Required {
+	for _, param := range requiredOfTheCaller(t) {
 		generation = append(generation, yieldJobFlags.flagOf(param), "given")
 	}
 	for _, id := range []string{"-BA3nvXTk3ybl1Qmp_3zZ", "--U7e91g4-lXp-zRMg9qr", "--json"} {
@@ -459,7 +459,7 @@ func TestEachVerbsHelpShowsHowIdsAreGiven(t *testing.T) {
 // option filled.
 func TestAnIdIsGivenByItsOptionOrBare(t *testing.T) {
 	var generation []string
-	for _, param := range readSpecSchema(t, "GenerationJobRequest.json").Required {
+	for _, param := range requiredOfTheCaller(t) {
 		generation = append(generation, yieldJobFlags.flagOf(param), "given")
 	}
 	ann := "-BA3nvXTk3ybl1Qmp_3zZ"

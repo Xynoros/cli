@@ -163,6 +163,41 @@ func TestMCPADelegationAnswersItsCompletionAndACancelledCallCancelsItsJob(t *tes
 	})
 }
 
+// yield_generate's job says that it yields a resource: the caller, whose
+// tool has no such argument, does not.
+func TestMCPAGenerationsJobYieldsAResource(t *testing.T) {
+	cs, fake, _ := mcpFixture(t)
+	fake.QueueReply(bus.GatherRequested.Request().Channel(), gatheredSource)
+	fake.QueueReply(creating, json.RawMessage(`{"jobId":"job-1"}`))
+	answered := make(chan string, 1)
+	go func() {
+		result, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "yield_generate", Arguments: map[string]any{
+			"resourceId": "res-1", "annotationId": "ann-1", "title": "Derived", "storageUri": "file://generated/out.md"}})
+		if err != nil {
+			answered <- err.Error()
+			return
+		}
+		answered <- said(result)
+	}()
+	if !within(func() bool { return len(requestsOf(fake, creating)) > 0 }) {
+		select {
+		case text := <-answered:
+			t.Fatalf("the job was never created:\n%s", text)
+		default:
+			t.Fatal("the job was never created")
+		}
+	}
+	if asked := string(requestsOf(fake, creating)[0].Payload); !strings.Contains(asked, `"yields":"resource"`) {
+		t.Errorf("the job does not say what it yields:\n%s", asked)
+	}
+	fake.Deliver(jobEnd(t, bus.JobComplete.Channel(), map[string]any{"result": map[string]any{"resourceId": "res-new", "resourceName": "Derived", "truncated": false, "citations": 0, "citationsDropped": 0}}))
+	select {
+	case <-answered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("yield_generate did not answer its job's completion")
+	}
+}
+
 // markJobEnd is a frame of job-1's lifecycle, a mark job's on res-1.
 func markJobEnd(t *testing.T, channel bus.Channel) xynolog.Frame {
 	t.Helper()

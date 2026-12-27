@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -181,6 +182,7 @@ options:
 		// What the job is asked to make is read before anything is gathered:
 		// a job the gateway would refuse is refused here, before the caller
 		// has paid for a gather.
+		maps.Copy(given, yieldJobStates)
 		var request api.GenerationJobRequest
 		if err := jobParams(given, yieldJobFlags, &request, "--delegate"); err != nil {
 			u.Fail("%v", err)
@@ -375,9 +377,14 @@ var yieldJobFlags = jobFlags{
 	"--structure":   {"structure", flagText},
 }
 
+// yieldJobStates: the parameters of a delegated yield's job that no caller
+// gives, since the command says them: its job yields a resource.
+var yieldJobStates = map[string]any{"yields": api.GenerationJobRequestYieldsResource}
+
 // yieldJobResults: what a `yield` job reports.
 var yieldJobResults = resultMembers[api.YieldJobResult]{
 	{api.YieldJobDone{}, "the resource a yield job made"},
+	{api.AnchoredTextJobDone{}, "what became of the text a yield job made"},
 	declinedResult,
 }
 
@@ -436,6 +443,9 @@ func runYieldDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.Res
 	result, err := jobResult(done.Result, yieldJobResults)
 	if err != nil {
 		return d.resultFail(u, done.JobId, err)
+	}
+	if text, isText := result.(api.AnchoredTextJobDone); isText {
+		return d.resultFail(u, done.JobId, fmt.Errorf("what became of a text (%s), and it was asked for a resource", text.AnchoredText))
 	}
 	declined, isDecline := result.(api.JobDeclined)
 	if asJSON {

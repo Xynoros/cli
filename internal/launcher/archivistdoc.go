@@ -24,10 +24,6 @@ const archivistDocumentFile = "archivist.json"
 // holds the two together.
 const archivistDocumentTarget = "/etc/xynolog/archivist.json"
 
-// anchoredTextTarget: where the anchored-text store is mounted in the
-// Archivist, the one container that holds it.
-const anchoredTextTarget = "/anchored-text"
-
 // stateHomeTarget: where the Archivist's state volume is mounted, and where
 // the gateway and the Librarian each mount a store of their own: a service's
 // supervisor keeps its events log under it. The Archivist's document names it.
@@ -50,7 +46,7 @@ func jsonName(field reflect.StructField) string {
 // engineJob: a job the generated engines' `jobs` can give an engine.
 type engineJob struct {
 	// name: the job as a job description keys it, which is its place in the
-	// engines' `jobs`: "mark.tagging", "yield".
+	// engines' `jobs`: "mark.tagging", "yield.resource".
 	name string
 	// at: the field holding its engine, from the engines' `jobs` down.
 	at []int
@@ -117,7 +113,6 @@ func archivistDocument(p placement) ([]byte, error) {
 	doc.Identity.Issuer = p.issuer()
 	doc.Root = kbMountTarget
 	doc.StateHome = stateHomeTarget
-	doc.AnchoredTextDir = anchoredTextTarget
 	doc.Engines = p.st.Inference.Spec.Engines
 	doc.Port = xynologDescriptor("archivist").ports[0].port
 	doc.SkipRebuild = false

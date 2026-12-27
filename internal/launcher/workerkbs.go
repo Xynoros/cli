@@ -1,9 +1,8 @@
 package launcher
 
 // workerkbs.go — the knowledge bases the one shared worker serves. A
-// local knowledge base's start puts its entry on the list when one of its
-// jobs has an engine, as that start places it, and takes it off when none
-// does (flowWorker). A knowledge base someone else runs is added by `xynolog
+// local knowledge base's start puts its entry on the list, as that start
+// places it (flowWorker). A knowledge base someone else runs is added by `xynolog
 // worker kb add`, from what its operator printed on granting this machine's
 // key (`xynolog identity grant`), and is offered the engines of the local
 // knowledge base it was added from. The list is kept shared, beside
@@ -19,10 +18,15 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
+	"strings"
+	"sync"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/schematexts"
 )
 
 // workerListFile: where the list is kept, under sharedStateDir.
@@ -33,10 +37,35 @@ const workerListFile = "worker-knowledge-bases.json"
 type workerList struct {
 	// Local: each local knowledge base's entry in the worker's document, as
 	// its last start placed it.
-	Local []api.WorkerKnowledgeBaseConfig `json:"local"`
+	Local []api.WorkerKnowledgeBaseConfig
 	// Added: each knowledge base someone else runs.
-	Added []addedKB `json:"added"`
+	Added []addedKB
+	// Outdated: the local knowledge bases whose entry is none the worker takes
+	// (loadWorkerList), by their domains. Such an entry is not kept again.
+	Outdated []string
 }
+
+// workerListDocument: the list as its file holds it, each local entry as the
+// launcher that wrote it did.
+type workerListDocument struct {
+	Local []json.RawMessage `json:"local"`
+	Added []addedKB         `json:"added"`
+}
+
+// workerEntrySchema: the schema of a knowledge base's entry in the worker's
+// document, which the worker holds each to.
+var workerEntrySchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
+	const id = "xynolog:service-schemas"
+	document, err := jsonschema.UnmarshalJSON(strings.NewReader(schematexts.ServiceSchemas))
+	if err != nil {
+		return nil, err
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource(id, document); err != nil {
+		return nil, err
+	}
+	return compiler.Compile(id + "#/definitions/" + reflect.TypeFor[api.WorkerKnowledgeBaseConfig]().Name())
+})
 
 // addedKB: a knowledge base someone else runs, on the shared worker's
 // list — its entry in the worker's document but for its engines, which are
@@ -72,8 +101,15 @@ func workerListPath() string {
 // without a home, where nothing can have been. A file that cannot be read,
 // or holds anything but the list, is refused, naming it: never read as
 // empty, which would start a worker serving less than its list.
+//
+// The worker refuses a document whole for one entry that is not to its schema,
+// and another launcher may have written an entry to another. So each local
+// entry is held to the schema here, and one that is not is Outdated: its
+// knowledge base goes unserved until a start of it writes its entry again, and
+// every other is served.
 func loadWorkerList() (workerList, error) {
 	var list workerList
+	var kept workerListDocument
 	p := workerListPath()
 	if p == "" {
 		return list, nil
@@ -87,10 +123,58 @@ func loadWorkerList() (workerList, error) {
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&list); err != nil {
-		return workerList{}, fmt.Errorf("%s does not hold the knowledge bases the shared worker serves: %v", p, err)
+	if err := dec.Decode(&kept); err != nil {
+		return list, fmt.Errorf("%s does not hold the knowledge bases the shared worker serves: %v", p, err)
+	}
+	list.Added = kept.Added
+	for _, written := range kept.Local {
+		var of struct {
+			Domain string `json:"domain"`
+		}
+		if err := json.Unmarshal(written, &of); err != nil || of.Domain == "" {
+			return workerList{}, fmt.Errorf("%s does not hold the knowledge bases the shared worker serves: an entry names none", p)
+		}
+		taken, err := toWorkerEntrySchema(written)
+		if err != nil {
+			return workerList{}, err
+		}
+		if !taken {
+			list.Outdated = append(list.Outdated, of.Domain)
+			continue
+		}
+		var entry api.WorkerKnowledgeBaseConfig
+		if err := json.Unmarshal(written, &entry); err != nil {
+			return workerList{}, err
+		}
+		list.Local = append(list.Local, entry)
 	}
 	return list, nil
+}
+
+// toWorkerEntrySchema: whether entry is to the schema the worker holds each
+// knowledge base's to.
+func toWorkerEntrySchema(entry []byte) (bool, error) {
+	schema, err := workerEntrySchema()
+	if err != nil {
+		return false, err
+	}
+	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(entry))
+	if err != nil {
+		return false, err
+	}
+	err = schema.Validate(instance)
+	var refused *jsonschema.ValidationError
+	if errors.As(err, &refused) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// outdatedEntry: what is said of the local knowledge base at domain when its
+// entry is Outdated, and what puts it right.
+func outdatedEntry(domain string) (said, then string) {
+	return domain + " goes unserved: what its last start kept for the worker is in a form this xynolog does not read",
+		"(its next start writes it again)"
 }
 
 // saveWorkerList keeps list, each kind in the order of its domains,
@@ -109,7 +193,15 @@ func saveWorkerList(list workerList) error {
 	}
 	sort.Slice(list.Local, func(i, j int) bool { return list.Local[i].Domain < list.Local[j].Domain })
 	sort.Slice(list.Added, func(i, j int) bool { return list.Added[i].Domain < list.Added[j].Domain })
-	b, err := json.MarshalIndent(list, "", "  ")
+	kept := workerListDocument{Local: make([]json.RawMessage, len(list.Local)), Added: list.Added}
+	for i, entry := range list.Local {
+		written, err := json.Marshal(entry)
+		if err != nil {
+			return err
+		}
+		kept.Local[i] = written
+	}
+	b, err := json.MarshalIndent(kept, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -136,6 +228,7 @@ func (l *workerList) put(entry api.WorkerKnowledgeBaseConfig) {
 
 // take takes the local knowledge base of domain off the list.
 func (l *workerList) take(domain string) {
+	l.Outdated = slices.DeleteFunc(l.Outdated, func(d string) bool { return d == domain })
 	l.Local = slices.DeleteFunc(l.Local, func(e api.WorkerKnowledgeBaseConfig) bool { return e.Domain == domain })
 }
 
@@ -229,10 +322,8 @@ func planWorkerServing(domain string, gatewayPort int) (workerServing, error) {
 // name the variable name, and whether there is one.
 func (s workerServing) keyNamer(name string) (string, bool) {
 	for _, kb := range s.others.Local {
-		for _, e := range kb.Engines {
-			if e.ApiKeyEnv != nil && *e.ApiKeyEnv == name {
-				return kb.Domain, true
-			}
+		if contains(keysNamed(kb), name) {
+			return kb.Domain, true
 		}
 	}
 	return "", false

@@ -137,37 +137,6 @@ var stateStores = map[string]stateStoreSpec{
 		projection: true,
 		owner:      "graph",
 	},
-	// The anchored-text store: one coordinate map per representation,
-	// ~2.9s/page of OCR to rebuild. The Smelter derives each and stores it on
-	// the Archivist's surface; the Archivist writes it here and is the only
-	// container that mounts it. Unmounted it lives in the container and dies
-	// on every stop, and the Smelter's reconcile re-derives every lost map on
-	// the next start.
-	//
-	// The container path is one constant: the Archivist's document names it
-	// as `anchoredTextDir`. So this side carries no KB identifier and nothing
-	// here has to know how a service composes its own paths — the same
-	// arrangement every other store has (/qdrant/storage,
-	// /var/lib/postgresql/data).
-	//
-	// unstamped: each entry carries the stamp of the PDF reader and the OCR
-	// engine that derived it, and is served only under the stamp the Smelter
-	// states. So an image change, the Smelter's or the Archivist's, clears
-	// nothing: an older stamp's entries stay on disk, served to no one, until
-	// `clean --store anchored-text`, which is safe: the store is a projection.
-	//
-	// mode: the Archivist runs as uid 1001. On a Linux Docker host the invoker
-	// is some other uid, so a 0755 dir is unwritable inside (macOS runtimes
-	// map ownership and hide it).
-	"anchored-text": {
-		dir:        "anchored-text",
-		holds:      "text positions for each representation",
-		mounts:     []stateMount{{"", anchoredTextTarget}},
-		mode:       0o777,
-		projection: true,
-		owner:      "archivist",
-		unstamped:  true,
-	},
 	// JetStream's data dir (streams + KV buckets, one daemon). projection:
 	// true is a DECISION, not an inheritance: queued work is clearable
 	// operational state — jobs survive restarts via the mount, a deliberate
@@ -185,8 +154,9 @@ var stateStores = map[string]stateStoreSpec{
 	// it and is the only container that mounts it. Its supervisor keeps its
 	// events log there too.
 	//
-	// mode: the Archivist runs as uid 1001 — the same Linux ownership gap as
-	// anchored-text: without it the Archivist dies with EACCES in a codespace
+	// mode: the Archivist runs as uid 1001. On a Linux Docker host the invoker
+	// is some other uid, so a 0755 dir is unwritable inside (macOS runtimes map
+	// ownership and hide it): the Archivist dies with EACCES in a codespace
 	// (uid 1000).
 	"state": {
 		dir:        "state",
@@ -205,7 +175,7 @@ var stateStores = map[string]stateStoreSpec{
 	//
 	// unstamped: a log line is what happened, whichever image wrote it, so no
 	// image change clears it. projection: the log is clearable; nothing reads
-	// it to start. mode: both run as uid 1001, the anchored-text gap.
+	// it to start. mode: both run as uid 1001, the same ownership gap as state.
 	"gateway": {
 		dir:        "gateway",
 		holds:      "the gateway supervisor's events",

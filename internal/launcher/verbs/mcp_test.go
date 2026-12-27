@@ -145,7 +145,8 @@ func argumentNames(of reflect.Type) []string {
 }
 
 // Every tool has its work, and every work its tool; each work reads exactly
-// the arguments its tool's input schema names, kb aside.
+// the arguments its tool's input schema names, kb aside. What a job yields is
+// no argument: yield_generate's always yields a resource.
 func TestMCPHandlersAreTheTools(t *testing.T) {
 	tools := map[string]bool{}
 	for _, tool := range mcptools.Tools {
@@ -168,6 +169,9 @@ func TestMCPHandlersAreTheTools(t *testing.T) {
 			}
 		}
 		read := argumentNames(reflect.TypeOf(handler.arguments))
+		if tool.Name == "yield_generate" {
+			read = slices.DeleteFunc(read, func(name string) bool { return yieldJobStates[name] != nil })
+		}
 		sort.Strings(schema)
 		sort.Strings(read)
 		if !slices.Equal(schema, read) {

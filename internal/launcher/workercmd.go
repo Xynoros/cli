@@ -73,10 +73,9 @@ kb list
   added, the local knowledge base whose engines it is offered.
 
 One worker serves every knowledge base on the list. A start of a local
-knowledge base puts it on the list when one of its jobs has an engine, takes
-it off when none does, and takes off a local one whose gateway was on the
-port its own takes. The list is kept shared, beside the worker's key. None
-of what is kept is secret.
+knowledge base puts it on the list, and takes off a local one whose gateway
+was on the port its own takes. The list is kept shared, beside the worker's
+key. None of what is kept is secret.
 `
 
 func Worker(args []string) int {
@@ -198,7 +197,7 @@ func workerKBAdd(u *UI, args []string) int {
 	}
 	if _, listed := list.local(lender); !listed {
 		u.Fail("%s is not on the shared worker's list, so it has no engines to offer.", lender)
-		fmt.Fprintln(os.Stderr, "  A start of it puts it there, when one of its jobs has an engine.")
+		fmt.Fprintln(os.Stderr, "  A start of it puts it there.")
 		return 1
 	}
 	if _, local := list.local(domain); local {
@@ -230,6 +229,7 @@ func workerKBAdd(u *UI, args []string) int {
 	}
 	printAddedKB(kb)
 	fmt.Fprintln(os.Stderr, "  The next `xynolog start` serves it.")
+	tellOutdated(u, list)
 	return 0
 }
 
@@ -248,7 +248,7 @@ func workerKBRemove(u *UI, args []string) int {
 		u.Fail("%v", err)
 		return 1
 	}
-	if _, local := list.local(domain); local {
+	if _, local := list.local(domain); local || slices.Contains(list.Outdated, domain) {
 		if borrowers := list.borrowers(domain); len(borrowers) > 0 {
 			u.Fail("%s's engines are offered to %s, added from it.", domain, strings.Join(borrowers, ", "))
 			fmt.Fprintf(os.Stderr, "  Remove them first (xynolog worker kb remove <domain>), or add them again from another local knowledge base.\n")
@@ -261,6 +261,7 @@ func workerKBRemove(u *UI, args []string) int {
 		}
 		u.Ok("worker — removed %s", u.Bold(domain))
 		fmt.Fprintln(os.Stderr, "  The worker stops serving it at the next `xynolog start`; a start of it puts it back.")
+		tellOutdated(u, list)
 		return 0
 	}
 	at := slices.IndexFunc(list.Added, func(a addedKB) bool { return a.Domain == domain })
@@ -280,7 +281,16 @@ func workerKBRemove(u *UI, args []string) int {
 	}
 	u.Ok("worker — removed %s", u.Bold(domain))
 	fmt.Fprintln(os.Stderr, "  The worker stops serving it at the next `xynolog start`; its grant there stays until its operator revokes it.")
+	tellOutdated(u, list)
 	return 0
+}
+
+// tellOutdated says which local knowledge bases' entries list has not kept.
+func tellOutdated(u *UI, list workerList) {
+	for _, domain := range list.Outdated {
+		said, then := outdatedEntry(domain)
+		u.Warn("worker — %s %s", said, u.Dim(then))
+	}
 }
 
 // listedDomains: the domains on the worker's list, the local ones first.
@@ -305,8 +315,9 @@ func workerKBList(u *UI, args []string) int {
 		u.Fail("%v", err)
 		return 1
 	}
+	tellOutdated(u, list)
 	if len(list.Local) == 0 && len(list.Added) == 0 {
-		fmt.Fprintln(os.Stderr, "Nothing is on the shared worker's list: a start of a local knowledge base puts it there, when one of its jobs has an engine.")
+		fmt.Fprintln(os.Stderr, "Nothing is on the shared worker's list: a start of a local knowledge base puts it there.")
 		return 0
 	}
 	for _, kb := range list.Local {

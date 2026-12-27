@@ -79,7 +79,7 @@ func theKB(t *testing.T, doc api.WorkerConfig) api.WorkerKnowledgeBaseConfig {
 }
 
 // jobOf: the job a filter names, as the engines' `jobs` key it:
-// "mark.tagging", "yield".
+// "mark.tagging", "yield.resource".
 func jobOf(t *testing.T, filter api.JobFilter) string {
 	t.Helper()
 	b, err := json.Marshal(filter)
@@ -88,27 +88,42 @@ func jobOf(t *testing.T, filter api.JobFilter) string {
 	}
 	var named struct {
 		JobType string `json:"jobType"`
-		Params  *struct {
+		Params  struct {
 			Motivation string `json:"motivation"`
+			Yields     string `json:"yields"`
 		} `json:"params"`
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&named); err != nil {
-		t.Fatalf("the filter %s states more than a job type and a motivation: %v", b, err)
+		t.Fatalf("the filter %s states more than a job type and a motivation, or what is yielded: %v", b, err)
 	}
-	if named.Params != nil {
-		return named.JobType + "." + named.Params.Motivation
-	}
-	return named.JobType
+	return named.JobType + "." + named.Params.Motivation + named.Params.Yields
 }
 
-// jobsOfEngines: the jobs each engine of a knowledge base's entry is given,
-// in the document's order, each engine written "provider/model: job job".
-func jobsOfEngines(t *testing.T, offered []api.WorkerEngineConfig) []string {
+// modelsOf: the engines of a knowledge base's entry that have a model, in the
+// document's order.
+func modelsOf(t *testing.T, kb api.WorkerKnowledgeBaseConfig) []api.WorkerModelEngineConfig {
+	t.Helper()
+	var models []api.WorkerModelEngineConfig
+	for _, engine := range kb.Engines {
+		member, err := engine.Member()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if model, ok := member.(api.WorkerModelEngineConfig); ok {
+			models = append(models, model)
+		}
+	}
+	return models
+}
+
+// jobsOfEngines: the jobs each model of a knowledge base's entry is given,
+// in the document's order, each written "provider/model: job job".
+func jobsOfEngines(t *testing.T, kb api.WorkerKnowledgeBaseConfig) []string {
 	t.Helper()
 	var engines []string
-	for _, engine := range offered {
+	for _, engine := range modelsOf(t, kb) {
 		var jobs []string
 		for _, filter := range engine.Jobs {
 			jobs = append(jobs, jobOf(t, filter))
@@ -120,10 +135,10 @@ func jobsOfEngines(t *testing.T, offered []api.WorkerEngineConfig) []string {
 
 // documentEngines: the engine a knowledge base's entry gives each job. A job
 // two engines are given is a job the worker would claim twice there.
-func documentEngines(t *testing.T, offered []api.WorkerEngineConfig) map[string]api.Engine {
+func documentEngines(t *testing.T, kb api.WorkerKnowledgeBaseConfig) map[string]api.Engine {
 	t.Helper()
 	given := map[string]api.Engine{}
-	for _, engine := range offered {
+	for _, engine := range modelsOf(t, kb) {
 		for _, filter := range engine.Jobs {
 			job := jobOf(t, filter)
 			if _, twice := given[job]; twice {
@@ -156,12 +171,12 @@ func TestWorkerDocumentStatesWhatThePlacementDecides(t *testing.T) {
 	kb := theKB(t, doc)
 	want := []string{
 		"anthropic/claude-haiku-4-5-20251001: mark.highlighting mark.commenting mark.tagging",
-		"anthropic/claude-sonnet-4-5-20250929: mark.assessing mark.linking yield",
+		"anthropic/claude-sonnet-4-5-20250929: mark.assessing mark.linking yield.resource",
 	}
-	if got := jobsOfEngines(t, kb.Engines); !reflect.DeepEqual(got, want) {
+	if got := jobsOfEngines(t, kb); !reflect.DeepEqual(got, want) {
 		t.Errorf("engines =\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
 	}
-	for _, engine := range kb.Engines {
+	for _, engine := range modelsOf(t, kb) {
 		if engine.BaseUrl != "https://api.anthropic.com" || engine.ApiKeyEnv == nil || *engine.ApiKeyEnv != "ANTHROPIC_API_KEY" {
 			t.Errorf("%s/%s is reached at %q under %v, want the provider's baseURL and its key named", engine.Engine.Provider, engine.Engine.Model, engine.BaseUrl, engine.ApiKeyEnv)
 		}
@@ -200,9 +215,9 @@ func TestWorkerDocumentGroupsJobsByEngineInJobOrder(t *testing.T) {
 	want := []string{
 		"anthropic/claude-haiku-4-5-20251001: mark.highlighting",
 		"ollama/gemma4:e2b: mark.commenting mark.tagging",
-		"ollama/gemma4:26b: mark.assessing mark.linking yield",
+		"ollama/gemma4:26b: mark.assessing mark.linking yield.resource",
 	}
-	if got := jobsOfEngines(t, theKB(t, workerDocumentFrom(t, b)).Engines); !reflect.DeepEqual(got, want) {
+	if got := jobsOfEngines(t, theKB(t, workerDocumentFrom(t, b))); !reflect.DeepEqual(got, want) {
 		t.Errorf("engines =\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
 	}
 	for i := 0; i < 50; i++ {
@@ -236,46 +251,48 @@ func TestWorkerDocumentGivesEachJobTheEngineTheEnginesSay(t *testing.T) {
 		if len(want) == 0 {
 			t.Fatalf("%s: the engines give no job an engine — this case compares nothing", why)
 		}
-		if got := documentEngines(t, theKB(t, workerDocumentOf(t, p)).Engines); !reflect.DeepEqual(got, want) {
+		if got := documentEngines(t, theKB(t, workerDocumentOf(t, p))); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: the document gives %v\nthe engines say      %v", why, got, want)
 		}
 	}
 }
 
-// One Inference document's engines decide whether there is a worker at all:
-// the plan runs one exactly when they give a job an engine, which is exactly
-// when the worker's document can be written. Engines that give none have no
-// document — `engines` is never empty — and the refusal names where a job is
-// given one.
-func TestPlanRunsAWorkerExactlyWhenAJobHasAnEngine(t *testing.T) {
+// The engine that reads files for their text needs no model, so every
+// knowledge base has it, once and after its models: one whose Inference
+// document gives no job an engine has it alone. It reads each type whose text
+// is derived, and each entry is one the worker takes.
+func TestEveryKnowledgeBaseIsOfferedTheEngineThatReads(t *testing.T) {
 	for _, c := range []struct {
 		why     string
-		engines func(st *stack.Stack)
-		want    presence
+		engines func(e *api.ArchivistEngines)
+		models  int
 	}{
-		{"every job has an engine", func(*stack.Stack) {}, presenceLauncher},
-		{"yield alone", func(st *stack.Stack) { st.Inference.Spec.Engines.Jobs.Mark = nil }, presenceLauncher},
-		{"one motivation alone", func(st *stack.Stack) {
-			st.Inference.Spec.Engines.Jobs.Yield = nil
-			mark := st.Inference.Spec.Engines.Jobs.Mark
-			mark.Assessing, mark.Commenting, mark.Highlighting, mark.Linking = nil, nil, nil, nil
-		}, presenceLauncher},
-		{"no job", func(st *stack.Stack) {
-			st.Inference.Spec.Engines.Jobs.Mark, st.Inference.Spec.Engines.Jobs.Yield = nil, nil
-		}, presenceAbsent},
+		{"every job has an engine", func(*api.ArchivistEngines) {}, 2},
+		{"yield alone", func(e *api.ArchivistEngines) { e.Jobs.Mark = nil }, 1},
+		{"no job", func(e *api.ArchivistEngines) { e.Jobs = api.ArchivistEnginesJobs{} }, 0},
+		{"nothing", func(e *api.ArchivistEngines) { *e = api.ArchivistEngines{} }, 0},
 	} {
 		st := fixtureStack(t, "ollama-gemma")
-		c.engines(st)
-		p := placed(t, st)
-		if got := p.plan.Roles["worker"].Presence; got != c.want {
-			t.Errorf("%s: the plan's worker is %s, want %s", c.why, got, c.want)
+		c.engines(&st.Inference.Spec.Engines)
+		kb := theKB(t, workerDocumentOf(t, placed(t, st)))
+		if got := len(modelsOf(t, kb)); got != c.models {
+			t.Errorf("%s: %d models, want %d", c.why, got, c.models)
 		}
-		_, err := aloneWorkerDocument(p)
-		switch {
-		case c.want == presenceLauncher && err != nil:
-			t.Errorf("%s: the plan runs a worker, and its document is refused: %v", c.why, err)
-		case c.want == presenceAbsent && (err == nil || !strings.Contains(err.Error(), jobEnginesAt(st.Files.Inference))):
-			t.Errorf("%s: want a refusal naming %s, got %v", c.why, jobEnginesAt(st.Files.Inference), err)
+		if len(kb.Engines) != c.models+1 {
+			t.Fatalf("%s: %d engines, want its models and the one that reads", c.why, len(kb.Engines))
+		}
+		last, err := kb.Engines[c.models].Member()
+		if err != nil {
+			t.Fatalf("%s: %v", c.why, err)
+		}
+		want := api.WorkerReaderEngineConfig{Reads: []api.DerivedTextMediaType{api.DerivedTextMediaTypeApplicationPdf}}
+		if !reflect.DeepEqual(last, want) {
+			t.Errorf("%s: the last engine is %+v, want %+v", c.why, last, want)
+		}
+		for _, read := range want.Reads {
+			if !read.Valid() {
+				t.Errorf("%s: %q is no type whose text is derived", c.why, read)
+			}
 		}
 	}
 }
@@ -311,7 +328,7 @@ func TestEveryEngineJobHasAFilter(t *testing.T) {
 // its document carries. An Ollama that names no key is asked without one.
 func TestWorkerDocumentNamesAKey(t *testing.T) {
 	p := placed(t, threeEngines(t))
-	for _, engine := range theKB(t, workerDocumentOf(t, p)).Engines {
+	for _, engine := range modelsOf(t, theKB(t, workerDocumentOf(t, p))) {
 		switch engine.Engine.Provider {
 		case api.InferenceProviderAnthropic:
 			if engine.ApiKeyEnv == nil || *engine.ApiKeyEnv != "ANTHROPIC_API_KEY" {
@@ -353,7 +370,7 @@ func TestWorkerDocumentNamesTheKeyOfEveryProviderThatStatesOne(t *testing.T) {
 	baseURL := "https://ollama.internal"
 	st.Inference.Spec.Providers[api.InferenceProviderOllama] = api.Provider{BaseURL: &baseURL, ApiKey: &api.SecretRef{FromEnv: "OLLAMA_API_KEY"}}
 	p := placed(t, st)
-	for _, engine := range theKB(t, workerDocumentOf(t, p)).Engines {
+	for _, engine := range modelsOf(t, theKB(t, workerDocumentOf(t, p))) {
 		if engine.Engine.Provider != api.InferenceProviderOllama {
 			continue
 		}
@@ -373,7 +390,7 @@ func TestWorkerDocumentStatesAProvidersAddressAsItsEntryDoes(t *testing.T) {
 	ollama, proxy := "http://ollama.internal:11434", "https://proxy.internal/v1"
 	st.Inference.Spec.Providers[api.InferenceProviderOllama] = api.Provider{BaseURL: &ollama}
 	st.Inference.Spec.Providers[api.InferenceProviderAnthropic] = api.Provider{BaseURL: &proxy, ApiKey: &api.SecretRef{FromEnv: "ANTHROPIC_API_KEY"}}
-	for _, engine := range theKB(t, workerDocumentOf(t, placed(t, st))).Engines {
+	for _, engine := range modelsOf(t, theKB(t, workerDocumentOf(t, placed(t, st)))) {
 		want := map[api.InferenceProvider]string{
 			api.InferenceProviderOllama:    ollama,
 			api.InferenceProviderAnthropic: proxy,
@@ -397,10 +414,10 @@ func TestWorkerDocumentReachesAnthropicWhereTheLauncherDoes(t *testing.T) {
 		t.Fatalf("the fixture's inference role is %q: this test compares against the remote-model check's address", rp.Driver)
 	}
 	kb := theKB(t, workerDocumentOf(t, p))
-	if len(kb.Engines) == 0 {
+	if len(modelsOf(t, kb)) == 0 {
 		t.Fatal("the fixture gives no job an engine")
 	}
-	for _, engine := range kb.Engines {
+	for _, engine := range modelsOf(t, kb) {
 		if want := saasBase(rp.Address, rp.Port); engine.BaseUrl != want {
 			t.Errorf("%s/%s is reached at %q, and the launcher checks its models at %q", engine.Engine.Provider, engine.Engine.Model, engine.BaseUrl, want)
 		}
@@ -412,11 +429,11 @@ func TestWorkerDocumentReachesAnthropicWhereTheLauncherDoes(t *testing.T) {
 func TestWorkerDocumentReachesTheOllamaTheLauncherPlaces(t *testing.T) {
 	p := placed(t, fixtureStack(t, "ollama-gemma"))
 	kb := theKB(t, workerDocumentOf(t, p))
-	if len(kb.Engines) == 0 {
+	if len(modelsOf(t, kb)) == 0 {
 		t.Fatal("the fixture gives no job an engine")
 	}
 	want := fmt.Sprintf("http://192.168.64.1:%d", p.plan.Roles["inference"].Port)
-	for _, engine := range kb.Engines {
+	for _, engine := range modelsOf(t, kb) {
 		if engine.BaseUrl != want {
 			t.Errorf("%s/%s is reached at %q, and the launcher runs Ollama at %q", engine.Engine.Provider, engine.Engine.Model, engine.BaseUrl, want)
 		}
