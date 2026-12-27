@@ -13,7 +13,7 @@ import (
 // protocol/specs/src/kb-identity/cases.json through the launcher's readers: a project
 // file the case refuses is refused, by the reader and as a root, and every
 // other yields the identity the case states. The Archivist's reader runs the
-// same cases (images/archivist/record kb.rs), and TypeScript, Rust, Python and
+// same cases (images/packages/rust/archivist-record kb.rs), and TypeScript, Rust, Python and
 // the Go SDK run its cases that declare a domain; together they gate a mirror
 // that spans languages and cannot be generated. Absent is "" here and null in the table.
 func TestKBIdentityAgreesWithTheSharedTable(t *testing.T) {
