@@ -89,7 +89,6 @@ import (
 	"time"
 
 	"github.com/xynolog/cli/internal/launcher/images"
-	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/bus"
 )
 
@@ -1900,96 +1899,6 @@ var busReplies = func() map[string]bool {
 	return replies
 }()
 
-// fakeMarkResults: what a `mark` job of each motivation completes with when a
-// test scripts no result. The counts differ, so a test can tell which job ran.
-var fakeMarkResults = map[api.Motivation]api.MarkJobDone{
-	api.MotivationHighlighting: {Found: 4, Persisted: 3},
-	api.MotivationCommenting:   {Found: 2, Persisted: 2},
-	api.MotivationAssessing:    {Found: 1, Persisted: 1},
-	api.MotivationLinking:      {Found: 5, Persisted: 4, Errors: fakeCount(1)},
-	api.MotivationTagging:      {Found: 6, Persisted: 6, ByCategory: &map[string]int{"rule": 4, "issue": 2}},
-}
-
-func fakeCount(n int) *int { return &n }
-
-// fakeCompletion: the job:complete of the job a job:create describes, as one
-// verb's member of the JobCompleteCommand union: a `mark` job's with a mark
-// job's result, a `yield` job's with a yield job's. The verb is the job's own,
-// or as, when a test names another. scripted, when not empty, is the result as
-// a test wrote it; otherwise a `yield` completion reports its resource and a
-// `mark` completion the counts of the job's motivation. ok=false: the
-// description is of no job this fake runs, or the completion is one it cannot
-// write: a verb that is none, or a `mark` completion with neither a scripted
-// result nor a motivation to take counts from.
-func fakeCompletion(description map[string]any, as, jobID, resourceID, scripted string) (completion api.JobCompleteCommand, ok bool) {
-	jobType, _ := description["jobType"].(string)
-	if !api.JobType(jobType).Valid() {
-		return completion, false
-	}
-	if as != "" {
-		jobType = as
-	}
-	job, err := api.ParseJobId(jobID)
-	if err != nil {
-		return completion, false
-	}
-	resource, err := api.ParseResourceId(resourceID)
-	if err != nil {
-		return completion, false
-	}
-	switch api.JobType(jobType) {
-	case api.JobTypeYield:
-		var result api.YieldJobResult
-		if scripted != "" {
-			err = result.UnmarshalJSON([]byte(scripted))
-		} else {
-			var generated api.ResourceId
-			if generated, err = api.ParseResourceId("res-new"); err == nil {
-				err = result.From(api.YieldJobDone{ResourceId: generated, ResourceName: "Generated"})
-			}
-		}
-		if err == nil {
-			err = completion.From(api.YieldJobCompleteCommand{JobId: job, ResourceId: resource, Result: &result})
-		}
-	case api.JobTypeMark:
-		var result api.MarkJobResult
-		params, _ := description["params"].(map[string]any)
-		motivation, _ := params["motivation"].(string)
-		counts, counted := fakeMarkResults[api.Motivation(motivation)]
-		switch {
-		case scripted != "":
-			err = result.UnmarshalJSON([]byte(scripted))
-		case counted:
-			err = result.From(counts)
-		default:
-			return completion, false
-		}
-		if err == nil {
-			err = completion.From(api.MarkJobCompleteCommand{JobId: job, ResourceId: resource, Result: &result})
-		}
-	default:
-		return completion, false
-	}
-	return completion, err == nil
-}
-
-// fakeCreated: the last progress message of a `mark` job that did its work and
-// reports this fake's own counts: how many annotations it created, and the
-// job's motivation. ok=false: the job is not such a job.
-func fakeCreated(description map[string]any) (message api.JobProgressMessage, ok bool) {
-	jobType, _ := description["jobType"].(string)
-	params, _ := description["params"].(map[string]any)
-	motivation, _ := params["motivation"].(string)
-	counts, counted := fakeMarkResults[api.Motivation(motivation)]
-	if api.JobType(jobType) != api.JobTypeMark || !counted {
-		return message, false
-	}
-	err := message.From(api.JobProgressCompleteCreated{
-		Count: counts.Persisted, Motivation: api.Motivation(motivation),
-	})
-	return message, err == nil
-}
-
 // busPublish delivers one frame to the subscriptions listening on its channel,
 // and says how many it reached. corrID rides the ENVELOPE beside the channel,
 // which is where the real gateway puts it (images/gateway/src/routes/stream.rs
@@ -2067,8 +1976,8 @@ func busRecord(frame busFrame, addressed string) {
 // An operation is answered with the response its FAKERT_BUS_REPLY_ variable
 // states. A result that names what it answers for beside its response (the
 // resource a context was gathered for, the reference a search was for) names
-// what asked did, as the gateway's does. job:create and the key holders'
-// limits are answered by fakert itself when no test states theirs. Any other
+// what asked did, as the gateway's does. job:create, the workers here and the
+// librarian's limits are answered by fakert itself when no test states theirs. Any other
 // operation nobody scripted is answered as the gateway answers it: heard is
 // how many subscriptions the request reached, and one that reached none is
 // answered on its failure channel, with the request's fields, code
@@ -2076,8 +1985,8 @@ func busRecord(frame busFrame, addressed string) {
 // subscriber's to answer, and fakert answers nothing for it. correlated is
 // whether the request asks for a reply at all, as only one that does is
 // answered so. A stated response that is not JSON is an error, which the emit
-// is refused with, as is a job:create response that names no jobId: the job
-// that runs is the one it names.
+// is refused with, as is a job:create response that is no job: the job that
+// runs is the one it is.
 func busReplyFor(request string, asked map[string]any, correlated bool, heard int) (string, map[string]any, error) {
 	op, ok := bus.Operations[bus.Channel(request)]
 	if !ok {
@@ -2088,10 +1997,18 @@ func busReplyFor(request string, asked map[string]any, correlated bool, heard in
 	}
 	env := "FAKERT_BUS_REPLY_" + strings.NewReplacer(":", "_", "-", "_").Replace(request)
 	raw := os.Getenv(env)
-	if raw == "" && request == "job:create" {
-		raw = `{"jobId":"fake-job-1"}`
+	if raw == "" && request == string(bus.JobCreate.Request().Channel()) {
+		job, err := json.Marshal(fakeJobOf(asked))
+		if err != nil {
+			return "", nil, err
+		}
+		raw = string(job)
 	}
-	// A key holder nobody scripted reports no engine.
+	// Where nobody scripted a worker there is none, and a librarian nobody
+	// scripted reports no engine.
+	if raw == "" && request == string(bus.JobWorkersRequested.Request().Channel()) {
+		raw = `{"accounts":[]}`
+	}
 	for _, holder := range bus.LimitsOperations {
 		if raw == "" && string(holder.Request().Channel()) == request {
 			raw = `{"limits":[]}`
@@ -2111,10 +2028,10 @@ func busReplyFor(request string, asked map[string]any, correlated bool, heard in
 	if err := json.Unmarshal([]byte(raw), &response); err != nil {
 		return "", nil, fmt.Errorf("fakert: %s is not JSON: %v", env, err)
 	}
-	if request == "job:create" {
-		named, _ := response.(map[string]any)
-		if id, _ := named["jobId"].(string); id == "" {
-			return "", nil, fmt.Errorf("fakert: %s names no jobId, the job that runs", env)
+	if request == string(bus.JobCreate.Request().Channel()) {
+		job, _ := response.(map[string]any)
+		if fakeJobID(job) == "" {
+			return "", nil, fmt.Errorf("fakert: %s is no job, the one that runs", env)
 		}
 	}
 	result := map[string]any{"response": response}
@@ -2888,77 +2805,11 @@ func serveOn(container string, routes func(string) bool, listeners []net.Listene
 					}
 					if ch != "" {
 						busPublish(ch, cid, body.ClientID, payload)
-						// A created job then runs: progress, then a terminal
-						// event, both keyed by the jobId its creation named —
-						// never the correlationId the request used. A job whose
-						// creation was refused never runs.
+						// A created job is then done, and each change of it
+						// announced. One whose creation was refused never is.
 						if ch == string(bus.JobCreate.Result().Channel()) {
-							created, _ := payload["response"].(map[string]any)
-							jobID, _ := created["jobId"].(string)
-							// The job is the one that was asked for: its type and
-							// its resource are the request's. A yield job names no
-							// resource (its context's focus does), so the fake's
-							// stands in.
-							jobType, _ := body.Payload["jobType"].(string)
-							resourceID, _ := body.Payload["resourceId"].(string)
-							if resourceID == "" {
-								resourceID = "res-src"
-							}
-							job := func(more map[string]any) map[string]any {
-								frame := map[string]any{"jobId": jobID, "resourceId": resourceID, "jobType": jobType}
-								for k, v := range more {
-									frame[k] = v
-								}
-								return frame
-							}
-							code := "analyzing"
-							if api.JobType(jobType) == api.JobTypeYield {
-								code = "generating-resource"
-							}
-							busPublish("job:report-progress", "", "", job(map[string]any{
-								"percentage": 10, "progress": map[string]any{"percentage": 10, "message": map[string]any{"code": code}}}))
-							// FAKERT_JOB_RETRY=<message>: the first attempt fails and
-							// the queue runs the job again. That failure is an event
-							// of a job still running, and the terminal event follows.
-							if msg := os.Getenv("FAKERT_JOB_RETRY"); msg != "" {
-								busPublish("job:fail", "", "", job(map[string]any{"error": msg, "attempt": 1, "willRetry": true}))
-								busPublish("job:report-progress", "", "", job(map[string]any{
-									"attempt": 2, "percentage": 10, "progress": map[string]any{"percentage": 10, "message": map[string]any{"code": code}}}))
-							}
-							// FAKERT_JOB_RESULT=<json>: the result this job
-							// completes with, in its verb's completion. A DECLINE
-							// is one — a job that ran fine and deliberately
-							// produced nothing. Left unset, the job completes as
-							// the job it describes does.
-							//
-							// FAKERT_JOB_COMPLETES_AS=<jobType>: the verb whose
-							// job:complete this job's is published as: a `mark`
-							// job's as a `yield` job's, with what a yield job
-							// reports. Left unset, it is the job's own. A job that
-							// is not a `mark` job has no motivation to take a
-							// mark job's counts from, so completing one as `mark`
-							// needs FAKERT_JOB_RESULT.
-							scripted, as := os.Getenv("FAKERT_JOB_RESULT"), os.Getenv("FAKERT_JOB_COMPLETES_AS")
-							completion, described := fakeCompletion(body.Payload, as, jobID, resourceID, scripted)
-							var completed map[string]any
-							if described {
-								written, err := json.Marshal(completion)
-								described = err == nil && json.Unmarshal(written, &completed) == nil
-							}
-							switch msg := os.Getenv("FAKERT_JOB_FAIL"); {
-							case msg != "":
-								busPublish("job:fail", "", "", job(map[string]any{"error": msg}))
-							case !described:
-								busPublish("job:fail", "", "", job(map[string]any{"error": "fakert runs no job of this description"}))
-							default:
-								// A mark job that did its work says what it created
-								// before it completes. One a test scripts another
-								// ending for does not.
-								if created, did := fakeCreated(body.Payload); did && scripted == "" && as == "" {
-									busPublish("job:report-progress", "", "", job(map[string]any{"percentage": 100, "progress": map[string]any{"percentage": 100, "message": created}}))
-								}
-								busPublish("job:complete", "", "", completed)
-							}
+							job, _ := payload["response"].(map[string]any)
+							doFakeJob(job)
 						}
 					}
 					w.Header().Set("Content-Type", "application/json")

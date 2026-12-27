@@ -2458,9 +2458,9 @@ func stampedBy(client map[string]any) map[string]string {
 }
 
 // asAnOlderLauncherLeftIt makes the realm the shared Keycloak holds for the
-// knowledge base keyed key one from before a worker had its own role alone and
-// a name: this machine's worker, and one let in by hand as alice, each carry
-// the services' role as well and are called nothing. It lacks the weaver's
+// knowledge base keyed key one from before a worker had a name and no role:
+// this machine's worker, and one let in by hand as alice, each carry the
+// services' role and a worker's, and are called nothing. It lacks the weaver's
 // client too, as a realm from before a service was added does.
 func asAnOlderLauncherLeftIt(t *testing.T, s *scenario, key string) {
 	t.Helper()
@@ -2518,8 +2518,8 @@ func asAnOlderLauncherLeftIt(t *testing.T, s *scenario, key string) {
 
 // A start brings a realm an older launcher made up to date, without anybody
 // asking for it: it creates a service's client the realm lacks, and leaves
-// each worker, this machine's and one let in by hand alike, with its own role
-// alone and a name. It says each thing it changed. A worker's key it never
+// each worker, this machine's and one let in by hand alike, with no role and a
+// name. It says each thing it changed. A worker's key it never
 // touches.
 func TestAStartBringsTheRealmsAccountsUpToDate(t *testing.T) {
 	s := newScenario(t, "container")
@@ -2540,12 +2540,12 @@ func TestAStartBringsTheRealmsAccountsUpToDate(t *testing.T) {
 		"Realm "+testKBKey+": created xynolog-weaver",
 		"Realm "+testKBKey+": updated xynolog-worker-local",
 		"Realm "+testKBKey+": updated xynolog-worker-alice",
-		`roles now ["xynolog-worker"] (was ["xynolog-service","xynolog-worker"])`)
+		`roles now [] (was ["xynolog-service","xynolog-worker"])`)
 	now := clientsOf(t, s, testKBKey)
 	for id, want := range map[string]map[string]string{
 		"xynolog-weaver":       {"roles": `["xynolog-service"]`, "kind": "agent"},
-		"xynolog-worker-local": {"roles": `["xynolog-worker"]`, "kind": "agent", "name": "xynolog-worker-local"},
-		"xynolog-worker-alice": {"roles": `["xynolog-worker"]`, "kind": "agent", "name": "xynolog-worker-alice"},
+		"xynolog-worker-local": {"roles": `[]`, "kind": "agent", "name": "xynolog-worker-local"},
+		"xynolog-worker-alice": {"roles": `[]`, "kind": "agent", "name": "xynolog-worker-alice"},
 	} {
 		client, ok := now[id]
 		if !ok {
@@ -5127,10 +5127,10 @@ func TestStopStopsTheWorkerBeforeTheStackItTakesJobsFrom(t *testing.T) {
 		}
 		ran := stdout + strings.TrimPrefix(s.argv(t), before)
 		last := -1
-		for _, name := range []string{"xynolog-worker", kb + "dispatcher", kb + "archivist", kb + "gateway", "xynolog-keycloak"} {
-			at := strings.Index(ran, "container stop "+name+"\n")
+		for _, stopped := range []string{"-t 30 xynolog-worker", kb + "dispatcher", kb + "archivist", kb + "gateway", "xynolog-keycloak"} {
+			at := strings.Index(ran, "container stop "+stopped+"\n")
 			if at <= last {
-				t.Fatalf("%v: %s is not stopped after what goes before it:\n%s", args, name, ran)
+				t.Fatalf("%v: %s is not stopped after what goes before it:\n%s", args, stopped, ran)
 			}
 			last = at
 		}
@@ -8138,7 +8138,7 @@ func TestStartOfAKnowledgeBaseThatNamesNoEngineBoot(t *testing.T) {
 	if _, stderr, code := s.run(t, "stop"); code != 0 {
 		t.Fatalf("stop: exit %d\n%s", code, stderr)
 	}
-	mustContain(t, "stop argv", strings.TrimPrefix(s.argv(t), before), "stop xynolog-worker")
+	mustContain(t, "stop argv", strings.TrimPrefix(s.argv(t), before), "stop -t 30 xynolog-worker")
 }
 
 // An older launcher ran no worker for such a knowledge base, and recorded its
@@ -9993,7 +9993,7 @@ func TestStartServiceWorker(t *testing.T) {
 	}
 	argv := s.argv(t)
 	mustContain(t, "argv", argv,
-		"stop xynolog-worker",
+		"stop -t 30 xynolog-worker",
 		"rm xynolog-worker",
 		"image pull ghcr.io/xynolog/xynolog-worker:"+imagesRelease,
 		"--env XYNOLOG_OIDC_CLIENT_KEY",
@@ -10246,7 +10246,7 @@ func TestStopServiceWorkerStopsTheWorkerAloneAndABareStopWithTheStack(t *testing
 		t.Fatalf("stop --service worker: exit %d\n%s", code, stderr)
 	}
 	stopped := strings.TrimPrefix(s.argv(t), before)
-	mustContain(t, "stop --service worker", stopped, "stop xynolog-worker", "rm xynolog-worker")
+	mustContain(t, "stop --service worker", stopped, "stop -t 30 xynolog-worker", "rm xynolog-worker")
 	mustNotContain(t, "stop --service worker", stopped, "xynolog-example.github.io-test-kb-gateway")
 
 	start()
@@ -10256,7 +10256,7 @@ func TestStopServiceWorkerStopsTheWorkerAloneAndABareStopWithTheStack(t *testing
 		t.Fatalf("stop: exit %d\n%s", code, stderr)
 	}
 	mustContain(t, "a bare stop", stdout, "Worker stopped")
-	mustContain(t, "a bare stop", strings.TrimPrefix(s.argv(t), before), "stop xynolog-worker")
+	mustContain(t, "a bare stop", strings.TrimPrefix(s.argv(t), before), "stop -t 30 xynolog-worker")
 	plan, _, _ := s.run(t, "stop", "--dry-run")
 	mustContain(t, "stop --dry-run", plan, "# stop the shared Worker:")
 }
@@ -10284,7 +10284,7 @@ func TestStopServiceWorkerStopsTheWorkerFromAKnowledgeBaseItDoesNotServe(t *test
 	if _, stderr, code := s.run(t, "stop", "--service", "worker"); code != 0 {
 		t.Fatalf("stop --service worker: exit %d\n%s", code, stderr)
 	}
-	mustContain(t, "stop --service worker", strings.TrimPrefix(s.argv(t), before), "stop xynolog-worker", "rm xynolog-worker")
+	mustContain(t, "stop --service worker", strings.TrimPrefix(s.argv(t), before), "stop -t 30 xynolog-worker", "rm xynolog-worker")
 }
 
 // An entry another xynolog wrote, which this one's worker does not take, stops
@@ -10544,7 +10544,7 @@ func TestStartServiceDryRunWorker(t *testing.T) {
 	}
 	mustContain(t, "stdout", s.norm(stdout),
 		"xynolog start --service worker --dry-run",
-		"container stop xynolog-worker",
+		"container stop -t 30 xynolog-worker",
 		"container image pull ghcr.io/xynolog/xynolog-worker:"+imagesRelease,
 		"# write <data-home>/shared/worker-knowledge-bases.json: the worker's list, example.github.io:test-kb (local)",
 		asThisSystemPrints("--volume <state-home>/shared/worker.json:/etc/xynolog/worker.json:ro"),
@@ -10592,8 +10592,8 @@ func TestStartServiceRejections(t *testing.T) {
 func argvStops(argv string) []string {
 	var out []string
 	for _, line := range strings.Split(argv, "\n") {
-		if f := strings.Fields(line); len(f) == 3 && f[1] == "stop" {
-			if name := strings.TrimPrefix(f[2], "fid-"); !slices.Contains(out, name) {
+		if f := strings.Fields(line); len(f) >= 3 && f[1] == "stop" {
+			if name := strings.TrimPrefix(f[len(f)-1], "fid-"); !slices.Contains(out, name) {
 				out = append(out, name)
 			}
 		}
@@ -11459,8 +11459,9 @@ func TestStartRefusesAStackWithNoSemanticSearch(t *testing.T) {
 // --- platform-sourced inference ceilings ---
 
 // The ceilings status prints come from the PLATFORM — the limits the services
-// holding the inference credentials report over the bus (job:, gather: and
-// match:limits-requested), the same requests every other client makes — never
+// holding the inference credentials report over the bus (each worker with what
+// it takes, the librarian on gather: and match:limits-requested), the same
+// requests every other client makes — never
 // from a direct provider probe. mustNotContain is spelled out here because "no
 // ceiling" is the whole assertion in three of these tests.
 func mustNotContain(t *testing.T, label, haystack string, needles ...string) {
@@ -11472,14 +11473,16 @@ func mustNotContain(t *testing.T, label, haystack string, needles ...string) {
 	}
 }
 
-// limitsReply scripts the worker's job:limits-result payload: the engines it
-// reports, each with the limits it discovered.
-func limitsReply(engines ...string) string {
-	return `FAKERT_BUS_REPLY_job_limits_requested={"limits":[` + strings.Join(engines, ",") + `]}`
+// limitsReply scripts who works here: one account with a worker for each
+// engine, each with the limits it discovered, and one that uses no model.
+func limitsReply(workers ...string) string {
+	noModel := `{"id":"w-text","accepts":[{"jobType":"yield","params":{"yields":"anchored-text","mediaType":"application/pdf"}}]}`
+	return `FAKERT_BUS_REPLY_job_workers_requested={"accounts":[{"account":"did:web:example.github.io:test-kb:agents:xynolog-worker-local",` +
+		`"registeredAt":"2026-01-01T00:00:00.000Z","workers":[` + strings.Join(append(workers, noModel), ",") + `]}]}`
 }
 
 func reportedEngine(provider, model, limits string) string {
-	return fmt.Sprintf(`{"engine":{"provider":"%s","model":"%s"},"limits":%s}`, provider, model, limits)
+	return fmt.Sprintf(`{"id":"w-%[2]s","accepts":[{"jobType":"mark","params":{"motivation":"highlighting"}}],"engine":{"provider":"%[1]s","model":"%[2]s"},"limits":%[3]s}`, provider, model, limits)
 }
 
 func TestStatusShowsPlatformCeilings(t *testing.T) {
@@ -11506,7 +11509,7 @@ func TestStatusShowsPlatformCeilings(t *testing.T) {
 
 	// Sourced over the bus, from every key holder — not by probing a
 	// provider. (Platform data flows through the platform surface.)
-	for _, op := range []string{"job:limits-requested", "gather:limits-requested", "match:limits-requested"} {
+	for _, op := range []string{"job:workers-requested", "gather:limits-requested", "match:limits-requested"} {
 		found := false
 		for _, e := range emits(t, s) {
 			if strings.Contains(e, `"channel":"`+op+`"`) {
@@ -11596,7 +11599,7 @@ func mixedStackScenario(t *testing.T, env ...string) *scenario {
 }
 
 func TestStatusNeverShowsACrossProviderCeiling(t *testing.T) {
-	// A key holder reports OLLAMA serving a Claude. The row's model is Anthropic's,
+	// A worker says OLLAMA serves a Claude. The row's model is Anthropic's,
 	// so the keys do not meet and no ceiling is printed. A ceiling matched on
 	// the model NAME alone would print one here — a wrong number, which is
 	// worse than a missing one.
@@ -13009,12 +13012,8 @@ func TestYieldDelegateReportsJobFailure(t *testing.T) {
 // exists at the storage URI afterwards, so a ✓ here is the worst of the three
 // outcomes to get wrong: the caller's next step runs against nothing.
 //
-// The trap this guards is specific. A yield job's result is a generation or a
-// decline with no discriminant between them, and every generated As*()
-// accessor is a bare json.Unmarshal, so a declined result decodes CLEANLY into
-// YieldJobDone with a zero-value resource id. A result is read by the
-// members it carries: a decline carries `declined` and `reason`, and none of
-// what a generation requires.
+// What was made is the record's word, and a declined job has none there, so no
+// resource can be named.
 func TestYieldDelegateReportsADecline(t *testing.T) {
 	s := busScenario(t,
 		`FAKERT_BUS_REPLY_gather_resource_requested={"metadata":{},"focus":{"kind":"resource","resource":{"@context":"https://schema.org/","@id":"res-src","name":"Source","representations":[]}},"graph":{"nodes":[],"edges":[]}}`,
@@ -13034,18 +13033,17 @@ func TestYieldDelegateReportsADecline(t *testing.T) {
 	}
 }
 
-// A completion is its verb's by its jobType. A yield job whose completion
-// names the other verb made nothing this command can read: it says what the
-// job completed as and what it created, and fails.
-func TestYieldDelegateRefusesACompletionOfAnotherVerb(t *testing.T) {
+// A result is read as the kind it is. A yield job whose result
+// is of a mark job made nothing this command can read: it says so, and fails.
+func TestYieldDelegateRefusesTheResultOfAnotherKindOfJob(t *testing.T) {
 	s := busScenario(t,
 		`FAKERT_BUS_REPLY_gather_resource_requested={"metadata":{},"focus":{"kind":"resource","resource":{"@context":"https://schema.org/","@id":"res-src","name":"Source","representations":[]}},"graph":{"nodes":[],"edges":[]}}`,
-		"FAKERT_JOB_COMPLETES_AS=mark", `FAKERT_JOB_RESULT={"found":2,"persisted":2}`)
+		`FAKERT_JOB_RESULT={"found":2}`)
 	stdout, stderr, code := s.run(t, "yield", "--delegate", "res-src", "--storage-uri", "file://generated/out.md", "--title", "Derived")
 	if code == 0 {
-		t.Fatalf("a yield job that completed as a mark job must fail the command\nstdout:\n%s", stdout)
+		t.Fatalf("a yield job with the result of a mark job must fail the command\nstdout:\n%s", stdout)
 	}
-	mustContain(t, "refusal", stderr, `yield --delegate: The job:complete of job fake-job-1 is a mark job's, and the job delegated is a yield job.`, "What the job did:  xynolog browse res-src")
+	mustContain(t, "refusal", stderr, "Job fake-job-1 completed with the result of another kind of job", "What the job did:  xynolog browse res-src")
 	if strings.Contains(stdout, "Yielded") {
 		t.Errorf("claimed a yield that never happened:\n%s", stdout)
 	}
@@ -13105,22 +13103,24 @@ func jobCreate(t *testing.T, emit string) (jobType, resourceID string, params ma
 	var e struct {
 		Channel string `json:"channel"`
 		Payload struct {
-			JobType    string         `json:"jobType"`
-			ResourceID string         `json:"resourceId"`
-			Params     map[string]any `json:"params"`
+			Key string `json:"key"`
+			Job struct {
+				JobType    string         `json:"jobType"`
+				ResourceID string         `json:"resourceId"`
+				Params     map[string]any `json:"params"`
+			} `json:"job"`
 		} `json:"payload"`
 	}
 	if err := json.Unmarshal([]byte(emit), &e); err != nil || e.Channel != "job:create" {
 		t.Fatalf("the last emit is not a job:create (%v):\n%s", err, emit)
 	}
-	if e.Payload.Params == nil {
-		t.Errorf("job:create carries no params object; the schema requires one:\n%s", emit)
+	if e.Payload.Key == "" || e.Payload.Job.Params == nil {
+		t.Errorf("job:create carries no key, or no params object; the schema requires both:\n%s", emit)
 	}
-	return e.Payload.JobType, e.Payload.ResourceID, e.Payload.Params
+	return e.Payload.Job.JobType, e.Payload.Job.ResourceID, e.Payload.Job.Params
 }
 
-// A job the stack refused to create never runs: no progress, failure or
-// completion of it follows the refusal.
+// A job the stack refused to create never runs: nothing is announced of one.
 func TestMarkDelegateRefusedRunsNoJob(t *testing.T) {
 	s := busScenario(t, "FAKERT_BUS_FAIL=the queue is full")
 	stdout, stderr, code := s.run(t, "mark", "--delegate", "res-1", "--motivation", "highlighting")
@@ -13129,17 +13129,15 @@ func TestMarkDelegateRefusedRunsNoJob(t *testing.T) {
 	}
 	mustContain(t, "refusal", stdout+stderr, "the queue is full")
 	for _, frame := range published(t, s) {
-		for _, lifecycle := range []string{"job:report-progress", "job:fail", "job:complete", "job:conclude"} {
-			if strings.Contains(frame, `"channel":"`+lifecycle+`"`) {
-				t.Errorf("a job the stack refused to create ran:\n%s", frame)
-			}
+		if strings.Contains(frame, `"channel":"job:announce"`) {
+			t.Errorf("a job the stack refused to create ran:\n%s", frame)
 		}
 	}
 }
 
 // The job that runs is the one its creation named.
 func TestMarkDelegateFollowsTheJobItsCreationNamed(t *testing.T) {
-	s := busScenario(t, `FAKERT_BUS_REPLY_job_create={"jobId":"job-7"}`)
+	s := busScenario(t, `FAKERT_BUS_REPLY_job_create={"status":"pending","metadata":{"id":"job-7","type":"mark","userId":"did:web:example.github.io:test-kb:users:fake","created":"2026-01-01T00:00:00.000Z","revision":1,"retryCount":0,"maxRetries":1},"params":{"resourceId":"res-1","motivation":"highlighting"}}`)
 	stdout, stderr, code := s.run(t, "mark", "--delegate", "res-1", "--motivation", "highlighting")
 	if code != 0 {
 		t.Fatalf("mark --delegate: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
@@ -13200,12 +13198,12 @@ func TestMarkDelegateFollowsJobToCompletion(t *testing.T) {
 		t.Errorf("tagging asks for a %q job with params %v", jobType, params)
 	}
 
-	// --json prints the completion as the stack sent it, and still succeeds.
+	// --json prints the job as the stack has it, complete, and still succeeds.
 	stdout, stderr, code = s.run(t, "mark", "--delegate", "res-1", "--motivation", "commenting", "--tone", "scholarly", "--json")
 	if code != 0 {
 		t.Fatalf("mark --delegate --json: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "raw completion", stdout, `"jobType":"mark"`, `"found":2`, `"persisted":2`)
+	mustContain(t, "raw completion", stdout, `"status":"complete"`, `"type":"mark"`, `"found":2`, `"annotations":2`)
 	if _, _, params = jobCreate(t, lastEmit(t, s)); params["motivation"] != "commenting" || params["tone"] != "scholarly" {
 		t.Errorf("the commenting job's params are %v, want the motivation and the tone", params)
 	}
@@ -13223,9 +13221,9 @@ func TestMarkDelegateReportsJobFailure(t *testing.T) {
 	}
 }
 
-// An annotation job is run again after a failed attempt. That failure is an
-// event of a job still running: the worker says the queue will retry it, and a
-// client that stopped there would report a recovering run as a failed one.
+// An annotation job is done again after a failed attempt. The job waits again
+// then, saying what became of that attempt, and a client that stopped there
+// would report a recovering run as a failed one.
 func TestMarkDelegateGoesOnThroughARetriedAttempt(t *testing.T) {
 	s := busScenario(t, "FAKERT_JOB_RETRY=provider overloaded")
 	stdout, stderr, code := s.run(t, "mark", "--delegate", "res-1", "--motivation", "highlighting")
@@ -13259,16 +13257,15 @@ func TestMarkDelegateReportsADecline(t *testing.T) {
 	mustContain(t, "raw completion", stdout, `"declined":true`, `"no-text-layer"`)
 }
 
-// A completion is its verb's by its jobType. A mark job whose completion names
-// the other verb annotated nothing this command can count: it says what the
-// job completed as and what it created, and fails.
-func TestMarkDelegateRefusesACompletionOfAnotherVerb(t *testing.T) {
-	s := busScenario(t, "FAKERT_JOB_COMPLETES_AS=yield")
+// A result is read as the kind it is. A mark job whose result is of a yield job
+// did nothing this command can say: it says so, and fails.
+func TestMarkDelegateRefusesTheResultOfAnotherKindOfJob(t *testing.T) {
+	s := busScenario(t, `FAKERT_JOB_RESULT={"truncated":false,"citations":0,"citationsDropped":0}`)
 	stdout, stderr, code := s.run(t, "mark", "--delegate", "res-1", "--motivation", "highlighting")
 	if code == 0 {
-		t.Fatalf("a mark job that completed as a yield job must fail the command\nstdout:\n%s", stdout)
+		t.Fatalf("a mark job with the result of a yield job must fail the command\nstdout:\n%s", stdout)
 	}
-	mustContain(t, "refusal", stderr, `mark --delegate: The job:complete of job fake-job-1 is a yield job's, and the job delegated is a mark job.`, "What the job did:  xynolog browse res-1 --annotations")
+	mustContain(t, "refusal", stderr, "Job fake-job-1 completed with the result of another kind of job", "What the job did:  xynolog browse res-1 --annotations")
 	if strings.Contains(stdout, "Marked") {
 		t.Errorf("claimed a mark that never happened:\n%s", stdout)
 	}

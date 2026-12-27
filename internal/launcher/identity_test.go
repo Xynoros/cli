@@ -197,11 +197,11 @@ func TestTheRolesAreTheOnesProtocolStates(t *testing.T) {
 	}
 }
 
-// An account carries its own role and no other: a service's the services', a
-// worker's the worker's. A worker's account says what the worker is called
+// A service's account carries the services' role, and a worker's no role: a job
+// is for whoever takes it. A worker's account says what the worker is called
 // too, since nothing else says it to a knowledge base; a service is called
 // what its account is.
-func TestEachAccountCarriesItsOwnRoleAlone(t *testing.T) {
+func TestAServicesAccountCarriesItsRoleAndAWorkersNone(t *testing.T) {
 	var doc struct {
 		Clients []map[string]any `json:"clients"`
 	}
@@ -213,7 +213,7 @@ func TestEachAccountCarriesItsOwnRoleAlone(t *testing.T) {
 		// A person's token never says it is an agent's.
 		xynolog.BrowserClientID: {},
 		xynolog.ScriptClientID:  {},
-		"xynolog-worker-local":  {"roles": `["xynolog-worker"]`, "kind": "agent", "name": "xynolog-worker-local"},
+		"xynolog-worker-local":  {"roles": `[]`, "kind": "agent", "name": "xynolog-worker-local"},
 	}
 	for _, svc := range secretClients {
 		want[serviceClientID(svc)] = service

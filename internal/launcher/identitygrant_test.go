@@ -84,7 +84,7 @@ func TestAGrantBringsAnOlderOneUpToDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("grant: %v", err)
 	}
-	if got, want := s.stamps("xynolog-worker-alice"), []string{"kind=agent", "name=xynolog-worker-alice", `roles=["xynolog-worker"]`}; !slices.Equal(got, want) {
+	if got, want := s.stamps("xynolog-worker-alice"), []string{"kind=agent", "name=xynolog-worker-alice", `roles=[]`}; !slices.Equal(got, want) {
 		t.Errorf("the granted worker's token says %v, want %v", got, want)
 	}
 	if len(rep.updated) != 1 || len(s.updated)+len(s.created) != 0 {

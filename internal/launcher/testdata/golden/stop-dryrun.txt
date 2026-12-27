@@ -2,11 +2,11 @@
 # execute, in order.
 # snapshot container logs into <state-root>/logs/<timestamp>/ before removal
 # stop the shared Worker:
-container stop xynolog-worker
+container stop -t 30 xynolog-worker
 container rm xynolog-worker
-podman stop xynolog-worker
+podman stop -t 30 xynolog-worker
 podman rm xynolog-worker
-docker stop xynolog-worker
+docker stop -t 30 xynolog-worker
 docker rm xynolog-worker
 # stop the stack's own:
 container stop xynolog-example.github.io-test-kb-weaver

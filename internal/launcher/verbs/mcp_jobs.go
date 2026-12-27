@@ -30,56 +30,72 @@ const jobCancelWithin = 10 * time.Second
 // A job that fails, or one whose call is cancelled, is the tool's error; a
 // cancelled call cancels its job, which the queue does cooperatively: a
 // running job stops when its worker does.
-func followDelegation[C api.JobCompleteCommandMember](ctx context.Context, call mcpCall, job *xynolog.Delegation[C]) (C, error) {
-	var done C
+func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation) (api.JobComplete, error) {
+	var done api.JobComplete
 	c := call.client()
 	following, stop := context.WithCancel(ctx)
 	defer stop()
 	defer context.AfterFunc(c.Context(), stop)()
 	notify := progressNotifier(ctx, call)
 	var jobID api.JobId
-	for event, err := range job.Events(following) {
+	var told narration
+	for copied, err := range job.Events(following) {
 		if err != nil {
-			var failed *xynolog.JobError
+			var ended *xynolog.JobError
 			switch {
 			case ctx.Err() != nil && !jobID.IsZero():
-				return done, cancelJob(ctx, c, jobID)
-			case errors.As(err, &failed):
-				return done, &mcpRefusal{fmt.Sprintf("Job %s failed: %s", failed.JobID, failed.Message)}
+				return done, cancelJob(ctx, c, jobID, call.instrument())
+			case errors.As(err, &ended) && ended.Code == api.JobErrorCodeCancelled:
+				return done, &mcpRefusal{fmt.Sprintf("Job %s was cancelled.", ended.JobID)}
+			case errors.As(err, &ended):
+				return done, &mcpRefusal{fmt.Sprintf("Job %s failed: %s", ended.JobID, ended.Message)}
 			}
 			return done, err
 		}
-		switch e := event.(type) {
-		case api.JobEventCreated[C]:
-			jobID = e.Data.JobId
+		held, unread := copied.Member()
+		if unread != nil {
+			return done, unread
+		}
+		standing, unread := standingOf(held)
+		if unread != nil {
+			return done, unread
+		}
+		if jobID.IsZero() {
+			jobID = standing.metadata.Id
 			notify(fmt.Sprintf("Job %s created", jobID))
-		case api.JobEventProgress[C]:
-			if text := progressText(e.Data.Message); text != "" {
-				notify(text)
-			}
-		case api.JobEventFailed[C]:
-			notify(fmt.Sprintf("An attempt failed (%s); the queue is running the job again", e.Data.Error))
-		case api.JobEventComplete[C]:
-			return e.Data, nil
+		}
+		news, unread := told.news(standing)
+		for _, line := range news {
+			notify(line)
+		}
+		if unread != nil {
+			return done, fmt.Errorf("job %s's progress cannot be read: %w", jobID, unread)
+		}
+		if complete, is := held.(api.JobComplete); is {
+			return complete, nil
 		}
 	}
-	// Events ends with neither an event nor a failure once the call is
+	// Events ends with neither an end nor a failure once the call is
 	// cancelled.
 	if ctx.Err() != nil && !jobID.IsZero() {
-		return done, cancelJob(ctx, c, jobID)
+		return done, cancelJob(ctx, c, jobID, call.instrument())
 	}
 	return done, fmt.Errorf("job %s was no longer followed before it completed", jobID)
 }
 
 // cancelJob cancels the job of a call that was cancelled, and says so as the
 // call's error.
-func cancelJob(ctx context.Context, c *launcher.VerbClient, jobID api.JobId) error {
+func cancelJob(ctx context.Context, c *launcher.VerbClient, jobID api.JobId, instrument *[]api.Instrument) error {
 	asked, cancelled := context.WithTimeout(context.WithoutCancel(ctx), jobCancelWithin)
 	defer cancelled()
-	if _, err := c.Job.Cancel(asked, jobID); err != nil {
+	reply, err := c.Job.Cancel(asked, jobID, instrument)
+	switch {
+	case err != nil:
 		return &mcpRefusal{fmt.Sprintf("The call was cancelled; cancelling its job %s failed: %v", jobID, err)}
+	case !reply.Accepted:
+		return &mcpRefusal{fmt.Sprintf("The call was cancelled; its job %s was over already.", jobID)}
 	}
-	return &mcpRefusal{fmt.Sprintf("The call was cancelled, and so was its job %s.", jobID)}
+	return &mcpRefusal{fmt.Sprintf("The call was cancelled, and its job %s was asked to stop.", jobID)}
 }
 
 // progressNotifier sends a call's progress as notifications, when the
@@ -119,35 +135,18 @@ func callersJob(ctx context.Context, call mcpCall, jobID api.JobId) (any, error)
 	if err != nil {
 		return nil, unknownState(jobID, err)
 	}
-	asker, err := askerOf(jobID, held)
+	standing, err := standingOf(held)
 	if err != nil {
-		return nil, err
+		return nil, unknownState(jobID, err)
 	}
 	signee, err := call.session.Signee(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if signee.Did != asker {
+	if signee.Did != standing.metadata.UserId {
 		return nil, unknownJob(jobID)
 	}
 	return held, nil
-}
-
-// askerOf is who asked for a job, whichever of api.Job's members it is.
-func askerOf(jobID api.JobId, held any) (api.UserId, error) {
-	switch job := held.(type) {
-	case api.JobPending:
-		return job.Metadata.UserId, nil
-	case api.JobRunning:
-		return job.Metadata.UserId, nil
-	case api.JobComplete:
-		return job.Metadata.UserId, nil
-	case api.JobFailed:
-		return job.Metadata.UserId, nil
-	case api.JobCancelled:
-		return job.Metadata.UserId, nil
-	}
-	return api.UserId{}, unknownState(jobID, fmt.Errorf("%T", held))
 }
 
 func unknownState(jobID api.JobId, err error) error {
@@ -159,7 +158,8 @@ func unknownJob(jobID api.JobId) error {
 }
 
 // jobAnswer is a job, one of api.Job's members, as a tool answers it:
-// working, with its last progress; completed, with its result; or cancelled.
+// working, with its last progress; completed, with what was made for it and
+// its holder's result; or cancelled.
 // A job that failed is the tool's error, with the worker's words: a job's
 // failure is the tool's, not the protocol's.
 func jobAnswer(jobID api.JobId, held any) (mcpAnswer, error) {
@@ -169,19 +169,21 @@ func jobAnswer(jobID api.JobId, held any) (mcpAnswer, error) {
 		answer["status"] = "working"
 	case api.JobRunning:
 		answer["status"] = "working"
-		reported, err := job.Progress.Member()
+		said, err := jobStanding{progress: &job.Progress}.doing()
 		if err != nil {
 			return mcpAnswer{}, fmt.Errorf("job %s's progress cannot be read: %w", jobID, err)
 		}
-		// Before its first report a job's progress is an empty object.
-		if progress, ok := reported.(api.JobProgress); ok {
-			if said := progressText(progress.Message); said != "" {
-				answer["statusMessage"] = said
-			}
+		if said != "" {
+			answer["statusMessage"] = said
 		}
 	case api.JobComplete:
 		answer["status"] = "completed"
-		answer["result"] = job.Result
+		if job.Result != nil {
+			answer["result"] = job.Result
+		}
+		if job.Made != nil {
+			answer["made"] = job.Made
+		}
 	case api.JobCancelled:
 		answer["status"] = "cancelled"
 	case api.JobFailed:

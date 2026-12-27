@@ -35,7 +35,7 @@ var (
 func delegated(t *testing.T, fake *xynologtest.FaultyTransport, end xynolog.Frame, more ...string) (int, string) {
 	t.Helper()
 	fake.QueueReply(gathering, gatheredSource)
-	fake.QueueReply(creating, json.RawMessage(`{"jobId":"job-1"}`))
+	fake.QueueReply(creating, yieldJob("pending", 1, ``))
 	args := append([]string{"--delegate", "res-src", "--storage-uri", "file://generated/out.md", "--title", "Derived"}, more...)
 	var code int
 	created, ended := false, false
@@ -70,24 +70,23 @@ func requestsOf(fake *xynologtest.FaultyTransport, channel bus.Channel) []xynolo
 	return on
 }
 
-// jobEnd is a frame of job-1's lifecycle, a yield job's on res-src.
-func jobEnd(t *testing.T, channel bus.Channel, more map[string]any) xynolog.Frame {
-	t.Helper()
-	payload := map[string]any{"resourceId": "res-src", "jobId": "job-1", "jobType": "yield"}
-	for name, value := range more {
-		payload[name] = value
-	}
-	encoded, err := json.Marshal(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return xynolog.Frame{Channel: channel, Payload: encoded}
+// yieldParams is what job-1 is asked for, as everybody is told it.
+const yieldParams = `{"resourceId":"res-src","yields":"resource","storageUri":"file://generated/out.md","title":"Derived"}`
+
+// yieldJob is job-1, a yield job on res-src, as the queue has it.
+func yieldJob(status string, revision int, more string) json.RawMessage {
+	return jobJSON("yield", yieldParams, status, revision, more)
+}
+
+// yielded is job-1's end once it is done: announced as complete, with more.
+func yielded(more string) xynolog.Frame {
+	return announced(yieldJob("complete", 3, jobHeld+jobEnded+more))
 }
 
 func TestYieldDelegateGathersCreatesAndFollowsItsJobInProcess(t *testing.T) {
 	fake, restore := withFake(t)
 	defer restore()
-	completed := jobEnd(t, bus.JobComplete.Channel(), map[string]any{"result": map[string]any{"resourceId": "res-new", "resourceName": "Derived", "truncated": false, "citations": 0, "citationsDropped": 0}})
+	completed := yielded(`,"result":{"truncated":false,"citations":0,"citationsDropped":0},"made":{"resourceId":"res-new","resourceName":"Derived"}`)
 
 	code, out := delegated(t, fake, completed, "--task", "summary")
 	if code != 0 {
@@ -126,7 +125,7 @@ func TestYieldDelegateGathersCreatesAndFollowsItsJobInProcess(t *testing.T) {
 func TestYieldDelegateReportsADeclineInProcess(t *testing.T) {
 	fake, restore := withFake(t)
 	defer restore()
-	declined := jobEnd(t, bus.JobComplete.Channel(), map[string]any{"result": map[string]any{"declined": true, "reason": "encrypted"}})
+	declined := yielded(`,"result":{"declined":true,"reason":"encrypted"}`)
 
 	code, out := delegated(t, fake, declined)
 	if code == 0 {
@@ -138,9 +137,28 @@ func TestYieldDelegateReportsADeclineInProcess(t *testing.T) {
 	}
 }
 
-// A job the dispatcher ends, as it does one that was cancelled, ends the
-// command as soon as the dispatcher says so: the launcher's stream names the
-// channel it says it on.
+// A job that completes with no resource made for it, or with what another kind
+// of job reports, is no success: a script that goes on would find nothing.
+func TestYieldDelegateRefusesAnEndThatMadeNoResource(t *testing.T) {
+	for _, c := range []struct{ name, more, says string }{
+		{"nothing was made", ``, "Job job-1 completed with no resource made for it"},
+		{"a mark job's result", `,"result":{"found":2}`, "Job job-1 completed with the result of another kind of job"},
+		{"what became of a text", `,"result":{"anchoredText":"added","contentChecksum":"` + strings.Repeat("a", 64) + `"}`, "Job job-1 completed with the result of another kind of job"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fake, restore := withFake(t)
+			defer restore()
+			code, out := delegated(t, fake, yielded(c.more))
+			if code == 0 || strings.Contains(out, "Yielded") {
+				t.Fatalf("exit %d, claiming a resource that is not there\n%s", code, out)
+			}
+			harness.MustContainAll(t, "end", out, c.says, "What the job did:  xynolog browse res-src")
+		})
+	}
+}
+
+// A job that was cancelled ends the command as soon as the dispatcher says so:
+// the launcher's stream names the channel it says it on.
 func TestYieldDelegateHearsTheDispatcherEndItsJob(t *testing.T) {
 	fake, restore := withFake(t)
 	defer restore()
@@ -149,7 +167,7 @@ func TestYieldDelegateHearsTheDispatcherEndItsJob(t *testing.T) {
 		named = config.Channels
 		return fake
 	})()
-	cancelled := jobEnd(t, bus.JobConclude.Channel(), map[string]any{"outcome": "cancelled", "requester": "did:web:example.org:users:t"})
+	cancelled := announced(yieldJob("cancelled", 2, jobEnded+`,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`))
 
 	code, out := delegated(t, fake, cancelled)
 	if code == 0 {
@@ -165,25 +183,11 @@ func TestYieldDelegateHearsTheDispatcherEndItsJob(t *testing.T) {
 func TestYieldDelegateReportsAJobThatFailsInProcess(t *testing.T) {
 	fake, restore := withFake(t)
 	defer restore()
-	failed := jobEnd(t, bus.JobFail.Channel(), map[string]any{"error": "model refused"})
+	failed := announced(yieldJob("failed", 3, jobHeld+jobEnded+`,"error":"model refused"`))
 
 	code, out := delegated(t, fake, failed)
 	if code == 0 {
 		t.Fatalf("a failed job must fail the command\n%s", out)
 	}
 	harness.MustContainAll(t, "failure", out, "Generation failed", "model refused")
-}
-
-// The job was asked for a resource, so one that says what became of a text
-// made nothing the caller asked for: the command fails.
-func TestYieldDelegateFailsWhenItsJobYieldedAText(t *testing.T) {
-	fake, restore := withFake(t)
-	defer restore()
-	text := jobEnd(t, bus.JobComplete.Channel(), map[string]any{"result": map[string]any{"anchoredText": "added", "contentChecksum": strings.Repeat("a", 64)}})
-
-	code, out := delegated(t, fake, text)
-	if code == 0 {
-		t.Fatalf("a job that made a text, and no resource, and the command succeeded\n%s", out)
-	}
-	harness.MustContainAll(t, "failure", out, "Job job-1 completed with what became of a text (added)", "asked for a resource")
 }

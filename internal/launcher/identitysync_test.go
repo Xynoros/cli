@@ -544,16 +544,16 @@ func unstamped(rep map[string]any, claim string) map[string]any {
 }
 
 // olderWorker: rep, a worker's client, as a realm holds it from before a
-// worker had its own role alone and a name.
+// worker had no role and a name.
 func olderWorker(rep map[string]any) map[string]any {
-	return unstamped(restamped(rep, "roles", `["xynolog-service","xynolog-worker"]`), "name")
+	return unstamped(restamped(rep, "roles", `["xynolog-service"]`), "name")
 }
 
 // Every worker's account is brought up to date, this machine's and each one
-// let in by a grant alike: its own role alone, and what it is called. A
+// let in by a grant alike: no role, and what it is called. A
 // granted worker's key is its owner's, and stays. The second run finds nothing
 // to change, so running it again confirms the first.
-func TestIdentitySyncLeavesEveryWorkerItsOwnRoleAndAName(t *testing.T) {
+func TestIdentitySyncLeavesEveryWorkerNoRoleAndAName(t *testing.T) {
 	alice, bob := anotherWorkerKey(t), anotherWorkerKey(t)
 	reps := allAccountReps()
 	reps[len(reps)-1] = olderWorker(reps[len(reps)-1])
@@ -563,11 +563,11 @@ func TestIdentitySyncLeavesEveryWorkerItsOwnRoleAndAName(t *testing.T) {
 	rep := syncAccounts(t, s)
 	workers := []string{"xynolog-worker-local", "xynolog-worker-alice", "xynolog-worker-bob"}
 	for i, id := range workers {
-		if got, want := s.stamps(id), []string{"kind=agent", "name=" + id, `roles=["xynolog-worker"]`}; !slices.Equal(got, want) {
+		if got, want := s.stamps(id), []string{"kind=agent", "name=" + id, `roles=[]`}; !slices.Equal(got, want) {
 			t.Errorf("%s's token says %v, want %v", id, got, want)
 		}
 		if i >= len(rep.updated) || !strings.HasPrefix(rep.updated[i], id+": ") ||
-			!strings.Contains(rep.updated[i], `roles now ["xynolog-worker"] (was ["xynolog-service","xynolog-worker"])`) ||
+			!strings.Contains(rep.updated[i], `roles now [] (was ["xynolog-service"])`) ||
 			!strings.Contains(rep.updated[i], `name added ("`+id+`")`) {
 			t.Errorf("updated = %q, want entry %d to say what changed on %s", rep.updated, i, id)
 		}
@@ -592,7 +592,7 @@ func TestIdentitySyncLeavesEveryWorkerItsOwnRoleAndAName(t *testing.T) {
 // name stay, none is deleted, and one is added where there is none. Two that
 // disagreed would leave it to their order which is right.
 func TestIdentitySyncBringsWhateverStampsAClaimToWhatItMustSay(t *testing.T) {
-	const theirs = `["xynolog-service","xynolog-worker"]`
+	const theirs = `["xynolog-service"]`
 	hardcoded := func(name string) map[string]any {
 		return map[string]any{"id": "id-of-" + name, "name": name, "protocol": "openid-connect", "protocolMapper": "oidc-hardcoded-claim-mapper",
 			"config": map[string]any{"claim.name": "roles", "claim.value": theirs, "jsonType.label": "JSON", "access.token.claim": "true"}}
@@ -635,7 +635,7 @@ func TestIdentitySyncBringsWhateverStampsAClaimToWhatItMustSay(t *testing.T) {
 			}
 			want := []string{"kind=agent", "name=xynolog-worker-alice"}
 			for range c.stamps {
-				want = append(want, `roles=["xynolog-worker"]`)
+				want = append(want, `roles=[]`)
 			}
 			if got := s.stamps("xynolog-worker-alice"); !slices.Equal(got, want) {
 				t.Errorf("the token says %v, want %v", got, want)
@@ -749,7 +749,7 @@ func TestIdentitySyncBringsTheWorkersClientToThisMachinesKey(t *testing.T) {
 		thumbprint, _ := attributes["jwt.credential.kid"].(string)
 		return thumbprint
 	}
-	want := []string{"kind=agent", "name=xynolog-worker-local", `roles=["xynolog-worker"]`}
+	want := []string{"kind=agent", "name=xynolog-worker-local", `roles=[]`}
 
 	s := realm()
 	rep := syncAccounts(t, s)

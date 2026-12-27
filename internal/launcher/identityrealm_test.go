@@ -89,7 +89,7 @@ func TestAStartSaysWhatItChangedOnTheRealmsAccounts(t *testing.T) {
 	}
 	harness.MustContainAll(t, "the start", said,
 		"Realm xynolog: created "+serviceClientID(secretClients[0]),
-		`Realm xynolog: updated xynolog-worker-local: roles now ["xynolog-worker"] (was ["xynolog-service","xynolog-worker"]); name added ("xynolog-worker-local")`,
+		`Realm xynolog: updated xynolog-worker-local: roles now [] (was ["xynolog-service"]); name added ("xynolog-worker-local")`,
 		"Realm xynolog: updated xynolog-worker-alice: roles now")
 }
 

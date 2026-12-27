@@ -3,9 +3,8 @@ package verbs
 // job.go — the job a delegated verb follows. `yield --delegate` and
 // `mark --delegate` are not one request and its reply: each delegates a job
 // through the SDK (Mark.Delegate, Yield.Delegate), whose follower creates it,
-// hears its progress and its end, and asks for its status when it falls
-// silent. What is the launcher's here is the narration, and what the job's
-// result is said as.
+// and gives it again at each change of it until it ends. What is the
+// launcher's here is the narration, and what the job's end is said as.
 
 import (
 	"context"
@@ -26,10 +25,10 @@ import (
 	"github.com/xynolog/sdk/go/bus"
 )
 
-// jobChannels: the broadcasts a delegated job is followed on, its worker's
-// and, where the dispatcher ends the job itself, the dispatcher's. A delegated
-// verb's client hears them, so its follower does (launcher.Session.Client).
-var jobChannels = []bus.Channel{bus.JobReportProgress.Channel(), bus.JobComplete.Channel(), bus.JobFail.Channel(), bus.JobConclude.Channel()}
+// jobChannels: the broadcast a delegated job is followed on, the dispatcher's
+// word of how it stands. A delegated verb's client hears it, so its follower
+// does (launcher.Session.Client).
+var jobChannels = []bus.Channel{bus.JobAnnounce.Channel()}
 
 // arrival is what the stream delivered on a channel: a frame, or, in place of
 // one it refused, the refusal.
@@ -93,19 +92,94 @@ type delegation struct {
 	check       string
 }
 
-// follow narrates job until it ends: the job's id as soon as the queue names
-// it, its progress, and each attempt the queue runs again. It gives the
-// completion. ok=false: the job failed, could not be created or followed, or
-// completed as another verb's, and that was said.
-func follow[C api.JobCompleteCommandMember](u *launcher.UI, c *launcher.VerbClient, d delegation, job *xynolog.Delegation[C]) (done C, ok bool) {
+// jobStanding: how a job stands: what every job has, whatever its status, and
+// how far it is and what became of the last attempt at it, nil where its status
+// has none.
+type jobStanding struct {
+	metadata api.JobMetadata
+	progress *api.JobStoredProgress
+	last     *api.JobLastAttempt
+}
+
+// standingOf reads held, one of api.Job's members.
+func standingOf(held any) (jobStanding, error) {
+	switch job := held.(type) {
+	case api.JobPending:
+		return jobStanding{metadata: job.Metadata, last: job.LastAttempt}, nil
+	case api.JobRunning:
+		return jobStanding{metadata: job.Metadata, progress: &job.Progress, last: job.LastAttempt}, nil
+	case api.JobComplete:
+		return jobStanding{metadata: job.Metadata, progress: &job.Progress}, nil
+	case api.JobFailed:
+		return jobStanding{metadata: job.Metadata, progress: job.Progress}, nil
+	case api.JobCancelled:
+		return jobStanding{metadata: job.Metadata, progress: job.Progress}, nil
+	}
+	return jobStanding{}, fmt.Errorf("a job in a state this launcher does not know: %T", held)
+}
+
+// doing: what the job's holder said last that they are doing, in the
+// terminal's words; "" before they have said anything it has words for.
+func (s jobStanding) doing() (string, error) {
+	if s.progress == nil {
+		return "", nil
+	}
+	reported, err := s.progress.Member()
+	if err != nil {
+		return "", err
+	}
+	// Before its first report a job's progress is an empty object.
+	progress, ok := reported.(api.JobProgress)
+	if !ok {
+		return "", nil
+	}
+	return progressText(progress.Message), nil
+}
+
+// narration: what was said of a job so far. Each copy of the job is all of it,
+// so most of what one holds was said at the one before.
+type narration struct {
+	attempt  api.JobAttempt // the last attempt said to be over
+	progress string         // the last progress said
+}
+
+// news: what is to be said of the job now that it stands so, and was not yet:
+// an attempt that is over without the job being done, and how far it is.
+func (n *narration) news(job jobStanding) ([]string, error) {
+	var said []string
+	if last := job.last; last != nil && last.Attempt > n.attempt {
+		n.attempt, n.progress = last.Attempt, ""
+		ended := "was given back"
+		if last.Error != nil {
+			ended = fmt.Sprintf("failed (%s)", *last.Error)
+		}
+		said = append(said, fmt.Sprintf("Attempt %d %s; the job is to be done again", last.Attempt, ended))
+	}
+	doing, err := job.doing()
+	if err != nil {
+		return said, err
+	}
+	if doing != "" && doing != n.progress {
+		n.progress = doing
+		said = append(said, doing)
+	}
+	return said, nil
+}
+
+// follow narrates job until it ends: its id as soon as the queue names it, its
+// progress, and each attempt that ended without the job being done. It gives
+// the job, complete. ok=false: the job failed or was cancelled, or could not be
+// created or followed, and that was said.
+func follow(u *launcher.UI, c *launcher.VerbClient, d delegation, job *xynolog.Delegation) (done api.JobComplete, ok bool) {
 	var jobID api.JobId
-	for event, err := range job.Events(c.Context()) {
+	var said narration
+	for copied, err := range job.Events(c.Context()) {
 		if err != nil {
-			var failed *xynolog.JobError
+			var ended *xynolog.JobError
 			switch {
-			case errors.As(err, &failed):
-				u.Fail("%s failed: %s", d.failed, failed.Message)
-				if failed.Code != api.JobErrorCodeFailed {
+			case errors.As(err, &ended):
+				u.Fail("%s failed: %s", d.failed, ended.Message)
+				if ended.Code != api.JobErrorCodeFailed {
 					fmt.Fprintln(os.Stderr, "  What the job did:  "+d.check)
 				}
 			case jobID.IsZero():
@@ -122,34 +196,37 @@ func follow[C api.JobCompleteCommandMember](u *launcher.UI, c *launcher.VerbClie
 			}
 			return done, false
 		}
-		switch e := event.(type) {
-		case api.JobEventCreated[C]:
-			jobID = e.Data.JobId
+		held, unread := copied.Member()
+		var standing jobStanding
+		if unread == nil {
+			standing, unread = standingOf(held)
+		}
+		if unread != nil {
+			u.Fail("%s: %v.", d.verb, unread)
+			return done, false
+		}
+		if jobID.IsZero() {
+			jobID = standing.metadata.Id
 			note := "job " + jobID.String()
 			if d.note != "" {
 				note = d.note + "; " + note
 			}
 			u.Log("%s %s", d.doing, u.Dim("("+note+")"))
-		case api.JobEventProgress[C]:
-			// JobProgress is the one progress shape for every job type. The
-			// wire carries a code and typed params, never a sentence: each
-			// client owns its own words. A code this launcher does not know
-			// prints nothing rather than an empty bullet.
-			if text := progressText(e.Data.Message); text != "" {
-				u.Log("%s", u.Dim(text))
-			}
-		case api.JobEventFailed[C]:
-			attempt := "An attempt"
-			if e.Data.Attempt != nil {
-				attempt = fmt.Sprintf("Attempt %d", *e.Data.Attempt)
-			}
-			u.Log("%s", u.Dim(fmt.Sprintf("%s failed (%s); the queue is running the job again", attempt, e.Data.Error)))
-		case api.JobEventComplete[C]:
-			return e.Data, true
+		}
+		news, unread := said.news(standing)
+		for _, line := range news {
+			u.Log("%s", u.Dim(line))
+		}
+		if unread != nil {
+			u.Fail("%s: job %s's progress cannot be read: %v.", d.verb, jobID, unread)
+			return done, false
+		}
+		if complete, is := held.(api.JobComplete); is {
+			return complete, true
 		}
 	}
-	// Events ends with neither an event nor a failure once its context is
-	// done: the session ended, and why is what the verb says.
+	// Events ends with neither an end nor a failure once its context is done:
+	// the session ended, and why is what the verb says.
 	if ended := context.Cause(c.Context()); ended != nil {
 		busFail(u, d.verb, ended)
 		return done, false
@@ -311,78 +388,29 @@ func jobParams(given map[string]any, flags jobFlags, params any, job string) err
 	return nil
 }
 
-// resultMember: one member of a verb's result union: its generated type, and
-// what the terminal calls it.
-type resultMember struct {
-	generated any
-	called    string
+// jobEnd: what a completed job came to: what its holder said of the work, a
+// member of api.JobResult, and what was made for it by the record, a member of
+// api.JobMade; nil for one it has none of.
+func jobEnd(done api.JobComplete) (result, made any, err error) {
+	if done.Result != nil {
+		if result, err = done.Result.Member(); err != nil {
+			return nil, nil, err
+		}
+	}
+	if done.Made != nil {
+		if made, err = done.Made.Member(); err != nil {
+			return nil, nil, err
+		}
+	}
+	return result, made, nil
 }
 
-// resultMembers: the members of the result union R.
-// TestJobResultReadsEveryMemberOfItsVerbsUnion holds each list to its union's
-// schema.
-type resultMembers[R json.Marshaler] []resultMember
-
-// declinedResult: the member each verb's result union has.
-var declinedResult = resultMember{api.JobDeclined{}, "a decline"}
-
-// jobResult: what a completed job reported, as the member of its verb's
-// result union it is; nil when it reported nothing. An error: what it reported
-// is not exactly one of the union's members, said in the terminal's words.
-//
-// A verb's result union has no discriminant. Its members share no required
-// member, so a result is the one member whose required members it carries all
-// of. The generated As*() accessors are bare json.Unmarshal calls and cannot
-// say: each "decodes" the other's payload, and AsYieldJobDone on a
-// decline returns a zero-valued struct with a nil error.
-func jobResult[R json.Marshaler](reported *R, members resultMembers[R]) (any, error) {
-	if reported == nil {
-		return nil, nil
-	}
-	raw, err := (*reported).MarshalJSON()
-	var carried map[string]json.RawMessage
-	if err == nil {
-		err = json.Unmarshal(raw, &carried)
-	}
-	if err != nil {
-		return nil, err
-	}
-	var is []any
-	var called []string
-	for _, member := range members {
-		generated := reflect.TypeOf(member.generated)
-		called = append(called, member.called)
-		if !carriesRequired(carried, wireMembers(generated)) {
-			continue
-		}
-		read := reflect.New(generated)
-		if err := json.Unmarshal(raw, read.Interface()); err != nil {
-			return nil, err
-		}
-		is = append(is, read.Elem().Interface())
-	}
-	if len(is) != 1 {
-		return nil, fmt.Errorf("a result that is neither %s: %s", strings.Join(called, " nor "), raw)
-	}
-	return is[0], nil
-}
-
-// resultFail says that a job completed with a result that is not its verb's,
-// and fails the command: a completion nobody can read is not a success.
-func (d delegation) resultFail(u *launcher.UI, jobID api.JobId, err error) int {
-	u.Fail("Job %s completed with %v", jobID, err)
+// endFail says that a job completed with an end that is not its verb's, and
+// fails the command: a completion nobody can read is not a success.
+func (d delegation) endFail(u *launcher.UI, done api.JobComplete, err error) int {
+	u.Fail("Job %s completed with %v", done.Metadata.Id, err)
 	fmt.Fprintln(os.Stderr, "  What the job did:  "+d.check)
 	return 1
-}
-
-// carriesRequired: whether an object carries every member a type requires.
-func carriesRequired(carried map[string]json.RawMessage, members map[string]bool) bool {
-	for name, required := range members {
-		if _, has := carried[name]; required && !has {
-			return false
-		}
-	}
-	return true
 }
 
 // declineText renders a decline reason as English terminal copy — the sibling
@@ -413,9 +441,9 @@ func declineText(reason api.JobDeclinedReason) string {
 // progressText renders a JobProgressMessage code as English terminal copy.
 // The wire deliberately carries no sentence — every client owns its words
 // (react-ui translates into 29 locales; this terminal is English-only by
-// design). Decodes the union through its raw JSON into one flat shape
-// rather than the generated As*() accessors, which unmarshal with no
-// discriminant check (jobResult above has that lesson). An unknown or absent
+// design). Decodes the union through its raw JSON into one flat shape:
+// what is said goes by the code, and a code this launcher does not know has no
+// member of the generated union to be. An unknown or absent
 // code renders "", and the caller prints nothing for it: a new code degrades
 // legibly instead of breaking an old launcher. So does what a mark job
 // created, of a motivation markNouns has no noun for.

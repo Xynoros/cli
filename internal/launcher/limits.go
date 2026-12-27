@@ -3,18 +3,18 @@ package launcher
 // limits.go — the inference ceilings `xynolog status` prints beside each
 // model, sourced from the PLATFORM and nowhere else.
 //
-// The launcher is a bus client here like every other client. The services
-// that hold the inference credentials report their models' limits — the
-// worker on job:limits-requested, the librarian on gather: and
-// match:limits-requested — and status asks each of them. It never asks a
-// provider directly for a ceiling — Anthropic's /v1/models and Ollama's
+// The launcher is a bus client here like every other client. Each worker says
+// its engine and that engine's limits when it says which jobs it takes, so the
+// dispatcher's list of the workers has theirs (Job.Workers), and the librarian
+// reports its models' own, on gather: and match:limits-requested. Status never
+// asks a provider directly for a ceiling — Anthropic's /v1/models and Ollama's
 // /api/tags are still probed elsewhere in status, but only for the runtime
 // facts the platform does not publish (install/load state, key visibility,
 // model identity). Platform data flows through the platform surface, in
 // every language; that is what putting it in the SDK is for.
 //
-// Absence is the normal answer, not an error: no stack, no session, a key
-// holder down, a provider it could not reach — all of them mean the row
+// Absence is the normal answer, not an error: no stack, no session, a service
+// down, a provider it could not reach — all of them mean the row
 // renders exactly as it did before. Status says what it knows and stays
 // silent about the rest.
 
@@ -31,7 +31,7 @@ import (
 
 // statusCeilingTimeout bounds each bus request status makes. A verb waits 30
 // seconds for its reply — right for a verb whose whole job is the exchange,
-// and far too long for a decoration on a report: a wedged key holder would
+// and far too long for a decoration on a report: a wedged service would
 // stall `xynolog status` for half a minute. Matched to the other status
 // probes, which give a live fact 2–3 seconds to arrive or go unreported. The
 // requests run concurrently, so this is also the wait for all of them.
@@ -44,10 +44,10 @@ type modelCeilings map[string]api.InferenceLimits
 
 func ceilingKey(provider, model string) string { return provider + "\x00" + model }
 
-// fetchModelCeilings asks every key holder on the local stack for its models'
-// limits and indexes what they report. A nil or partial result is the answer
-// for every unhappy path, and callers need not tell them apart: "no ceiling
-// to show" is one outcome however it arose.
+// fetchModelCeilings asks who works here and with which engines, and the
+// librarian for its models' limits, and indexes what they report. A nil or
+// partial result is the answer for every unhappy path, and callers need not
+// tell them apart: "no ceiling to show" is one outcome however it arose.
 func fetchModelCeilings(u *UI, st *StackState) modelCeilings {
 	if st == nil {
 		return nil
@@ -73,22 +73,50 @@ func fetchModelCeilings(u *UI, st *StackState) modelCeilings {
 		wg  sync.WaitGroup
 		out = modelCeilings{}
 	)
-	for _, op := range bus.LimitsOperations {
+	ask := func(report func(ctx context.Context) []api.EngineLimits) {
 		wg.Go(func() {
 			ctx, cancel := context.WithTimeout(platform.Context(), statusCeilingTimeout)
 			defer cancel()
-			r, err := xynolog.Request(ctx, platform.Wire, op, api.InferenceLimitsRequest{})
-			if err != nil {
-				return
-			}
+			reported := report(ctx)
 			mu.Lock()
 			defer mu.Unlock()
-			for _, reported := range r.Response.Limits {
-				out[ceilingKey(string(reported.Engine.Provider), reported.Engine.Model)] = reported.Limits
+			for _, r := range reported {
+				out[ceilingKey(string(r.Engine.Provider), r.Engine.Model)] = r.Limits
 			}
 		})
 	}
+	ask(func(ctx context.Context) []api.EngineLimits {
+		accounts, err := platform.Job.Workers(ctx)
+		if err != nil {
+			return nil
+		}
+		return workersLimits(accounts)
+	})
+	for _, op := range bus.LimitsOperations {
+		ask(func(ctx context.Context) []api.EngineLimits {
+			r, err := xynolog.Request(ctx, platform.Wire, op, api.InferenceLimitsRequest{})
+			if err != nil {
+				return nil
+			}
+			return r.Response.Limits
+		})
+	}
 	wg.Wait()
+	return out
+}
+
+// workersLimits: the engine and the limits of each worker of accounts that
+// said both. One that uses no model has neither, and one whose provider has
+// not said its model's limits has no limits.
+func workersLimits(accounts []api.JobWorkersOfAccount) []api.EngineLimits {
+	var out []api.EngineLimits
+	for _, account := range accounts {
+		for _, worker := range account.Workers {
+			if worker.Engine != nil && worker.Limits != nil {
+				out = append(out, api.EngineLimits{Engine: *worker.Engine, Limits: *worker.Limits})
+			}
+		}
+	}
 	return out
 }
 

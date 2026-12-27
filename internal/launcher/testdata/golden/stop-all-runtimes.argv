@@ -1,8 +1,8 @@
-container stop xynolog-worker
+container stop -t 30 xynolog-worker
 container rm xynolog-worker
-podman stop xynolog-worker
+podman stop -t 30 xynolog-worker
 podman rm xynolog-worker
-docker stop xynolog-worker
+docker stop -t 30 xynolog-worker
 docker rm xynolog-worker
 container stop xynolog-example.github.io-test-kb-weaver
 container stop xynolog-example.github.io-test-kb-smelter

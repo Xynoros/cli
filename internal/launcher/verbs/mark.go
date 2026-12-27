@@ -2,12 +2,13 @@ package verbs
 
 // mark.go — `xynolog mark`: create and delete annotations over the bus.
 // Selectors and bodies follow the W3C Web Annotation shapes the OpenAPI
-// schemas define (CreateAnnotationRequest: target + motivation + body);
+// schemas define (MarkAnnotationRequest: target + motivation + body);
 // this file only assembles them from flags. `--delegate` is the other form:
 // the stack's worker reads the resource and annotates it, as a job this verb
 // creates and follows (job.go).
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"reflect"
@@ -90,7 +91,7 @@ which it takes):
                            lists them)
   --category <name>        tagging: a category of that schema (repeatable)
   --resource <id>          The resource to annotate (bare)
-  --json                   Raw JSON completion event
+  --json                   The completed job as JSON
   --repo <owner/name>      Target a codespace stack
   --root <path>            Target the stack of the knowledge base at path
   --runtime <rt>           Target a stack here
@@ -467,7 +468,7 @@ options:
 		bodies = append(bodies, b)
 	}
 
-	request := api.CreateAnnotationRequest{
+	request := api.MarkAnnotationRequest{
 		Target:     target,
 		Motivation: api.Motivation(motivation),
 	}
@@ -498,12 +499,6 @@ options:
 	return 0
 }
 
-// markJobResults: what a `mark` job reports.
-var markJobResults = resultMembers[api.MarkJobResult]{
-	{api.MarkJobDone{}, "a mark job's counts"},
-	declinedResult,
-}
-
 // markNouns: what the terminal calls an annotation of each motivation, in the
 // singular. A mark job's last progress line ("Created 3 highlights") and the
 // line it ends with ("created 3 highlights (4 found)") both word the job's
@@ -528,15 +523,23 @@ func runMarkDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.Reso
 	if err := c.Reached(); err != nil {
 		return busFail(u, d.verb, err)
 	}
-	done, ok := follow(u, c, d, c.Mark.Delegate(resourceID, params))
+	done, ok := follow(u, c, d, c.Mark.Delegate(resourceID, params, nil))
 	if !ok {
 		return 1
 	}
-	result, err := jobResult(done.Result, markJobResults)
+	result, made, err := jobEnd(done)
 	if err != nil {
-		return d.resultFail(u, done.JobId, err)
+		return d.endFail(u, done, err)
 	}
+	annotated, counted := made.(api.AnnotationsMade)
+	if !counted {
+		return d.endFail(u, done, errors.New("no count of the annotations made for it"))
+	}
+	detected, isDetected := result.(api.MarkJobDone)
 	declined, isDecline := result.(api.JobDeclined)
+	if result != nil && !isDetected && !isDecline {
+		return d.endFail(u, done, errors.New("the result of another kind of job"))
+	}
 	if asJSON {
 		printJSON(u, done)
 		// The exit code is a property of the outcome, not of the output
@@ -554,19 +557,25 @@ func runMarkDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.Reso
 		fmt.Fprintln(os.Stderr, "  Nothing was annotated.")
 		return 1
 	}
-	if detected, ok := result.(api.MarkJobDone); ok {
-		u.Ok("Marked %s: %s", resourceID, markedText(motivation, detected))
-		return 0
+	text := markedText(motivation, annotated)
+	if isDetected {
+		text += foundText(detected)
 	}
-	u.Ok("Marked %s %s", resourceID, u.Dim("("+string(motivation)+")"))
+	u.Ok("Marked %s: %s", resourceID, text)
 	return 0
 }
 
-// markedText: what a completed mark job did, in the words of its last
-// progress line: "created 4 references (5 found, 1 error)". A tagging job's
-// count per category follows: ": issue 2, rule 4".
-func markedText(motivation api.Motivation, result api.MarkJobDone) string {
-	text := fmt.Sprintf("created %s (%d found", plural(result.Persisted, markNouns[motivation]), result.Found)
+// markedText: what was made for a mark job, in the words of its last progress
+// line: "created 4 references".
+func markedText(motivation api.Motivation, made api.AnnotationsMade) string {
+	return "created " + plural(made.Annotations, markNouns[motivation])
+}
+
+// foundText: what the job's holder said of the work, which follows what was
+// made: " (5 found, 1 error)". A tagging job's count per category comes last:
+// ": issue 2, rule 4".
+func foundText(result api.MarkJobDone) string {
+	text := fmt.Sprintf(" (%d found", result.Found)
 	if result.Errors != nil {
 		text += ", " + plural(*result.Errors, "error")
 	}

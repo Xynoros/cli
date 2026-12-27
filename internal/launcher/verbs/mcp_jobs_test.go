@@ -13,20 +13,16 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/bus"
 )
 
-// jobIn is job-1 in a state, as the dispatcher answers it, the fixture's
-// signed-in person its requester, with the state's own members.
-func jobIn(status string, more string) json.RawMessage {
-	return json.RawMessage(`{"status":"` + status + `","metadata":{"id":"job-1","type":"mark","userId":"did:web:example.org:users:t","created":"2026-10-26T00:00:00Z","revision":1,"retryCount":0,"maxRetries":1},"params":{"resourceId":"res-1","motivation":"highlighting"}` + more + `}`)
+// markJob is job-1, a mark job on res-1, as the queue has it.
+func markJob(status string, revision int, more string) json.RawMessage {
+	return jobJSON("mark", `{"resourceId":"res-1","motivation":"highlighting"}`, status, revision, more)
 }
 
-const (
-	jobStarted = `,"startedAt":"2026-10-26T00:00:01Z"`
-	jobEnded   = `,"completedAt":"2026-10-26T00:00:02Z"`
-)
+// markMade is a mark job's end, with the annotations the record has of it.
+const markMade = jobHeld + jobEnded + `,"made":{"annotations":2}`
 
 func TestMCPJobStatusAnswersEachStateThroughTheOneMapping(t *testing.T) {
 	for _, c := range []struct {
@@ -35,16 +31,16 @@ func TestMCPJobStatusAnswersEachStateThroughTheOneMapping(t *testing.T) {
 		failed             string
 	}{
 		{"pending", "pending", ``, map[string]any{"status": "working"}, ""},
-		{"running, before its first progress", "running", jobStarted + `,"progress":{}`, map[string]any{"status": "working"}, ""},
-		{"running, with its last progress", "running", jobStarted + `,"progress":{"percentage":40,"message":{"code":"analyzing"}}`, map[string]any{"status": "working", "statusMessage": "Analyzing text"}, ""},
-		{"complete, with its result", "complete", jobStarted + jobEnded + `,"result":{"found":3,"persisted":3}`, map[string]any{"status": "completed", "result": map[string]any{"found": 3, "persisted": 3}}, ""},
-		{"complete, its worker having said no result", "complete", jobStarted + jobEnded + `,"result":{}`, map[string]any{"status": "completed", "result": map[string]any{}}, ""},
-		{"cancelled", "cancelled", jobEnded, map[string]any{"status": "cancelled"}, ""},
-		{"failed, in the worker's words", "failed", jobStarted + jobEnded + `,"error":"the model refused"`, nil, "Job job-1 failed: the model refused"},
+		{"running, before its first progress", "running", jobHeld + jobHeard, map[string]any{"status": "working"}, ""},
+		{"running, with its last progress", "running", strings.Replace(jobHeld, `"progress":{}`, `"progress":{"percentage":40,"message":{"code":"analyzing"}}`, 1) + jobHeard, map[string]any{"status": "working", "statusMessage": "Analyzing text"}, ""},
+		{"complete, with what was made for it and its result", "complete", markMade + `,"result":{"found":3}`, map[string]any{"status": "completed", "result": map[string]any{"found": 3}, "made": map[string]any{"annotations": 2}}, ""},
+		{"complete, its holder having said nothing of it", "complete", markMade, map[string]any{"status": "completed", "made": map[string]any{"annotations": 2}}, ""},
+		{"cancelled", "cancelled", jobEnded + `,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`, map[string]any{"status": "cancelled"}, ""},
+		{"failed, in the holder's words", "failed", jobHeld + jobEnded + `,"error":"the model refused"`, nil, "Job job-1 failed: the model refused"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cs, fake, _ := mcpFixture(t)
-			fake.QueueReply(bus.JobStatusRequested.Request().Channel(), jobIn(c.status, c.more))
+			fake.QueueReply(bus.JobStatusRequested.Request().Channel(), markJob(c.status, 1, c.more))
 			result := callTool(t, cs, "job_status", map[string]any{"jobId": "job-1"})
 			if c.failed != "" {
 				// A job's failure is the tool's, never a protocol error.
@@ -69,7 +65,7 @@ func TestMCPJobStatusAnswersEachStateThroughTheOneMapping(t *testing.T) {
 func TestMCPAJobThatIsNotTheCallersIsUnknown(t *testing.T) {
 	t.Run("another person's", func(t *testing.T) {
 		cs, fake, _ := mcpFixture(t)
-		another := strings.Replace(string(jobIn("running", jobStarted+`,"progress":{}`)), "users:t", "users:someone-else", 1)
+		another := strings.Replace(string(markJob("running", 1, jobHeld+jobHeard)), "users:t", "users:someone-else", 1)
 		fake.QueueReply(bus.JobStatusRequested.Request().Channel(), json.RawMessage(another), json.RawMessage(another))
 		for _, tool := range []string{"job_status", "job_cancel"} {
 			result := callTool(t, cs, tool, map[string]any{"jobId": "job-1"})
@@ -99,7 +95,7 @@ func TestMCPADelegationAnswersItsCompletionAndACancelledCallCancelsItsJob(t *tes
 
 	t.Run("completed", func(t *testing.T) {
 		cs, fake, _ := mcpFixture(t)
-		fake.QueueReply(creating, json.RawMessage(`{"jobId":"job-1"}`))
+		fake.QueueReply(creating, markJob("pending", 1, ``))
 		answered := make(chan *mcp.CallToolResult, 1)
 		failed := make(chan error, 1)
 		go func() {
@@ -113,7 +109,7 @@ func TestMCPADelegationAnswersItsCompletionAndACancelledCallCancelsItsJob(t *tes
 		if !within(func() bool { return len(requestsOf(fake, creating)) > 0 }) {
 			t.Fatal("the job was never created")
 		}
-		fake.Deliver(markJobEnd(t, bus.JobComplete.Channel()))
+		fake.Deliver(announced(markJob("complete", 3, markMade)))
 		select {
 		case err := <-failed:
 			t.Fatalf("mark_delegate: a protocol error, where a tool answers its own: %v", err)
@@ -121,8 +117,8 @@ func TestMCPADelegationAnswersItsCompletionAndACancelledCallCancelsItsJob(t *tes
 			if result.IsError {
 				t.Fatalf("mark_delegate refused:\n%s", said(result))
 			}
-			if got := structured(t, result); got["jobId"] != "job-1" || got["resourceId"] != "res-1" {
-				t.Errorf("the completion answered is %v", got)
+			if got := structured(t, result); got["status"] != "complete" || jsonText(got["made"]) != `{"annotations":2}` {
+				t.Errorf("the job answered is %v", got)
 			}
 		case <-time.After(10 * time.Second):
 			t.Fatal("mark_delegate did not answer its job's completion")
@@ -135,8 +131,8 @@ func TestMCPADelegationAnswersItsCompletionAndACancelledCallCancelsItsJob(t *tes
 		cs := mcpClientWith(t, &mcp.ClientOptions{ProgressNotificationHandler: func(_ context.Context, request *mcp.ProgressNotificationClientRequest) {
 			heard <- request.Params.Message
 		}})
-		fake.QueueReply(creating, json.RawMessage(`{"jobId":"job-1"}`))
-		fake.QueueReply(bus.JobCancelRequested.Request().Channel(), json.RawMessage(`{"cancelled":true}`))
+		fake.QueueReply(creating, markJob("pending", 1, ``))
+		fake.QueueReply(bus.JobCancelRequested.Request().Channel(), json.RawMessage(`{"accepted":true,"job":`+string(markJob("cancelled", 2, jobEnded+`,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`))+`}`))
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		call := &mcp.CallToolParams{Name: "mark_delegate", Arguments: map[string]any{"resourceId": "res-1", "params": params}}
@@ -168,7 +164,7 @@ func TestMCPADelegationAnswersItsCompletionAndACancelledCallCancelsItsJob(t *tes
 func TestMCPAGenerationsJobYieldsAResource(t *testing.T) {
 	cs, fake, _ := mcpFixture(t)
 	fake.QueueReply(bus.GatherRequested.Request().Channel(), gatheredSource)
-	fake.QueueReply(creating, json.RawMessage(`{"jobId":"job-1"}`))
+	fake.QueueReply(creating, yieldJob("pending", 1, ``))
 	answered := make(chan string, 1)
 	go func() {
 		result, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "yield_generate", Arguments: map[string]any{
@@ -190,7 +186,7 @@ func TestMCPAGenerationsJobYieldsAResource(t *testing.T) {
 	if asked := string(requestsOf(fake, creating)[0].Payload); !strings.Contains(asked, `"yields":"resource"`) {
 		t.Errorf("the job does not say what it yields:\n%s", asked)
 	}
-	fake.Deliver(jobEnd(t, bus.JobComplete.Channel(), map[string]any{"result": map[string]any{"resourceId": "res-new", "resourceName": "Derived", "truncated": false, "citations": 0, "citationsDropped": 0}}))
+	fake.Deliver(yielded(`,"made":{"resourceId":"res-new","resourceName":"Derived"}`))
 	select {
 	case <-answered:
 	case <-time.After(10 * time.Second):
@@ -198,12 +194,20 @@ func TestMCPAGenerationsJobYieldsAResource(t *testing.T) {
 	}
 }
 
-// markJobEnd is a frame of job-1's lifecycle, a mark job's on res-1.
-func markJobEnd(t *testing.T, channel bus.Channel) xynolog.Frame {
-	t.Helper()
-	written, err := json.Marshal(map[string]any{"resourceId": "res-1", "jobId": "job-1", "jobType": "mark"})
-	if err != nil {
-		t.Fatal(err)
+// job_cancel answers whether the job stops for it, and the job as it stands:
+// one that is over is not stopped, and the job says how it ended.
+func TestMCPJobCancelAnswersWhetherItIsStoppedAndTheJob(t *testing.T) {
+	cs, fake, _ := mcpFixture(t)
+	over := markJob("complete", 3, markMade)
+	fake.QueueReply(bus.JobStatusRequested.Request().Channel(), over)
+	fake.QueueReply(bus.JobCancelRequested.Request().Channel(), json.RawMessage(`{"accepted":false,"job":`+string(over)+`}`))
+	result := callTool(t, cs, "job_cancel", map[string]any{"jobId": "job-1"})
+	if result.IsError {
+		t.Fatalf("job_cancel refused:\n%s", said(result))
 	}
-	return xynolog.Frame{Channel: channel, Payload: written}
+	answer := structured(t, result)
+	job, _ := answer["job"].(map[string]any)
+	if answer["accepted"] != false || job["status"] != "complete" {
+		t.Errorf("the answer is %v, want a job that is complete, not accepted", answer)
+	}
 }

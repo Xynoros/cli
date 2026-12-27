@@ -146,7 +146,7 @@ var mcpHandlers = map[string]mcpHandler{
 		Target     api.AnnotationTarget  `json:"target"`
 		Body       *api.AnnotationBodies `json:"body"`
 	}) (mcpAnswer, error) {
-		created, err := call.client().Mark.Annotation(ctx, api.CreateAnnotationRequest{Motivation: args.Motivation, Target: args.Target, Body: args.Body}, call.instrument())
+		created, err := call.client().Mark.Annotation(ctx, api.MarkAnnotationRequest{Motivation: args.Motivation, Target: args.Target, Body: args.Body}, call.instrument())
 		return mcpAnswer{structured: created}, err
 	}),
 
@@ -173,7 +173,7 @@ var mcpHandlers = map[string]mcpHandler{
 		ResourceId api.ResourceId    `json:"resourceId"`
 		Params     api.MarkJobParams `json:"params"`
 	}) (mcpAnswer, error) {
-		done, err := followDelegation(ctx, call, call.client().Mark.Delegate(args.ResourceId, args.Params))
+		done, err := followDelegation(ctx, call, call.client().Mark.Delegate(args.ResourceId, args.Params, nil))
 		return mcpAnswer{structured: done}, err
 	}),
 
@@ -286,8 +286,8 @@ var mcpHandlers = map[string]mcpHandler{
 		if _, err := callersJob(ctx, call, args.JobId); err != nil {
 			return mcpAnswer{}, err
 		}
-		cancelled, err := call.client().Job.Cancel(ctx, args.JobId)
-		return mcpAnswer{structured: map[string]any{"cancelled": cancelled}}, err
+		reply, err := call.client().Job.Cancel(ctx, args.JobId, call.instrument())
+		return mcpAnswer{structured: reply}, err
 	}),
 
 	"beckon_attention": handle(func(ctx context.Context, call mcpCall, args struct {

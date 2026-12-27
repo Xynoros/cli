@@ -595,10 +595,11 @@ xynolog stop
 - **Model rows carry the platform's discovered ceilings.** The context window
   and output ceiling beside each model come from the KB: the services that
   hold the inference credentials report what their clients discovered from
-  each provider (the worker on `job:limits-requested`, the librarian on
-  `gather:` and `match:limits-requested`), and status asks each of them over
-  the bus, the same requests every other SDK client makes. The launcher
-  asks no provider directly for a ceiling. A shared input+output
+  each provider (each worker beside the jobs it takes, which
+  `job:workers-requested` answers; the librarian on `gather:` and
+  `match:limits-requested`), and status asks for both over the bus, with the
+  requests every other SDK client makes. The launcher asks no provider
+  directly for a ceiling. A shared input+output
   window renders as one figure (`128K window`); distinct ceilings render as
   `200K in / 64K out`, worded as react-ui's CollaborationPanel words them, so
   one model reads the same in the terminal and in an application. Where the

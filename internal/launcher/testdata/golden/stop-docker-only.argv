@@ -1,4 +1,4 @@
-docker stop xynolog-worker
+docker stop -t 30 xynolog-worker
 docker rm xynolog-worker
 docker stop xynolog-example.github.io-test-kb-weaver
 docker stop xynolog-example.github.io-test-kb-smelter
