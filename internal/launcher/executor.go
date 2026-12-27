@@ -1058,45 +1058,30 @@ func (x *liveExec) dumpLogs(container, svc string) {
 }
 
 // containerCurrent: is the container `name` RUNNING under this start's
-// runtime on an image identical to the one this start would run? Identity,
-// not tag order: the running container's image reference must match the
-// desired ref, and when both sides expose an image ID those must match too (a
-// moved :latest). Reference match without obtainable IDs KEEPS it
-// (restart-on-doubt would negate keeping on runtimes that expose no ID
-// through inspect) — the explicit refresh is `xynolog start --service`.
+// runtime on an image identical to the one this start would run? A desired
+// image pinned by its digest is that digest, whatever name or tag it runs
+// under. One named by its tag alone must be running under that name and tag,
+// and be the image the tag names here now: a tag moves (:latest, :local).
+// When the runtime has no image under the tag to compare, the container is
+// KEPT; the explicit refresh is `xynolog start --service`.
 func (x *liveExec) containerCurrent(name, desired string) bool {
 	out, err := capture(x.rt, "inspect", name)
-	if err != nil || out == "" {
+	if err != nil {
 		return false
 	}
-	var entries []map[string]any
-	if json.Unmarshal([]byte(out), &entries) != nil || len(entries) == 0 {
+	running, ok := readRunningImage(x.rt, out)
+	if !ok {
 		return false
 	}
-	e := entries[0]
-	status, _ := digString(e, "status")
-	if status == "" {
-		status, _ = digString(e, "State", "Status")
+	want := runtimeReference(desired)
+	if want.Digest != "" {
+		return running.digest == want.Digest
 	}
-	if status != "running" {
+	if running.name.Registry != want.Registry || running.name.Repository != want.Repository || running.name.Tag != want.Tag {
 		return false
 	}
-	ref, _ := digString(e, "configuration", "image", "reference")
-	if ref == "" {
-		ref, _ = digString(e, "Config", "Image")
-	}
-	if ref != desired {
-		return false
-	}
-	runningID, _ := digString(e, "Image")
-	if runningID == "" {
-		return true // reference matches; no ID exposed — keep
-	}
-	idOut, err := capture(x.rt, "image", "inspect", "-f", "{{.Id}}", desired)
-	if err != nil || idOut == "" {
-		return true
-	}
-	return strings.TrimSpace(idOut) == runningID
+	id, known := imageID(x.rt, desired)
+	return !known || id == running.id
 }
 
 func (x *liveExec) sharedRecord(name string) *ServiceState {

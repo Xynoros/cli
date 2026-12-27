@@ -272,21 +272,20 @@ func TestAReferenceNamesItsRegistry(t *testing.T) {
 		{"ghcr.io/xynolog/xynolog-gateway:latest", "https://ghcr.io/v2/xynolog/xynolog-gateway", "latest", ""},
 		{"busybox:1.38.0", "https://registry-1.docker.io/v2/library/busybox", "1.38.0", ""},
 		{"qdrant/qdrant:v1.19.1", "https://registry-1.docker.io/v2/qdrant/qdrant", "v1.19.1", ""},
+		{"docker.io/library/busybox:1.38.0", "https://registry-1.docker.io/v2/library/busybox", "1.38.0", ""},
+		{"docker.io/qdrant/qdrant:v1.19.1", "https://registry-1.docker.io/v2/qdrant/qdrant", "v1.19.1", ""},
 		{"quay.io/keycloak/keycloak:26.7.4@sha256:" + strings.Repeat("1", 64), "https://quay.io/v2/keycloak/keycloak", "26.7.4", "sha256:" + strings.Repeat("1", 64)},
 		{"localhost:5000/xynolog-gateway:local", "http://localhost:5000/v2/xynolog-gateway", "local", ""},
 		{"registry.localhost/xynolog-gateway:x", "http://registry.localhost/v2/xynolog-gateway", "x", ""},
 		{"127.0.0.1:5000/a/b:c", "http://127.0.0.1:5000/v2/a/b", "c", ""},
 	} {
-		ref, err := parseReference(c.image)
-		if err != nil {
-			t.Errorf("%s: %v", c.image, err)
-			continue
-		}
-		if ref.base() != c.base || ref.tag != c.tag || ref.digest != c.digest {
-			t.Errorf("%s: %s, tag %q, digest %q; want %s, %q, %q", c.image, ref.base(), ref.tag, ref.digest, c.base, c.tag, c.digest)
+		ref := ParseReference(c.image)
+		if ref.base() != c.base || ref.Tag != c.tag || ref.Digest != c.digest {
+			t.Errorf("%s: %s, tag %q, digest %q; want %s, %q, %q", c.image, ref.base(), ref.Tag, ref.Digest, c.base, c.tag, c.digest)
 		}
 	}
-	if _, err := parseReference("ghcr.io/xynolog/xynolog-gateway"); err == nil {
-		t.Error("an image with neither tag nor digest was read as one")
+	r := registry{client: &http.Client{Transport: noNetwork{}}}
+	if digest, err := r.digest("ghcr.io/xynolog/xynolog-gateway"); err == nil || !strings.Contains(err.Error(), "names no tag and no digest") {
+		t.Errorf("an image with neither tag nor digest: got %q, %v; want it refused", digest, err)
 	}
 }
