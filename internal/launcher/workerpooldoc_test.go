@@ -2,8 +2,7 @@ package launcher
 
 // The worker's document: where it is kept, that the first command that needs
 // it writes it from the launcher's catalog, and that a start's plan runs the
-// worker as it says. Refusing one that does not hold is the state home's
-// reader's, held by the Browser's tests.
+// worker as it says.
 
 import (
 	"errors"
@@ -19,7 +18,7 @@ import (
 	"github.com/xynolog/sdk/go/api"
 )
 
-// It is kept in the state home, in stack/, beside the Browser's.
+// It is kept in the state home, in stack/, beside the record of what runs.
 func TestTheWorkerDocumentIsKeptInTheStateHome(t *testing.T) {
 	harness.Home(t)
 	want := filepath.Join(filepath.Dir(statePath()), "stack", "workers.yaml")
@@ -32,7 +31,7 @@ func TestTheWorkerDocumentIsKeptInTheStateHome(t *testing.T) {
 // upstream.lock.json locks, with its descriptor's memory, logging at info.
 func TestTheCatalogWorkerIsTheLaunchersOwn(t *testing.T) {
 	spec := catalogWorkerPool().Spec
-	if string(spec.Worker.Image) != xynologImage("worker", cli.ImagesTag()) || spec.Worker.Resources.Limits.Memory != xynologDescriptor("worker").mem || spec.LogLevel != api.LogLevelInfo {
+	if string(spec.Worker.Image) != xynologImage("worker", cli.ImagesTag()) || string(spec.Worker.Resources.Limits.Memory) != xynologDescriptor("worker").mem || spec.LogLevel != api.LogLevelInfo {
 		t.Errorf("the catalog's worker is %+v, want %s with %s at info", spec, xynologImage("worker", cli.ImagesTag()), xynologDescriptor("worker").mem)
 	}
 }
@@ -149,9 +148,9 @@ func TestABrokenWorkerDocumentIsShownRefused(t *testing.T) {
 	}
 }
 
-// --path is for the Browser's and the worker's documents, alone: it takes no
-// value, and no other setting has one. The worker's is changed by editing it,
-// never set.
+// --path is for the settings that are documents: it takes no value, and no
+// other setting has one. The worker's document is changed by editing it, never
+// set.
 func TestTheWorkerDocumentIsChangedByEditingIt(t *testing.T) {
 	harness.Home(t)
 	for _, args := range [][]string{{"worker", "--path", "elsewhere"}, {"runtime", "--path"}, {"worker", "debug"}} {

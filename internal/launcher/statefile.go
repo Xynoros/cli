@@ -53,8 +53,9 @@ type ServiceState struct {
 	// Ports: shared records only — the host ports its start required free,
 	// which a stop verifies released, as a stack's record holds its own.
 	Ports []int `json:"ports,omitempty"`
-	// Memory: the Browser's record only — the ceiling its document gave it,
-	// which with its image and endpoint decides whether a start keeps it.
+	// Memory: the ceiling a container the launcher runs was started with, as
+	// its run line has it. For a shared one it decides, with the image and
+	// the endpoint, whether a start keeps it.
 	Memory string `json:"memory,omitempty"`
 	// Cache: Ollama's record only — the model cache it mounts, a named volume
 	// or a host directory, which with its image, port and runtime decides
@@ -150,11 +151,12 @@ type StackSet struct {
 	Stacks    map[string]*StackState `json:"stacks"`
 	// Shared: the containers the launcher runs for every knowledge base here rather than
 	// for one stack, by container name: each worker, the issuer (Keycloak and
-	// its PostgreSQL), the Browser, the shared Ollama, and the telemetry (the
-	// collector, Jaeger and Prometheus). Each serves every KB here, a start
-	// keeps a current one, and only the last stack's stop or a stop of its
-	// own role or group stops it. A host Ollama is the host's, and has no
-	// record.
+	// its PostgreSQL), the shared Ollama, and the telemetry (the collector,
+	// Jaeger and Prometheus). Each serves every KB here, a start keeps a
+	// current one, and only the last stack's stop or a stop of its own role
+	// or group stops it. A host Ollama is the host's, and has no record. A
+	// record another version of the launcher left, of a container this one
+	// runs no role in, stands until that stop too (unplacedShared).
 	Shared map[string]*ServiceState `json:"shared,omitempty"`
 	// IssuerProxy: the filtering proxy that serves the shared issuer to the
 	// network under `network lan` (issuerproxy.go), beside the Keycloak it
@@ -316,15 +318,11 @@ func saveStackSet(ss *StackSet) {
 	}
 	if len(ss.Stacks) == 0 && len(ss.Shared) == 0 {
 		_ = os.Remove(p)
-		writeDiscovery(ss) // empty list, not an absent file
 		return
 	}
 	ss.Schema = 3
 	ss.UpdatedAt = time.Now().UTC()
 	ss.Launcher = BuildVersion
-	// The Browser's discovery view rides every mutation — same single
-	// writer, same moments.
-	defer writeDiscovery(ss)
 	b, err := json.MarshalIndent(ss, "", "  ")
 	if err != nil {
 		return
@@ -394,6 +392,38 @@ func forgetShared(name string) {
 	})
 }
 
+// forgetSharedContainer forgets which shared container ran as name; the next
+// runs under rt.
+func forgetSharedContainer(name, rt string) {
+	_ = exclusively(statePath(), func() {
+		ss := LoadStackSet()
+		if rec := ss.Shared[name]; rec != nil {
+			rec.forgetContainer()
+			rec.Runtime = rt
+			saveStackSet(ss)
+		}
+	})
+}
+
+// forgetContainer forgets the container of st's own that ran as name; whether
+// one did. A shared one has its record in the StackSet.
+func (st *StackState) forgetContainer(name string) bool {
+	for role, rec := range st.Services {
+		if rec.Container == name && rec.Provided == providedLauncher {
+			rec.forgetContainer()
+			st.Services[role] = rec
+			return true
+		}
+	}
+	return false
+}
+
+// forgetContainer: what a start compares to decide whether to keep what runs
+// stands, for a service that answers after its start gave up on it.
+func (s *ServiceState) forgetContainer() {
+	s.ID, s.Image, s.StartedAt = "", "", time.Time{}
+}
+
 // signsInAtSharedIssuer: whether the stack's knowledge base signs in at the
 // shared issuer, as its start recorded it.
 func (st *StackState) signsInAtSharedIssuer() bool {
@@ -403,11 +433,12 @@ func (st *StackState) signsInAtSharedIssuer() bool {
 // recordService updates one service's entry and saves. provided says who
 // provides the role, and container which container does, when one the
 // launcher runs does; endpoint is the health probe status should use.
-func (st *StackState) recordService(role, container, id, image, provided, endpoint, driver string, models []servedModel) {
+func (st *StackState) recordService(role, container, id, image, memory, provided, endpoint, driver string, models []servedModel) {
 	st.Services[role] = ServiceState{
 		Container: container,
 		ID:        id,
 		Image:     image,
+		Memory:    memory,
 		Provided:  provided,
 		Endpoint:  endpoint,
 		Driver:    driver,

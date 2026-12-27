@@ -2,8 +2,8 @@
 
 A host-installed CLI that runs a local Xynolog stack by driving your container
 runtime (Apple `container`, Podman or Docker) directly: the platform's seven
-services (gateway, dispatcher, archivist, librarian, worker, smelter, weaver)
-and the Browser, and beside them Keycloak, PostgreSQL, NATS, Neo4j, Qdrant,
+services (gateway, dispatcher, archivist, librarian, worker, smelter, weaver),
+and beside them Keycloak, PostgreSQL, NATS, Neo4j, Qdrant,
 the telemetry containers and, when a model runs locally, Ollama. The operator's
 [service catalog](https://github.com/xynolog/docs/blob/main/operator/services/OVERVIEW.md) says what each is
 for.
@@ -22,8 +22,8 @@ for the interfaces each deployment must satisfy.
 
 What the launcher adds on top of `run` is the part those platforms leave to
 you: per-root state directories with ownership stamps and mismatch rules,
-configuration staging and secret delivery, the per-service issuer credentials, the discovery
-document, explicit memory ceilings, start ordering, and readiness gates.
+configuration staging and secret delivery, the per-service issuer credentials,
+explicit memory ceilings, start ordering, and readiness gates.
 
 What it deliberately is **not** is a scheduler. `xynolog start` brings the
 stack up and exits; nothing stays resident to reconcile desired state. That one
@@ -131,47 +131,24 @@ xynolog stop
   other KB's stack running. It refuses a second copy of a KB that another
   clone is running, and a port another running stack claims: two clones of
   one template both commit gateway port 4000, so the second needs a port of
-  its own in its `knowledge-base.yaml`. The shared services (the Browser and
-  the workers, Ollama, the telemetry) serve every KB; `stop` stops them with
-  the last KB's stack. Commands act on the KB whose clone you stand in, or
+  its own in its `knowledge-base.yaml`. The shared services (the workers,
+  Ollama, the telemetry) serve every KB; `stop` stops them with the last
+  KB's stack. Commands act on the KB whose clone you stand in, or
   the one `--root <path>` names, and a bare one that finds several stacks
   and stands in none refuses, listing a command for each.
-- **The Browser is not a stack member**: it is the one viewer of
-  every KB, local and codespace, discovery-synced. **Its document says how it
-  runs**: `stack/browser.yaml` in the state home, kind `Browser`
-  (`protocol/specs/src/stack/Browser.json`), naming its image, its memory and the port
-  it is published on, read with the reader a KB's documents are. The first
-  command that needs it and finds none writes it from the launcher's catalog
-  (`xynolog-browser` at the images release, 1G, port 3000) and says where; from then on the
-  file is what runs, and one that does not hold refuses the start, with its
-  line, before anything is stopped or started.
-  ANY start ensures it — including a codespace start, when a local container
-  runtime exists — and none churns it: a running Browser is KEPT when it runs
-  the image the start would (image identity, not tag order) and its record
-  says it was started with its document's port and memory; it is restarted
-  otherwise, and when no record names it. `xynolog stop` stops it with the stack, from its own
-  record and under its own runtime; `xynolog stop --service browser` stops it
-  alone, and `xynolog stop --repo` leaves it. Its record
-  lives beside the stacks (shared, with its runtime and image), its
-  port is never among a stack's claims, and `status` reports it under
-  KNOWLEDGE WORKERS, beside the workers, showing its image tag so
-  browser-vs-stack version skew is visible.
-- `xynolog start --service browser` is the explicit refresh: it always
-  restarts the Browser, bypassing keep-if-current. Its port moves with an
-  edit of its document; the realm's origin for the new port is added by
-  `xynolog identity sync`, which the preflight names when it is missing.
-- **The shared Ollama is not a stack member either**: one Ollama serves
+- **The shared Ollama is not a stack member**: one Ollama serves
   every KB here whose documents name `ollama` with no address.
   When the launcher runs it as a container (`xynolog-ollama`, when none is
-  installed on the machine), its record lives beside the stacks, as the
-  Browser's does, with its runtime, image, the address it is published at
+  installed on the machine), its record lives beside the stacks,
+  with its runtime, image, memory, published address
   and the model cache it mounts; its port is never among a stack's claims,
   and the stack records the role it serves as `provided: shared`, served
   outside it. A
   start KEEPS a running one when it runs the image the start would and its
   record says it was started under this start's runtime, at the address
-  this start would publish it on, and on the model cache `--ollama-cache`
-  asks for, when it asks for one; it is restarted otherwise, and when no
+  this start would publish it on, with the memory this start would give it,
+  and on the model cache `--ollama-cache` asks for, when it asks for one;
+  it is restarted otherwise, and when no
   record names it. Kept or not, the start pulls the models its documents
   name that Ollama lacks. `xynolog start --service inference` always
   restarts it. `xynolog stop` stops it with the stack; `xynolog stop
@@ -201,13 +178,14 @@ xynolog stop
   reaches Qdrant and the clean alone.
 - **The telemetry is shared too**: one OTel collector takes every
   KB's signals, each labelled with the KB that sent it, with Jaeger and
-  Prometheus behind it. Their records live beside the stacks, as the
-  Browser's and Ollama's do, and their configs (`collector.yaml`,
+  Prometheus behind it. Their records live beside the stacks, as
+  Ollama's does, and their configs (`collector.yaml`,
   `prometheus.yml`) in `shared/` in the state home, written only as
   their container (re)starts; their ports are never among a stack's claims.
   A start KEEPS a running one when it runs the image the start would, its
-  record says this start's runtime and address, and its config is what this
-  start would write; it is restarted otherwise, and when no record names it.
+  record says this start's runtime, address and memory, and its config is what
+  this start would write; it is restarted otherwise, and when no record
+  names it.
   The collector sends traces to Jaeger whenever Jaeger answers, so a start
   that brings Jaeger back restarts the collector into sending to it.
   `--no-observe` starts neither Jaeger nor Prometheus, and leaves running
@@ -216,10 +194,13 @@ xynolog stop
   stop --service collector|traces|metrics` stops that one alone.
 - **The workers' settings belong to no KB either**: `stack/workers.yaml` in
   the state home, kind `WorkerPool` (`protocol/specs/src/stack/WorkerPool.json`),
-  naming the image, the memory and the log level each worker runs with,
-  written and read as the Browser's is (`xynolog-worker` at the images release,
-  2G, info) by the first start that runs a worker. A start warns when it names
-  an older images release than the launcher's.
+  naming the image, the memory and the log level each worker runs with, read
+  with the reader a KB's documents are. The first start that runs a worker and
+  finds none writes it from the launcher's catalog (`xynolog-worker` at the
+  images release, 2G, info) and says where; from then on the file is what
+  runs, and one that does not hold refuses the start, with its line, before
+  anything is stopped or started. A start warns when it names an older images
+  release than the launcher's.
 - **A machine runs any number of workers**, each with a name, a key, a
   container (`xynolog-worker-<name>`), a port and an account of its own at
   every KB it serves. `local` is every KB's own: it does the jobs of the set of
@@ -258,11 +239,10 @@ xynolog stop
   holds another's, saying what to do for either cause.
 - **`xynolog settings` lists every setting the launcher keeps**, with its
   value and where the value came from: the container `runtime`, where your
-  own secrets come from (`secret`), the Browser's document (`browser`: its
-  path, image, memory and port, changed by editing it; `xynolog settings
-  browser --path` prints the path alone, for a script), the workers'
-  (`worker`: its path, image, memory and log level, the workers this machine
-  provides, and `--path` likewise), who reaches a KB running here (`network`: `local`, or `lan`, where the network
+  own secrets come from (`secret`), the workers' document (`worker`: its
+  path, image, memory and log level, and the workers this machine provides,
+  changed by editing it; `xynolog settings worker --path` prints the path
+  alone, for a script), who reaches a KB running here (`network`: `local`, or `lan`, where the network
   reaches the gateway and the issuer's realm through the launcher's own
   filtering proxy, `xynolog issuer-proxy`, a recorded detached process), and
   the default store for new KBs (`secret-store --default`) on this machine;
@@ -320,7 +300,8 @@ xynolog stop
   GitHub-hosted machine** (inside, the codespace's own launcher runs the
   stack — `xynolog start --runtime docker`, from the KB's post-start hook;
   this one orchestrates the outside via `gh`, which is required on PATH for
-  this placement only). The REPO is the identity — derived from the KB
+  this placement only, and runs no container on this machine). The REPO is
+  the identity — derived from the KB
   clone's origin, or `--repo owner/name` from anywhere, needed only at
   creation: the stack record carries it afterwards, so a bare `xynolog
   start` resumes the recorded codespace from any directory, and `status` /
@@ -347,13 +328,14 @@ xynolog stop
   codespace stack forwards TWO ports. Its KB (remote 4000) goes on local
   4000 when free, else the lowest free port above it (4001, …). Its issuer —
   `http://keycloak.localhost:<N>`, loopback here — goes `<N>:<N>`, the same
-  number on both ends because a token's `iss` must match the one URL the
-  Browser signs in at: 8080 when free, else the lowest free above it. When
+  number on both ends because a token's `iss` must match the one URL a
+  client signs in at: 8080 when free, else the lowest free above it. When
   the codespace's Keycloak is on another port, its own launcher restarts the
   stack there after `xynolog settings keycloak-port <N>`, which writes it into
-  the codespace's issuer document for every later resume. A single browser's Knowledge Bases panel therefore works, and
-  signs in to, N codespace KBs at once (Host localhost, Port 400x each;
-  sidecars and infra stay inside the codespace). An issuer the codespace
+  the codespace's issuer document for every later resume. One client
+  therefore signs in to, and works with, N codespace KBs at once, each at its
+  own `localhost:400x`; sidecars and infra stay inside the codespace. An
+  issuer the codespace
   does not run is not forwarded. Forwards are recorded detached processes: `status`
   re-establishes a dead one, `stop --repo` ends its own, and a LOCAL start
   drops only forwards squatting on ports it actually claims — concurrent
@@ -436,11 +418,13 @@ xynolog stop
   not healthy. Then how many KBs are known, local file:// clones and
   codespace-hosted https:// repos alike (`xynolog roots` lists them). The
   services every knowledge base shares follow, a table for each group:
-  KNOWLEDGE WORKERS (the Browser and each worker), PROVIDERS (inference and
+  KNOWLEDGE WORKERS (each worker), PROVIDERS (inference and
   embedding, with the models each KB was started with) and TELEMETRY (the
   collector, Jaeger and Prometheus). Each service is there once, naming the
-  KBs it serves when the report covers several. `--verbose` adds LAUNCHER
-  PATHS — the launcher's state
+  KBs it serves when the report covers several. A shared container that another
+  version of the launcher started, and that this one has no service for, is
+  under STARTED BY ANOTHER VERSION, by its container's name. `--verbose`
+  adds LAUNCHER PATHS — the launcher's state
   home, log, config staging and model cache; then, for the knowledge base
   the command was run in, its `KB root` and the directory its stores are in
   (`its stores`), with each store's own directory, what it takes on disk and
@@ -489,25 +473,16 @@ xynolog stop
   -35 — typically only once the event log is non-empty, which masquerades as
   a regression. A warning, not a refusal: eviction state isn't stable, and
   the same setup can run fine for months.
-- **The Browser discovery view**: every
-  stack mutation regenerates `<state>/discovery/kbs.json` — each managed KB's
-  localhost endpoint, placement, did:web and site name; `managedBy:
-  xynolog-launcher` so the Browser can split managed from manual entries.
-  Endpoints and identity only, never a secret. Its schema is Protocol's
-  `DiscoveryDocument`, written in `protocol/definitions/schemas/discovery/`
-  and printed as `protocol/specs/src/discovery/DiscoveryDocument.json`; the
-  launcher writes it with the Go SDK's types, which the SDK generates from
-  that schema. The
-  Browser container mounts the directory read-only at `/discovery`, where the
-  Browser image's server serves it; an empty stack set writes an empty list,
-  because an absent file is ambiguous.
 - `xynolog stop` sweeps **every** installed runtime by default, so a stack
   started under `--runtime docker` can't survive a plain stop. Stop's job
   isn't done until the ports are actually free: `start` records the host
   ports the stack claimed (`ports` in `stack.json`), and `stop` polls them
   after teardown (runtimes release published ports asynchronously), then
   reports any survivor with its PID and process name — never kills it, since
-  after the sweeps a holder is provably not one of this launcher's containers. `start`'s
+  after the sweeps a holder is provably not one of this launcher's containers.
+  The stop of the last stack also stops each shared container `stack.json`
+  records that another version of the launcher started, and that this one has
+  no service for; a start leaves those running. `start`'s
   preflight likewise name-sweeps its knowledge base's containers
   (`xynolog-<kb>-*`) under every installed runtime, and refuses a port another
   knowledge base's running stack claims, naming it; so a held port at check
@@ -640,9 +615,9 @@ xynolog stop
   the bus, the same requests every other SDK client makes. The launcher
   asks no provider directly for a ceiling. A shared input+output
   window renders as one figure (`128K window`); distinct ceilings render as
-  `200K in / 64K out`, worded as the CollaborationPanel words them so one
-  model reads the same in the terminal and in the browser. Where the platform
-  publishes a ceiling for a remote model it REPLACES the context figure
+  `200K in / 64K out`, worded as react-ui's CollaborationPanel words them, so
+  one model reads the same in the terminal and in an application. Where the
+  platform publishes a ceiling for a remote model it REPLACES the context figure
   `/v1/models` reported — one number, from one source; that probe keeps
   rendering only what it alone knows. No stack, no session, an unreachable or
   wedged gateway (the request is bounded well under the 30 s a verb waits
@@ -707,7 +682,7 @@ xynolog stop
   worker, and `--service worker` is every one.
 - `start`, `stop`, and `status` take `--service <name>` to act on one service
   (named by role: gateway, worker, smelter, weaver, archivist, librarian,
-  dispatcher, browser, identity-store, graph, vectors, inference, embedding, traces — the concrete products PostgreSQL,
+  dispatcher, identity-store, graph, vectors, inference, embedding, traces — the concrete products PostgreSQL,
   Neo4j, Qdrant, Ollama, and Jaeger appear as detail alongside). A `--service` start reads the
   service's own credential from the per-root state a full start persisted —
   nothing is recovered out of a running container — auto-enables OTel iff the collector is up, and stages the
@@ -718,7 +693,7 @@ xynolog stop
   document names, and the launcher writes Xynolog's images at the images
   release this CLI was released with (`upstream.lock.json`):
   `xynolog init` names `ghcr.io/xynolog/xynolog-gateway:26.12.1` when that
-  release is 26.12.1, and the Browser, which no KB owns, runs the image its
+  release is 26.12.1, and the worker, which no KB owns, runs the image its
   own document names, written the same way. An image tagged `:local`, built
   on this machine by the images repository's `make build`, is never pulled; a
   KB runs one by naming it, and a development build of the CLI, whose lock
@@ -734,10 +709,11 @@ state home, mode 0600. No password ever reaches the launcher; a script's
 session is the stored refresh token from one interactive sign-in.
 `xynolog yield --upload <file>` then registers files as KB resources.
 Files must live under the KB root (storage URIs are repo-relative; the
-content belongs in the repo) — and commit the `.xynolog/events/` files an
-upload creates: they ARE the documents. A file in a hidden place is refused:
+content belongs in the repo) — and commit the event files an upload adds
+under `.xynolog/`: they ARE the documents. A file in a hidden place is refused:
 one whose path from the KB root has a file or folder name that begins with
-`.`, such as `.github/page.md`. Both verbs speak to the gateway
+`.`, such as `.github/page.md`. So is a file that is a resource's already,
+whether or not it has changed since. Both verbs speak to the gateway
 through the Go SDK (`github.com/xynolog/sdk/go`), whose types are generated
 from the gateway's OpenAPI document, as the TypeScript SDK's are.
 Both take `--repo <owner/name>` to target a codespace stack through its
@@ -780,7 +756,8 @@ progress:
 
 - `xynolog yield --delegate <resourceId> [<annotationId>] --storage-uri
   <uri> --title <text>` gathers context around the resource (or one of its
-  annotations) and generates a new resource from it.
+  annotations) and generates a new resource from it, at a storage URI where
+  there is no file yet.
 - `xynolog mark --delegate <resourceId> --motivation <m>` has the worker read
   the whole resource and annotate it: `highlighting`, `commenting`,
   `assessing`, `linking` (references to the entity types `--entity-type`
@@ -803,6 +780,23 @@ other verb, or reports what the other verb's job reports, is said and exits
 non-zero. What `mark --delegate` sends for each motivation is the
 `mark.delegate` row of `protocol/specs/src/client/surface.json`, which every SDK
 runs.
+
+### Saying what a write was made with
+
+The record keeps what each write was made with, its instrument, beside who made
+it. Who is the sign-in's: the gateway reads it off the token, and no option says
+it. What is the caller's to say. `xynolog mark` (`--delete` too), `bind`
+(`--unbind` too), `frame` and `yield --upload` each take `--instrument <name>`,
+once for each thing used, and every write the command makes says all of them:
+
+```bash
+xynolog mark <resourceId> --body-text "Two dates conflict here" --instrument gemma2:27b
+```
+
+An AI agent that runs a command gives its own model, by the identifier its
+provider gives it, and each command's help asks it to. With no `--instrument`,
+a write says `xynolog` and the launcher's version. `--delegate` takes none: the
+worker does that work, and says what it used.
 
 ### Searching a KB
 
@@ -858,40 +852,18 @@ xynolog bind --json -- <resourceId> -BA3nvXTk3ybl1Qmp_3zZ <targetResourceId>
 Before `--`, a word that begins with `-` and is none of the verb's options is
 refused, and the refusal shows the verb's form with `--`.
 
-### Driving a participant's Browser
+### Drawing a participant's attention
 
-`xynolog browse <resourceId> --browser` opens that resource on the
-PARTICIPANT's screen instead of printing it here — the same act as a plain
-`browse`, with a different audience, which is why it is a flag and not a
-second verb. It emits `browse:resource-open`, a domain signal the viewer
-resolves into its own route; the launcher never learns a URL. `--browser`
-refuses to combine with `--json`, `--annotations` or `--entity-types`, since
-each of those names a local rendering and the pair would state two
-destinations at once.
+`xynolog beckon <resourceId> [<annotationId>]` points everyone watching a KB at
+a resource, or at one annotation in it (`beckon:focus`). `--sparkle` marks the
+annotation without scrolling to it (`beckon:sparkle`), so several can be lit at
+once and the participant chooses.
 
-`xynolog browse --annotation <id> --browser` opens **one annotation** the same
-way (`browse:click`): the viewer selects that entry in its annotations panel
-and scrolls to it. Where a `beckon` only *points*, this *opens* — the two are
-distinct moves, not synonyms.
-
-That form takes **no resourceId**, and rejects one rather than ignoring it. An
-annotation id names exactly one annotation on exactly one resource, so the id
-is the whole address; the wire carries nothing else. Accepting a resourceId
-the launcher never sends would hand the caller a second id to keep consistent
-for no benefit — and since verifying the pair would need a read this signal
-deliberately does not perform, a mismatched pair could only be echoed back as
-a lie.
-
-`--annotation` (open one, remotely) sits beside `--annotations` (list them
-here). They are one keystroke apart and mean opposite things, so they refuse
-each other with a message that says so.
-
-Every emit reports how many subscribers the gateway's target subject had
-**at dispatch**, and the verbs say so plainly:
+Every beckon reports how many subscribers the gateway's target subject had
+**at dispatch**, and says so plainly:
 
 ```
-✓ Opened res-42 in the Browser (2 subscribers — broadcast, so still no confirmation anyone looked)
-✓ Opened annotation ann-9 in the Browser (2 subscribers — broadcast, so still no confirmation anyone looked)
+✓ Beckoned toward res-42 (2 subscribers — broadcast, so still no confirmation anyone looked)
 ✓ Beckoned toward res-42 (ann-9) — nothing is subscribed to beckon:focus, so no one received it
 ```
 
@@ -899,50 +871,8 @@ That number is deliberately not called delivery: a subscriber is a connection,
 not a pair of eyes, and these channels have no reply. But zero subscribers is a
 fact worth saying out loud — `/bus/subscribe` enforces no channel allowlist and
 the gateway publishes unconditionally, so without the count an emit into an
-empty room would return a clean ✓.
-
-`beckon` exits 0 into an empty room — a beckon is genuinely fire-and-forget,
-and an empty room is a fact, not a failure. **`browse --browser` does not,** in
-either form. It asked for a specific outcome, something on a participant's
-screen, and zero subscribers means that did not happen; a tour script running
-under `set -e` should stop rather than narrate on. So it probes the Browser and
-says which of three things is true:
-
-```
-✗ Nobody saw res-42 — nothing is subscribed to browse:resource-open.
-  The Browser is running, but no web browser is watching it.
-  Open http://localhost:3000, log in, then run this again.
-```
-
-```
-✗ Nobody saw res-42 — nothing is subscribed to browse:resource-open.
-  No Browser is running on this machine.
-  Start it:  xynolog browse res-42 --browser --launch
-  or:        xynolog start --service browser
-```
-
-The two failures are independent — the Browser is the Browser *container*,
-and what has to be watching it is a human's *web browser* — so the messages
-keep those words distinct. A container that exists but is not answering gets
-its own third sentence rather than being flattened into either.
-
-The annotation form reports the same three ways, naming what it sent and the
-command that retries *it*: `Nobody saw annotation ann-9 — nothing is subscribed
-to browse:click`, with `xynolog browse --annotation ann-9 --browser --launch`.
-A retry line that named the wrong form would be worse than none.
-
-`--launch` starts the Browser when none is running, through the same
-`start --service browser` that pulls, publishes the port and waits for health.
-It starts a *container*: it cannot open a window or log anyone in, so it still
-reports that nobody is watching. Starting one is never implicit — a read verb's
-flag does not get to bring a container up as a side effect.
-
-The launcher names an **origin** and never a path. `http://localhost:3000` is
-its own fact — it publishes the port the Browser's document names and records
-the endpoint — while `/know/resource/<id>` belongs to the Browser, and
-mirroring a route here would break silently the day the route moves.
-`--browser-url` overrides the recorded origin (precedence: flag → record; with
-neither, nothing is probed).
+empty room would return a clean ✓. The exit status is 0 all the same: a beckon
+is genuinely fire-and-forget, and an empty room is a fact, not a failure.
 
 ### Watching a KB
 
@@ -951,7 +881,7 @@ neither, nothing is probed).
 
 ```
   14:03:12 ● alice@example.com joined  — 1 connection watching
-  14:03:20 browse:resource-viewed      resource="The Iliad, Book I"
+  14:03:20 beckon:focus                 resource="The Iliad, Book I"
   14:07:41 ○ alice@example.com left    — 0 connections watching
 ```
 
@@ -961,12 +891,12 @@ blocks and nothing blanks. Presence is counted by CONNECTION, not by person: one
 with two tabs is two connections, and a count keyed on identity would report
 one viewer for two and none when the duplicate closed.
 
-The stream is inbound only, and says so on startup — your own `beckon` and
-`browse --browser` cues are not echoed back, so silence where a cue should
-appear is not evidence the cue failed. `--scope <resourceId>` streams what one
-resource's scope carries (its annotations, representations and jobs) in place
-of the KB's broadcasts. A stream that drops ends the command: what was
-broadcast while it was down is not sent again.
+The stream is inbound only, and says so on startup — your own `beckon` is not
+echoed back, so silence where it should appear is not evidence that it
+failed. `--scope <resourceId>` streams what one resource's scope carries (its
+annotations, representations and jobs) in place of the KB's broadcasts. A
+stream that drops ends the command: what was broadcast while it was down is
+not sent again.
 
 ### Serving AI applications over MCP
 
@@ -998,6 +928,11 @@ the other clients' form. What the server does that a verb does not:
   validates its own call with the JSON Schema library the launcher's documents
   are read with. A refusal is the tool's error, which the model can act on, not
   a protocol error.
+- **A write names the application that called**: the record keeps the `name` and
+  `version` the application gives MCP as its `clientInfo` as what the write was
+  made with, or `xynolog mcp` and the launcher's version for one that gives no
+  name. No tool takes it as an argument. What a delegated job writes names what
+  its worker used, and not the application.
 - **A resource is named by its link**, as every client of a KB writes one:
   `xyno:did:web:example.org:my-kb/resources/<id>` for a resource of
   `did:web:example.org:my-kb`, the form Protocol's
@@ -1006,7 +941,8 @@ the other clients' form. What the server does that a verb does not:
   and asks it for its domain first: a codespace can be made again with another.
   Where two copies of one KB are signed in to, a link to it is refused, naming
   both, and neither's resources are listed. A KB with no recorded did:web has no
-  links. A tool's `kb` reaches any of them.
+  links. A tool's `kb` reaches any of them. A link to something else, such as
+  the vocabulary, a person or a conversation, is refused, saying what it is to.
 - **A delegated job** (`mark_delegate`, `yield_generate`) is followed on the
   job channels the session's stream carries, its progress sent as
   notifications when the client gave a progress token; a cancelled call
@@ -1086,8 +1022,8 @@ silent runtime defaults — Apple container would quietly size each
 per-container VM at 1G, where a JVM graph or a loaded model dies; docker would
 leave it unlimited inside its shared VM). A container a document describes
 runs at the `resources.limits.memory` that document states, which `xynolog
-init` writes from one table in the launcher; Ollama, the telemetry containers
-and the Browser run at that table's own
+init` writes from one table in the launcher; Ollama and the telemetry
+containers run at that table's own
 ([Configuration](https://github.com/xynolog/docs/blob/main/operator/administration/CONFIGURATION.md#memory)).
 The gateway's capacity follows the ceiling it runs with, and the Smelter
 works on the PDFs at once its `pdfsAtOnce` states. The ceilings are visible in
@@ -1101,6 +1037,15 @@ under pressure (compression, swap) rather than breaking, and the launcher
 cannot know what else the host is doing. On docker/podman the sum is quiet by
 design: caps are not reservations there, and the runtime's own VM setting is
 the real budget.
+
+### No capabilities on Docker
+
+Xynolog's own services run as a user of their own and need nothing of root's.
+So on Docker the launcher starts each with `--cap-drop ALL`: a PDF that takes
+over the program that reads it is then kept away from the other programs in the
+container. Podman does this without being told. The databases, the identity
+provider and the telemetry containers are other people's images, and start as
+their makers mean them to.
 
 ### Keeping services alive
 
@@ -1171,7 +1116,7 @@ XDG directories on Linux, and each other system's own equivalent:
 
 | What | macOS | Linux | Windows |
 |---|---|---|---|
-| **State home**: the stack record (`stack.json`), the registry of knowledge bases and the launcher's settings (`roots.json`), sign-ins (`tokens.json`), `discovery/`, and the Browser's, the worker's, the issuer's and the vector store's documents (`stack/browser.yaml`, `stack/workers.yaml`, `stack/issuer.yaml`, `stack/vectors.yaml`) | `~/Library/Application Support/xynolog` | `$XDG_STATE_HOME/xynolog` (default `~/.local/state/xynolog`) | `%LOCALAPPDATA%\xynolog` |
+| **State home**: the stack record (`stack.json`), the registry of knowledge bases and the launcher's settings (`roots.json`), sign-ins (`tokens.json`), and the worker's, the issuer's and the vector store's documents (`stack/workers.yaml`, `stack/issuer.yaml`, `stack/vectors.yaml`) | `~/Library/Application Support/xynolog` | `$XDG_STATE_HOME/xynolog` (default `~/.local/state/xynolog`) | `%LOCALAPPDATA%\xynolog` |
 | **Data home**: `roots/<key>/` for each knowledge base, holding its stores and its kept secrets, and `shared/`, holding the issuer's PostgreSQL, the shared Qdrant and the machine's kept secrets | the state home | `$XDG_DATA_HOME/xynolog` (default `~/.local/share/xynolog`) | the state home |
 | **Log**: `launcher.log` | `~/Library/Logs/xynolog` | the state home | `logs\` in the state home |
 | **Staging**: the configs a running stack mounts | `/tmp/xynolog-config.*` | `/tmp/xynolog-config.*` | `%TEMP%\xynolog-config.*` |
@@ -1261,12 +1206,12 @@ stack keeps its index there and the shared Qdrant is stopped (`xynolog stop
 round trip persistence exists for.
 
 **Two homes, not one.** Per-root stores live under the launcher's *data* home.
-The view every KB shares — the discovery document the Browser mounts — lives
-under its *state* home instead. On macOS and Windows the two are one directory,
-so `roots/` and `discovery/` sit side by side and the distinction is invisible.
-On Linux they are deliberately different trees. `xynolog clean` scopes to a
-root's data and never touches discovery, which the next stack mutation
-regenerates regardless.
+What the launcher knows of the machine as a whole — the stack record, the
+registry of knowledge bases, the sign-ins, the shared services' documents —
+lives under its *state* home instead. On macOS and Windows the two are one
+directory, so `roots/` and `roots.json` sit side by side and the distinction is
+invisible. On Linux they are deliberately different trees. `xynolog clean`
+removes a root's data, and nothing in the state home.
 
 ## Development
 

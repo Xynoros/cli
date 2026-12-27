@@ -101,7 +101,7 @@ func TestTheRealmRegistersTheWorkerByItsKey(t *testing.T) {
 	var doc struct {
 		Clients []map[string]any `json:"clients"`
 	}
-	if err := json.Unmarshal(keycloakRealmJSON("xynolog", "aud", 3000, keycloakAccessTokenLifespan, realmAccounts{workers: []workerAccount{{name: localWorker, key: k, on: true}}}), &doc); err != nil {
+	if err := json.Unmarshal(keycloakRealmJSON("xynolog", "aud", keycloakAccessTokenLifespan, realmAccounts{workers: []workerAccount{{name: localWorker, key: k, on: true}}}), &doc); err != nil {
 		t.Fatal(err)
 	}
 	var worker map[string]any

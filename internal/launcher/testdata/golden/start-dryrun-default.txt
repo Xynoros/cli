@@ -2,7 +2,6 @@
 # execute, in order. Values known only at runtime appear as <placeholders>.
 # preflight, before any secret is read: refused unless container answers within 10s, and each image built on this machine is here
 container system status
-# write <state-home>/stack/browser.yaml: the Browser's document, from the launcher's catalog
 # write <state-home>/stack/workers.yaml: the worker's document, from the launcher's catalog
 # probe: container run --rm busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e sh -c "ip route | awk '/default/{print $3}'" → <host-addr>
 # verify ghcr.io/xynolog/xynolog-gateway:latest: its build provenance, signed by publish-service-images.yml at a release tag (refs/tags/v…); then pull and run it by its digest
@@ -92,14 +91,14 @@ container image pull ghcr.io/xynolog/xynolog-librarian:latest@sha256:<verified>
 container image pull ghcr.io/xynolog/xynolog-dispatcher:latest@sha256:<verified>
 container image pull ghcr.io/xynolog/xynolog-smelter:latest@sha256:<verified>
 container image pull ghcr.io/xynolog/xynolog-weaver:latest@sha256:<verified>
-# traces: keep xynolog-jaeger if its record says http://localhost:16686 under container and it runs jaegertracing/all-in-one:1.76.0@sha256:ab6f1a1f0fb49ea08bcd19f6b84f6081d0d44b364b6de148e1798eb5816bacac; else stop/rm it, then run it
+# traces: keep xynolog-jaeger if its record says http://localhost:16686 under container with 1G and it runs jaegertracing/all-in-one:1.76.0@sha256:ab6f1a1f0fb49ea08bcd19f6b84f6081d0d44b364b6de148e1798eb5816bacac; else stop/rm it, then run it
 # else:
 container stop xynolog-jaeger
 container rm xynolog-jaeger
 # require free ports: 16686 14318
 container run -d --name xynolog-jaeger --memory 1G -p 127.0.0.1:16686:16686 -p <host-addr>:14318:4318 jaegertracing/all-in-one:1.76.0@sha256:ab6f1a1f0fb49ea08bcd19f6b84f6081d0d44b364b6de148e1798eb5816bacac
 # wait: http://localhost:16686 (30s)
-# metrics: keep xynolog-prometheus if its record says http://localhost:9090/-/healthy under container, its prometheus.yml is what this start writes, and it runs prom/prometheus:v3.9.1@sha256:1f0f50f06acaceb0f5670d2c8a658a599affe7b0d8e78b898c1035653849a702; else stop/rm it, then run it
+# metrics: keep xynolog-prometheus if its record says http://localhost:9090/-/healthy under container with 1G, its prometheus.yml is what this start writes, and it runs prom/prometheus:v3.9.1@sha256:1f0f50f06acaceb0f5670d2c8a658a599affe7b0d8e78b898c1035653849a702; else stop/rm it, then run it
 # else:
 container stop xynolog-prometheus
 container rm xynolog-prometheus
@@ -108,7 +107,7 @@ container rm xynolog-prometheus
 container run -d --name xynolog-prometheus --memory 1G -p 127.0.0.1:9090:9090 --volume <state-home>/shared/prometheus.yml:/etc/prometheus/prometheus.yml:ro prom/prometheus:v3.9.1@sha256:1f0f50f06acaceb0f5670d2c8a658a599affe7b0d8e78b898c1035653849a702
 # wait: http://localhost:9090/-/healthy (30s)
 # probe: Jaeger at http://localhost:16686 — the collector sends traces to it if it answers, else discards them
-# collector: keep xynolog-otel-collector if its record says http://<host-addr>:24110/metrics under container, its collector.yaml is what this start writes, and it runs otel/opentelemetry-collector:0.137.0@sha256:089a8b3c81d328a190f6f0740b30c15b0c7f1f2cfeadeb810355574d5158b31c; else stop/rm it, then run it
+# collector: keep xynolog-otel-collector if its record says http://<host-addr>:24110/metrics under container with 1G, its collector.yaml is what this start writes, and it runs otel/opentelemetry-collector:0.137.0@sha256:089a8b3c81d328a190f6f0740b30c15b0c7f1f2cfeadeb810355574d5158b31c; else stop/rm it, then run it
 # else:
 container stop xynolog-otel-collector
 container rm xynolog-otel-collector
@@ -146,7 +145,7 @@ container run -d --name xynolog-keycloak --memory 1G -p <host-addr>:8080:8080 -e
 # client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-weaver — require flat `roles` holding ["xynolog-service"] and none of ["xynolog-worker"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
 # client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-worker-local, by an assertion signed with its key (<worker-local-key-thumbprint>) — require flat `roles` holding ["xynolog-worker"] and none of ["xynolog-service"], `kind` "agent", and `aud` containing https://example.github.io/test-kb; warn without a `name`
 # device authorization at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-cli — require the grant to be enabled for it
-# authorization request at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-browser — require a redirect to http://localhost:3000/en/auth/callback
+# authorization request at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-browser — warn unless it redirects to http://localhost:61234/callback and to http://127.0.0.1:61234/callback, on a port the realm does not name
 # the same request carrying NO code challenge — require it to be refused, so PKCE is enforced rather than merely offered
 # password grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-browser and xynolog-cli, sending no credential — require both to refuse it
 # compare `exp - iat` on those tokens against the configured 300s — warn if the realm was created with another
@@ -160,7 +159,7 @@ container run -d --name xynolog-example.github.io-test-kb-gateway --publish 127.
 # wait: http://localhost:4000/api/health (120s)
 # probe: container run --rm busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e sh -c "wget -q -O- http://<host-addr>:14000/api/health" (up to 20 tries)
 # graph state: <data-home>/roots/example.github.io-test-kb/neo4j (created if absent; reused across restarts)
-container run -d --name xynolog-example.github.io-test-kb-neo4j --memory 2G -p 127.0.0.1:7474:7474 -p 127.0.0.1:7687:7687 -p <host-addr>:17687:7687 -v <data-home>/roots/example.github.io-test-kb/neo4j/data:/data -v <data-home>/roots/example.github.io-test-kb/neo4j/logs:/logs -e NEO4J_ACCEPT_LICENSE_AGREEMENT=yes -e NEO4J_AUTH -e NEO4J_initial_dbms_default__database=kb-547e3c826a354cb6ad551216e04fa03e33852e0b03e92a537fb345d702e9 neo4j:5.26.28-community@sha256:ff32db30b2baff97971e441b46bfd9c832c1b62c970398ef579244c06b21d357
+container run -d --name xynolog-example.github.io-test-kb-neo4j --memory 2G -p 127.0.0.1:7474:7474 -p 127.0.0.1:7687:7687 -p <host-addr>:17687:7687 -v <data-home>/roots/example.github.io-test-kb/neo4j/data:/data -v <data-home>/roots/example.github.io-test-kb/neo4j/logs:/logs -e NEO4J_ACCEPT_LICENSE_AGREEMENT=yes -e NEO4J_AUTH -e NEO4J_initial_dbms_default__database=kb-547e3c826a354cb6ad551216e04fa03e33852e0b03e92a537fb345d702e9 -e NEO4J_server_bolt_advertised__address=localhost:7687 neo4j:5.26.28-community@sha256:ff32db30b2baff97971e441b46bfd9c832c1b62c970398ef579244c06b21d357
 # wait: http://localhost:7474 (30s)
 # vectors: keep xynolog-qdrant if its record says http://<host-addr>:6330/readyz under container with 1G, it runs qdrant/qdrant:v1.19.1@sha256:12364fe851b9f17356fc88189fc06d1b521262e04659ec7345975b00c9246a10 and it answers the machine's API key; else stop/rm it, then run it
 # probe: GET http://<host-addr>:6330/collections with the machine's API key — keep it if Qdrant answers; else refuse while another knowledge base keeps its index there, and run it afresh while none does
@@ -171,7 +170,7 @@ container rm xynolog-qdrant
 # vectors state: <data-home>/shared/qdrant (created if absent; reused across restarts)
 container run -d --name xynolog-qdrant --memory 1G -p <host-addr>:6330:6333 -v <data-home>/shared/qdrant:/qdrant/storage -e QDRANT__SERVICE__API_KEY -e QDRANT__SERVICE__JWT_RBAC=true qdrant/qdrant:v1.19.1@sha256:12364fe851b9f17356fc88189fc06d1b521262e04659ec7345975b00c9246a10
 # wait: http://<host-addr>:6330/readyz (15s)
-# ollama: keep the shared Ollama if its record says http://<host-addr>:11434 under container and it runs ollama/ollama:0.40.10@sha256:4c5b27871a3239a717048f9b93057680a51b60c8119a7016aebb57f938e25e35; else stop/rm it, then reuse a host Ollama or run the container
+# ollama: keep the shared Ollama if its record says http://<host-addr>:11434 under container with 24G and it runs ollama/ollama:0.40.10@sha256:4c5b27871a3239a717048f9b93057680a51b60c8119a7016aebb57f938e25e35; else stop/rm it, then reuse a host Ollama or run the container
 # ensure inference, embedding models present at http://<host-addr>:11434 (pull each missing one): gemma4:26b, gemma4:e2b, nomic-embed-text
 # else:
 container stop xynolog-ollama
@@ -208,14 +207,3 @@ container run -d --name xynolog-example.github.io-test-kb-smelter --memory 2G --
 # wait: http://<host-addr>:24101/health (30s)
 container run -d --name xynolog-example.github.io-test-kb-weaver --memory 2G --publish <host-addr>:24102:24102 --volume <config-stage>/weaver.json:/etc/xynolog/weaver.json:ro --env NEO4J_PASSWORD --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-weaver --env XYNOLOG_OIDC_CLIENT_SECRET --env XYNOLOG_SUPERVISE=1 ghcr.io/xynolog/xynolog-weaver:latest@sha256:<verified>
 # wait: http://<host-addr>:24102/health (30s)
-# verify ghcr.io/xynolog/xynolog-browser:26.11.0: its build provenance, signed by publish-browser.yml at a release tag (refs/tags/v…); then pull and run it by its digest
-# browser: keep if running with image identity matching ghcr.io/xynolog/xynolog-browser:26.11.0@sha256:<verified>, recorded at http://localhost:3000 with 1G; else stop/rm + pull + run
-# (the Browser is not a stack member: xynolog stop --service browser stops it alone)
-# else:
-container stop xynolog-browser
-container rm xynolog-browser
-# require free port: 3000
-# require free port: 13000
-container image pull ghcr.io/xynolog/xynolog-browser:26.11.0@sha256:<verified>
-container run -d --name xynolog-browser --memory 1G --publish 127.0.0.1:3000:3000 --publish <host-addr>:13000:3000 -v <state-home>/discovery:/discovery:ro --env XYNOLOG_SUPERVISE=1 ghcr.io/xynolog/xynolog-browser:26.11.0@sha256:<verified>
-# wait: http://localhost:3000 (30s)

@@ -38,7 +38,7 @@ type stager interface {
 // runner: the container lifecycle itself — pull, run, tear down, and show the crash where it
 // happened when a gate fails.
 type runner interface {
-	verifyImage(svc, img string) (string, bool) // a Xynolog image's build provenance, checked; returns it pinned to the digest that runs
+	verifyImage(img string) (string, bool) // a Xynolog image's build provenance, checked; returns it pinned to the digest that runs
 	pull(img string) bool
 	runDetached(args []string) (string, bool)                  // echo + run -d; returns runtime-reported id
 	stopRm(name string) bool                                   // teardown; reports whether anything existed
@@ -100,10 +100,10 @@ type keeper interface {
 // admitter: proves the issuer will admit the services, and the people, BEFORE anything holds a
 // credential or a person is sent to sign in.
 type admitter interface {
-	preflightIdentity(issuerBase, audience string, accounts realmAccounts, wantLifespan, browserPort int, access realmAccess) bool // the realm honours every service credential AND the clients people sign in through — the Browser's at its document's port — before anything holds one. What `access` this start had to the realm decides which repair a refusal names
-	openAdminToThisMachine(password string)                                                                                        // Keycloak's own admin answers this machine over plain HTTP, whatever address the runtime delivers its connections from
-	createRealm(base, realm, password string, doc []byte) bool                                                                     // the knowledge base's realm at the Keycloak the launcher runs, created from doc unless Keycloak holds it
-	updateAccounts(base, realm, password, audience string, accounts realmAccounts) (access realmAccess, ok bool)                   // Xynolog's own accounts at that realm, the services' and every worker's, brought up to date
+	preflightIdentity(issuerBase, audience string, accounts realmAccounts, wantLifespan int, access realmAccess) bool // the realm honours every service credential AND the clients people sign in through before anything holds one. What `access` this start had to the realm decides which repair a refusal names
+	openAdminToThisMachine(password string)                                                                           // Keycloak's own admin answers this machine over plain HTTP, whatever address the runtime delivers its connections from
+	createRealm(base, realm, password string, doc []byte) bool                                                        // the knowledge base's realm at the Keycloak the launcher runs, created from doc unless Keycloak holds it
+	updateAccounts(base, realm, password, audience string, accounts realmAccounts) (access realmAccess, ok bool)      // Xynolog's own accounts at that realm, the services' and every worker's, brought up to date
 }
 
 // storer: durable state on disk: which mounts a role gets, whose image stamped them, and the
@@ -511,8 +511,8 @@ func (x *liveExec) initStack(kb kbRoot, config, addr, stage string) {
 	}
 }
 
-func (x *liveExec) verifyImage(svc, img string) (string, bool) {
-	return verifiedImage(x.u, svc, img)
+func (x *liveExec) verifyImage(img string) (string, bool) {
+	return verifiedImage(x.u, img)
 }
 
 func (x *liveExec) pull(img string) bool {
@@ -532,7 +532,18 @@ func (x *liveExec) runDetached(args []string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
+	x.forgetContainer(args[slices.Index(args, "--name")+1])
 	return id, true
+}
+
+// forgetContainer forgets which container ran as name before: the one that
+// runs there now is another, and is recorded once it answers, which it may
+// never do.
+func (x *liveExec) forgetContainer(name string) {
+	if x.st != nil && x.st.forgetContainer(name) {
+		saveStack(x.st)
+	}
+	forgetSharedContainer(name, x.rt)
 }
 
 func (x *liveExec) waitHTTP(label, container, url string, seconds int) (time.Duration, bool) {
@@ -721,11 +732,11 @@ func (x *liveExec) record(role, id, image, provided, endpoint, driver string) {
 	if x.plan != nil {
 		models = x.plan.Roles[role].Models
 	}
-	container := ""
+	container, memory := "", ""
 	if provided == providedLauncher {
-		container = descriptorFor(role, driver).containerName(x.kb.key())
+		container, memory = descriptorFor(role, driver).containerName(x.kb.key()), x.plan.memory(role)
 	}
-	x.stack().recordService(role, container, id, image, provided, endpoint, driver, models)
+	x.stack().recordService(role, container, id, image, memory, provided, endpoint, driver, models)
 }
 
 func (x *liveExec) servedByShared(role, container, endpoint, driver string) {
@@ -733,7 +744,7 @@ func (x *liveExec) servedByShared(role, container, endpoint, driver string) {
 	if x.plan != nil {
 		models = x.plan.Roles[role].Models
 	}
-	x.stack().recordService(role, container, "", "", providedShared, endpoint, driver, models)
+	x.stack().recordService(role, container, "", "", "", providedShared, endpoint, driver, models)
 }
 
 // stack: the record this start writes to. A full start began it (initStack);
@@ -904,15 +915,15 @@ func (x *liveExec) updateAccounts(base, realm, password, audience string, accoun
 }
 
 // preflightIdentity refuses the start when the realm will not honour the
-// credentials this run is about to inject, or when nobody would be able to
-// sign in through it.
+// credentials this run is about to inject, or when it is not set up for people
+// to sign in through it.
 //
 // Refuses rather than warning: proceeding past a known-bad credential produces
 // six services failing to authenticate and a log that explains none of it,
 // while the operator could have been told up front which client and why. Only a
 // realm that works all the same is warned about: a worker nobody named, and a
 // finding marked warnOnly, a client that predates a change to the document.
-func (x *liveExec) preflightIdentity(issuerBase, audience string, accounts realmAccounts, wantLifespan, browserPort int, access realmAccess) bool {
+func (x *liveExec) preflightIdentity(issuerBase, audience string, accounts realmAccounts, wantLifespan int, access realmAccess) bool {
 	findings, observedLifespan := verifyServiceAccounts(issuerBase, audience, accounts)
 	var refused []serviceAccountFinding
 	for _, f := range findings {
@@ -947,7 +958,7 @@ func (x *liveExec) preflightIdentity(issuerBase, audience string, accounts realm
 	// The six machine identities being sound says nothing about whether a
 	// PERSON can get in. Checked second so a broken realm reports its cause
 	// once, at the layer that explains it.
-	public := verifyPublicClients(issuerBase, browserPort)
+	public := verifyPublicClients(issuerBase)
 	var blocking []publicClientFinding
 	for _, f := range public {
 		if f.warnOnly {
@@ -957,14 +968,14 @@ func (x *liveExec) preflightIdentity(issuerBase, audience string, accounts realm
 		blocking = append(blocking, f)
 	}
 	if len(blocking) > 0 {
-		x.u.Fail("The issuer would not let anyone sign in to this knowledge base.")
+		x.u.Fail("The issuer is not set up for people to sign in to this knowledge base.")
 		for _, f := range blocking {
 			fmt.Fprintln(os.Stderr, "  "+f.String())
 		}
 		fmt.Fprintln(os.Stderr, "")
-		fmt.Fprintln(os.Stderr, "  These are the clients PEOPLE authenticate through — the Browser's and the")
-		fmt.Fprintln(os.Stderr, "  launcher's. The services above would start and talk to each other happily;")
-		fmt.Fprintln(os.Stderr, "  nobody could open the knowledge base.")
+		fmt.Fprintln(os.Stderr, "  These are the clients PEOPLE authenticate through — an application's and the")
+		fmt.Fprintln(os.Stderr, "  terminal's. The services above would start and talk to each other happily,")
+		fmt.Fprintln(os.Stderr, "  and a person would be refused.")
 		return false
 	}
 	x.u.Log("Sign-in clients: %s", x.u.Dim(xynolog.BrowserClientID+" and "+xynolog.ScriptClientID+" verified at the realm"))
@@ -1063,45 +1074,30 @@ func (x *liveExec) dumpLogs(container, svc string) {
 }
 
 // containerCurrent: is the container `name` RUNNING under this start's
-// runtime on an image identical to the one this start would run? Identity,
-// not tag order: the running container's image reference must match the
-// desired ref, and when both sides expose an image ID those must match too (a
-// moved :latest). Reference match without obtainable IDs KEEPS it
-// (restart-on-doubt would negate keeping on runtimes that expose no ID
-// through inspect) — the explicit refresh is `xynolog start --service`.
+// runtime on an image identical to the one this start would run? A desired
+// image pinned by its digest is that digest, whatever name or tag it runs
+// under. One named by its tag alone must be running under that name and tag,
+// and be the image the tag names here now: a tag moves (:latest, :local).
+// When the runtime has no image under the tag to compare, the container is
+// KEPT; the explicit refresh is `xynolog start --service`.
 func (x *liveExec) containerCurrent(name, desired string) bool {
 	out, err := capture(x.rt, "inspect", name)
-	if err != nil || out == "" {
+	if err != nil {
 		return false
 	}
-	var entries []map[string]any
-	if json.Unmarshal([]byte(out), &entries) != nil || len(entries) == 0 {
+	running, ok := readRunningImage(x.rt, out)
+	if !ok {
 		return false
 	}
-	e := entries[0]
-	status, _ := digString(e, "status")
-	if status == "" {
-		status, _ = digString(e, "State", "Status")
+	want := runtimeReference(desired)
+	if want.Digest != "" {
+		return running.digest == want.Digest
 	}
-	if status != "running" {
+	if running.name.Registry != want.Registry || running.name.Repository != want.Repository || running.name.Tag != want.Tag {
 		return false
 	}
-	ref, _ := digString(e, "configuration", "image", "reference")
-	if ref == "" {
-		ref, _ = digString(e, "Config", "Image")
-	}
-	if ref != desired {
-		return false
-	}
-	runningID, _ := digString(e, "Image")
-	if runningID == "" {
-		return true // reference matches; no ID exposed — keep
-	}
-	idOut, err := capture(x.rt, "image", "inspect", "-f", "{{.Id}}", desired)
-	if err != nil || idOut == "" {
-		return true
-	}
-	return strings.TrimSpace(idOut) == runningID
+	id, known := imageID(x.rt, desired)
+	return !known || id == running.id
 }
 
 func (x *liveExec) sharedRecord(name string) *ServiceState {
@@ -1404,8 +1400,8 @@ func (x *planExec) stageOne(svc string, _ flowCtx, _ string) (string, bool) {
 
 func (x *planExec) initStack(kbRoot, string, string, string) {}
 
-func (x *planExec) verifyImage(svc, img string) (string, bool) {
-	x.c("verify %s: its build provenance, signed by %s at a release tag (refs/tags/v…); then pull and run it by its digest", img, xynologWorkflow(svc))
+func (x *planExec) verifyImage(img string) (string, bool) {
+	x.c("verify %s: its build provenance, signed by %s at a release tag (refs/tags/v…); then pull and run it by its digest", img, xynologRelease.Workflow)
 	return pinnedImage(img, "sha256:<verified>"), true
 }
 
@@ -1588,7 +1584,7 @@ func (x *planExec) keepWorkers(change func(*workerState)) (workerState, bool) {
 // --dry-run reaches for nothing: whether the realm honours a credential is a
 // runtime fact. Name the grant each client would be asked for, and what the
 // answer must carry.
-func (x *planExec) preflightIdentity(issuerBase, audience string, accounts realmAccounts, wantLifespan, browserPort int, _ realmAccess) bool {
+func (x *planExec) preflightIdentity(issuerBase, audience string, accounts realmAccounts, wantLifespan int, _ realmAccess) bool {
 	require := func(svc string) string {
 		return fmt.Sprintf("require flat `%s` holding %q and none of %q, `%s` %q, and `aud` containing %s",
 			rolesClaim, accountRoles(svc), rolesOfOthers(svc), kindClaim, agentKind, audience)
@@ -1601,7 +1597,7 @@ func (x *planExec) preflightIdentity(issuerBase, audience string, accounts realm
 			issuerBase, workerClientID(w.name), w.key.thumbprint, require("worker"), nameClaim)
 	}
 	x.c("device authorization at %s as %s — require the grant to be enabled for it", issuerBase, xynolog.ScriptClientID)
-	x.c("authorization request at %s as %s — require a redirect to %s", issuerBase, xynolog.BrowserClientID, browserRedirect(browserPort))
+	x.c("authorization request at %s as %s — warn unless it redirects to %s, on a port the realm does not name", issuerBase, xynolog.BrowserClientID, strings.Join(loopbackCallbacks(), " and to "))
 	x.c("the same request carrying NO code challenge — require it to be refused, so PKCE is enforced rather than merely offered")
 	x.c("password grant at %s as %s and %s, sending no credential — require both to refuse it", issuerBase, xynolog.BrowserClientID, xynolog.ScriptClientID)
 	if wantLifespan > 0 {

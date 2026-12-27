@@ -152,14 +152,26 @@ type gatewayStub struct {
 	replies map[bus.Channel]string
 	// documents: route → the JSON a read of it answers.
 	documents map[string]string
+	// refusesUploads: how every upload is refused; none is, by the zero value.
+	refusesUploads refusedUpload
 
 	mu    sync.Mutex
 	shown []shown
 	// emits is the channels of the emits it accepted, in order.
 	emits []bus.Channel
+	// uploads is the form of each upload it accepted, in order, by field.
+	uploads []map[string][]string
 	// streams: clientId → the events its stream is sent.
 	streams map[string]chan string
 	done    chan struct{}
+}
+
+// refusedUpload: a status, and why, in the gateway's words; or a connection
+// closed with no answer.
+type refusedUpload struct {
+	status  int
+	why     string
+	hangsUp bool
 }
 
 func newGatewayStub(t *testing.T, accepts func(token string) bool) *gatewayStub {
@@ -244,6 +256,27 @@ func (g *gatewayStub) serve(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusAccepted)
 		_, _ = io.WriteString(w, `{"subscribers":1}`)
+	case "/resources":
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		refused := g.refusesUploads
+		if refused.hangsUp {
+			panic(http.ErrAbortHandler)
+		}
+		if refused.status != 0 {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(refused.status)
+			_ = json.NewEncoder(w).Encode(api.ErrorResponse{Error: refused.why})
+			return
+		}
+		g.mu.Lock()
+		g.uploads = append(g.uploads, r.MultipartForm.Value)
+		g.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = io.WriteString(w, `{"resourceId":"res-new"}`)
 	default:
 		document, held := g.documents[r.URL.Path]
 		if !held {
@@ -270,6 +303,18 @@ func (g *gatewayStub) acceptedEmits() []bus.Channel {
 	return append([]bus.Channel(nil), g.emits...)
 }
 
+// uploadedWith is the instrument each upload stated, in order, "" for one that
+// stated none.
+func (g *gatewayStub) uploadedWith() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var stated []string
+	for _, form := range g.uploads {
+		stated = append(stated, strings.Join(form["instrument"], "\n"))
+	}
+	return stated
+}
+
 // times is how often the token tagged token was shown on route; "" is every
 // route.
 func (g *gatewayStub) times(route, token string) int {
@@ -286,6 +331,18 @@ func (g *gatewayStub) times(route, token string) int {
 func gatewayFixture(t *testing.T, gateway *gatewayStub) {
 	t.Helper()
 	gatewayAt(t, gateway.URL)
+}
+
+// uploadingFrom is gatewayFixture with a clone the recorded stack stands in,
+// whose files can be uploaded.
+func uploadingFrom(t *testing.T, gateway *gatewayStub) (root string) {
+	t.Helper()
+	gatewayFixture(t, gateway)
+	root = t.TempDir()
+	stack := localStack(launcher.ServiceState{Endpoint: gateway.URL + "/api/health"})
+	stack.KBRoot = root
+	recordStacks(t, stack)
+	return root
 }
 
 // gatewayAt is verbFixture with the recorded stack's gateway at base.

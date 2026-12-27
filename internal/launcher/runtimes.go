@@ -300,21 +300,20 @@ func (x *planExec) preflight(images []string) {
 }
 
 // startImages: the images of Xynolog's own a start runs: each of the stack's
-// services it starts, the workers' when one runs, and the Browser's.
-func startImages(plan *launchPlan, browser browserDocument, opts startOptions) []string {
+// services it starts, and the workers' when one runs. A start that reads no
+// documents (plan nil) runs none of them.
+func startImages(plan *launchPlan, opts startOptions) []string {
+	if plan == nil {
+		return nil
+	}
 	var images []string
-	if plan != nil {
-		for _, svc := range stackServices {
-			if plan.runs(svc) && opts.includes(svc) {
-				images = append(images, plan.Images[svc])
-			}
-		}
-		if len(plan.Workers.runs) > 0 && opts.includes("worker") {
-			images = append(images, plan.Images["worker"])
+	for _, svc := range stackServices {
+		if plan.runs(svc) && opts.includes(svc) {
+			images = append(images, plan.Images[svc])
 		}
 	}
-	if opts.includes("browser") {
-		images = append(images, string(browser.spec.Image))
+	if len(plan.Workers.runs) > 0 && opts.includes("worker") {
+		images = append(images, plan.Images["worker"])
 	}
 	return images
 }

@@ -41,6 +41,8 @@
 //	FAKERT_PULL_FAIL         substring; pulls of matching images fail
 //	FAKERT_DAEMON_DOWN       "1": every runtime command fails XPC-style;
 //	                         `container system status` reports the apiserver down
+//	FAKERT_IMAGE_<name minus xynolog->  the image a container runs, as it was asked for;
+//	                         `inspect` says it in the runtime's own form (image.go)
 //	FAKERT_RUN_*, FAKERT_IMAGE_CMD  a run's instance, attached (runs.go)
 //
 // And by marker files in FAKERT_DIR, one runtime each:
@@ -53,6 +55,8 @@
 //	                         does not answer
 //	images-missing           images, one a line, that no runtime has: `image inspect
 //	                         <image>` and `podman image exists <image>` fail for them
+//	images-moved             images, one a line, whose tag has moved: `image inspect` says
+//	                         another image than a container started from it runs
 //
 // A detached `run -d ... -p A:B` spawns this binary in __serve mode listening
 // on every published host port: it answers the routes that container serves,
@@ -670,7 +674,6 @@ func ghCodespace(args []string, joined string) {
 			// The real inner start ends with ITS summary — the codespace's own
 			// view, whose ports are wrong from the laptop.
 			fmt.Println("🚀 Xynolog stack is up  (70s)")
-			fmt.Println("  Xynolog Browser    http://localhost:3000")
 			fmt.Println("  Xynolog KB         http://localhost:4000")
 		case strings.Contains(joined, "xynolog useradd"):
 			// The remote side is a SHELL, so echo back what the shell would
@@ -705,7 +708,7 @@ func remoteKBConfig() string {
 func writeRemoteKB(w io.Writer, withGit bool) error {
 	files := [][2]string{
 		{"./.xynolog/config.yaml", remoteKBConfig()},
-		{"./.xynolog/events/__system__/events-000001.jsonl", `{"type":"frame:entity-type-added"}` + "\n"},
+		{"./.xynolog/vocabulary/events-000001.jsonl", `{"type":"frame:entity-type-added"}` + "\n"},
 	}
 	if withGit {
 		files = append(files, [2]string{"./.git/HEAD", "ref: refs/heads/main\n"})
@@ -1265,8 +1268,8 @@ func runtimeCmd(base string, args []string) {
 			pull(args[len(args)-1])
 			return
 		}
-		if len(args) == 3 && (args[1] == "inspect" || base == "podman" && args[1] == "exists") && imageMissing(args[2]) {
-			fmt.Fprintf(os.Stderr, "Error: no such image: %s\n", args[2])
+		if len(args) >= 3 && (args[1] == "inspect" || base == "podman" && args[1] == "exists") && imageMissing(args[len(args)-1]) {
+			fmt.Fprintf(os.Stderr, "Error: no such image: %s\n", args[len(args)-1])
 			os.Exit(1)
 		}
 		if len(args) == 3 && (args[1] == "inspect" && base != "container" || base == "podman" && args[1] == "exists") {
@@ -1387,14 +1390,13 @@ func runtimeCmd(base string, args []string) {
 			// docker/podman status form: inspect -f {{.State.Status}} <name>
 			fmt.Println(state)
 		case base == "container":
-			// FAKERT_IMAGE_<name minus xynolog-> scripts the image reference
-			// the container reports (the Browser's keep-if-current check
-			// reads it).
-			img := os.Getenv("FAKERT_IMAGE_" + strings.TrimPrefix(name, "xynolog-"))
-			fmt.Printf(`[{"configuration":{"initProcess":{"environment":[]},"image":{"reference":%q}},"status":%q}]`+"\n", img, state)
+			image := containerImage(base, name)
+			fmt.Printf(`[{"configuration":{"initProcess":{"environment":[]},"image":{"reference":%q,"descriptor":{"digest":%q}}},"status":%q}]`+"\n",
+				image.reference, image.id, state)
 		default:
 			// docker/podman full form: inspect <name>
-			fmt.Printf(`[{"Config":{"Env":[]},"State":{"Status":%q}}]`+"\n", state)
+			image := containerImage(base, name)
+			fmt.Printf(`[{"Config":{"Env":[],"Image":%q},"Image":%q,"State":{"Status":%q}}]`+"\n", image.reference, image.id, state)
 		}
 	case "run":
 		if slices.Contains(args, "--cidfile") {
@@ -2384,10 +2386,8 @@ func tokenTag(authorization string) string {
 // KNOWN GAP: this predicate is per-CONTAINER, but the handler above it is
 // not — the issuer's realm routes answer on every port, so a request to the
 // gateway's port for a Keycloak path succeeds. Real stacks put those on
-// different origins, and a sign-in crosses them: the realm must list the
-// Browser's origin or the token exchange fails CORS. Closing it belongs with
-// a fake issuer that reads the realm document the launcher creates (its
-// clients, their redirect URIs and web origins).
+// different origins. Closing it belongs with a fake issuer that reads the
+// realm document the launcher creates (its clients and their redirect URIs).
 func servedRoutes(container string) (func(string) bool, error) {
 	// Third-party health routes, as served by the versions pinned in the
 	// launcher's descriptor set.
@@ -2705,20 +2705,6 @@ func serveOn(container string, routes func(string) bool, listeners []net.Listene
 				}
 				if inRealm && at == "/protocol/openid-connect/token" {
 					_ = r.ParseForm()
-					// A realm whose browser client names the Browser's real
-					// origin echoes it back; Keycloak matches web origins
-					// EXACTLY, and one that derives them from the portless
-					// loopback redirects answers 403 with no header at all.
-					// The preflight's origin probe reads this and nothing else,
-					// so a fake realm that omitted it would refuse every start.
-					// FAKERT_ORIGIN_DENY models the realm that has the defect.
-					if origin := r.Header.Get("Origin"); origin != "" {
-						if os.Getenv("FAKERT_ORIGIN_DENY") != "" {
-							jsonOut(403, map[string]any{"error": "Invalid origin"})
-							return
-						}
-						w.Header().Set("Access-Control-Allow-Origin", origin)
-					}
 					switch r.PostForm.Get("grant_type") {
 					case "urn:ietf:params:oauth:grant-type:device_code":
 						if os.Getenv("FAKERT_DEVICE_DENY") != "" {

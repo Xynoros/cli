@@ -424,6 +424,15 @@ func ollamaRunArgs(e exposure, rp rolePlan, extra ...string) []string {
 	return append(a, rp.Image)
 }
 
+// memory: the ceiling this start runs role's container with, as its document
+// states it: one of Xynolog's services, or a daemon.
+func (p *launchPlan) memory(role string) string {
+	if ceiling, ours := p.Memory[role]; ours {
+		return ceiling
+	}
+	return p.Roles[role].Memory
+}
+
 // runs: whether this start runs role's container, asked of the roles the
 // launcher places by fiat — Xynolog's own services and the observability tier
 // — and never of a dependency role, whose presence has more answers than two
@@ -449,9 +458,7 @@ func planPortChecks(plan *launchPlan, e exposure) []portNeed {
 		checks = append(checks, rolePortNeeds(plan, role, e)...)
 	}
 	// The gateway's port is config-owned; every other Xynolog port is
-	// launcher fiat, on the knowledge base's port block. No browser here: the
-	// Browser is not a stack member — its port is checked inside flowBrowser,
-	// and only when (re)starting.
+	// launcher fiat, on the knowledge base's port block.
 	gateway := portNeed{plan.GatewayPort, "Gateway"}
 	checks = append(append(checks, gateway), e.containersSideNeed("gateway", gateway, plan.GatewayPort)...)
 	for _, role := range fiatRoles() {
@@ -619,7 +626,7 @@ func issuerRoles(issuer *issuerDocument) (store, server rolePlan, err error) {
 	if d.External != nil {
 		store.Presence, store.Address, store.Port = presenceExternal, d.External.Host, d.External.Port
 	} else {
-		store.Presence, store.Image, store.Memory, store.Port = presenceLauncher, string(*d.Image), d.Resources.Limits.Memory, *d.Port
+		store.Presence, store.Image, store.Memory, store.Port = presenceLauncher, string(*d.Image), string(d.Resources.Limits.Memory), *d.Port
 		store.Env = []string{"POSTGRES_DB=" + d.Name}
 		// POSTGRES_USER only when it departs from the image's own.
 		if d.User != "postgres" {
@@ -628,7 +635,7 @@ func issuerRoles(issuer *issuerDocument) (store, server rolePlan, err error) {
 	}
 	server = rolePlan{
 		Role: "identity", Driver: "keycloak", Port: is.Port, Presence: presenceLauncher,
-		Image: string(is.Image), Memory: is.Resources.Limits.Memory,
+		Image: string(is.Image), Memory: string(is.Resources.Limits.Memory),
 		Env: []string{"KC_DB=postgres", "KC_DB_USERNAME=" + d.User,
 			"KC_BOOTSTRAP_ADMIN_USERNAME=" + keycloakAdminUser},
 	}
@@ -645,7 +652,7 @@ func issuerRoles(issuer *issuerDocument) (store, server rolePlan, err error) {
 // role the launcher runs once for every knowledge base here naming it.
 func sharedVectorsRole(vectors *vectorStoreDocument) rolePlan {
 	return rolePlan{Role: "vectors", Driver: vectors.spec.Type, Presence: presenceShared,
-		Image: string(vectors.spec.Image), Memory: vectors.spec.Resources.Limits.Memory, Port: vectors.spec.Port}
+		Image: string(vectors.spec.Image), Memory: string(vectors.spec.Resources.Limits.Memory), Port: vectors.spec.Port}
 }
 
 // serviceImages: the image each of a knowledge base's own services runs, as
@@ -658,9 +665,9 @@ func serviceImages(kb api.StackKnowledgeBaseSpec, index api.KnowledgeIndexSpec) 
 		"librarian": string(index.Librarian.Image), "smelter": string(index.Smelter.Image), "weaver": string(index.Weaver.Image),
 	}
 	memory = map[string]string{
-		"gateway": kb.Gateway.Resources.Limits.Memory, "dispatcher": kb.Dispatcher.Resources.Limits.Memory,
-		"archivist": kb.Archivist.Resources.Limits.Memory, "librarian": index.Librarian.Resources.Limits.Memory,
-		"smelter": index.Smelter.Resources.Limits.Memory, "weaver": index.Weaver.Resources.Limits.Memory,
+		"gateway": string(kb.Gateway.Resources.Limits.Memory), "dispatcher": string(kb.Dispatcher.Resources.Limits.Memory),
+		"archivist": string(kb.Archivist.Resources.Limits.Memory), "librarian": string(index.Librarian.Resources.Limits.Memory),
+		"smelter": string(index.Smelter.Resources.Limits.Memory), "weaver": string(index.Weaver.Resources.Limits.Memory),
 	}
 	return images, memory
 }
@@ -714,7 +721,7 @@ func derivePlan(st *stack.Stack, issuer *issuerDocument, vectors *vectorStoreDoc
 			}
 			rp.Presence, rp.Address, rp.Port = presenceExternal, host, port
 		} else {
-			rp.Presence, rp.Image, rp.Memory = presenceLauncher, string(*g.Image), g.Resources.Limits.Memory
+			rp.Presence, rp.Image, rp.Memory = presenceLauncher, string(*g.Image), string(g.Resources.Limits.Memory)
 			rp.Port = plan.hostPort("graph", spec.defaultPort)
 			rp.User = g.Username
 			rp.Env = []string{"NEO4J_ACCEPT_LICENSE_AGREEMENT=yes"}
@@ -749,7 +756,7 @@ func derivePlan(st *stack.Stack, issuer *issuerDocument, vectors *vectorStoreDoc
 		case v.External != nil:
 			rp.Presence, rp.Address, rp.Port = presenceExternal, v.External.Host, v.External.Port
 		default:
-			rp.Presence, rp.Image, rp.Memory = presenceLauncher, string(*v.Image), v.Resources.Limits.Memory
+			rp.Presence, rp.Image, rp.Memory = presenceLauncher, string(*v.Image), string(v.Resources.Limits.Memory)
 			rp.Port = plan.hostPort("vectors", spec.defaultPort)
 		}
 		plan.Roles["vectors"] = rp
@@ -790,7 +797,7 @@ func derivePlan(st *stack.Stack, issuer *issuerDocument, vectors *vectorStoreDoc
 			rp.Presence = presenceExternal
 			rp.Address, rp.Port = externalBrokerAt(m.External.Servers)
 		} else {
-			rp.Presence, rp.Image, rp.Memory = presenceLauncher, string(*m.Image), m.Resources.Limits.Memory
+			rp.Presence, rp.Image, rp.Memory = presenceLauncher, string(*m.Image), string(m.Resources.Limits.Memory)
 			rp.Port = plan.hostPort("messaging", spec.defaultPort)
 			// The pair arrives as the daemon's own environment at launch.
 			// nats-server reads no credential from the environment by itself,

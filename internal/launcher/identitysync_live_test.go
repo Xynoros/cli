@@ -63,7 +63,7 @@ func TestIdentitySyncLive(t *testing.T) {
 	issuer, tokenEndpoint := liveTokenEndpoint(t, base, realm)
 
 	// 1. An empty realm gets every client.
-	rep, err := syncRealm(base, realm, "admin", pw, audience, 0, 3000, testAccounts())
+	rep, err := syncRealm(base, realm, "admin", pw, audience, 0, testAccounts())
 	if err != nil {
 		t.Fatalf("sync: %v", err)
 	}
@@ -93,7 +93,7 @@ func TestIdentitySyncLive(t *testing.T) {
 
 	// 3. Idempotent against a real realm, not just a stub — the worker's key
 	//    as Keycloak lists it back included.
-	rep2, err := syncRealm(base, realm, "admin", pw, audience, 0, 3000, testAccounts())
+	rep2, err := syncRealm(base, realm, "admin", pw, audience, 0, testAccounts())
 	if err != nil {
 		t.Fatalf("second sync: %v", err)
 	}
@@ -130,7 +130,7 @@ func TestIdentitySyncLive(t *testing.T) {
 	if claims := liveClientCredentials(t, issuer, tokenEndpoint, serviceClientID(svc), secretForTest(svc)); claims[kindClaim] != nil {
 		t.Fatalf("a token minted without the mapper still carries `%s`", kindClaim)
 	}
-	rep3, err := syncRealm(base, realm, "admin", pw, audience, 0, 3000, testAccounts())
+	rep3, err := syncRealm(base, realm, "admin", pw, audience, 0, testAccounts())
 	if err != nil {
 		t.Fatalf("third sync: %v", err)
 	}
@@ -163,7 +163,7 @@ func TestAStartBringsAnOlderRealmUpToDateLive(t *testing.T) {
 	// by hand, whose tokens get the services' role by other ways: a mapper of
 	// another name and type, and a second mapper beside the launcher's own.
 	var doc map[string]any
-	if err := json.Unmarshal(keycloakRealmJSON(realm, audience, 3000, keycloakAccessTokenLifespan, testAccounts()), &doc); err != nil {
+	if err := json.Unmarshal(keycloakRealmJSON(realm, audience, keycloakAccessTokenLifespan, testAccounts()), &doc); err != nil {
 		t.Fatal(err)
 	}
 	keys := map[string]workerKey{localWorker: testWorkerKey()}
@@ -271,7 +271,7 @@ func TestAWorkerSwitchedOffIsLockedLive(t *testing.T) {
 	}
 	liveAdmin(t, tok, http.MethodDelete, base+"/admin/realms/"+realm, nil) // leftovers from a failed run
 	t.Cleanup(func() { liveAdmin(t, tok, http.MethodDelete, base+"/admin/realms/"+realm, nil) })
-	if _, err := ensureRealm(base, realm, pw, keycloakRealmJSON(realm, audience, 3000, keycloakAccessTokenLifespan, testAccounts())); err != nil {
+	if _, err := ensureRealm(base, realm, pw, keycloakRealmJSON(realm, audience, keycloakAccessTokenLifespan, testAccounts())); err != nil {
 		t.Fatal(err)
 	}
 	issuer, tokenEndpoint := liveTokenEndpoint(t, base, realm)

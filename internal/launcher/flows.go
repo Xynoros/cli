@@ -20,7 +20,7 @@ import (
 type flowCtx struct {
 	plan *launchPlan
 	// stack: the knowledge base's documents the plan was derived from; nil
-	// for a start that reads none (`--service browser`).
+	// for a start that reads none (`--service traces`).
 	stack   *stack.Stack
 	opts    startOptions
 	kb      kbRoot
@@ -30,10 +30,6 @@ type flowCtx struct {
 	// are the SAME flows either way — it changes only what the banner says,
 	// which is the whole of what a single-service start does differently.
 	restart bool
-	// browser: the Browser's document, for the starts that read it
-	// (startReadsBrowserDocument): what the Browser runs, and the port the
-	// realm allows its sign-in from.
-	browser browserDocument
 }
 
 // withDaemonCredentials adds the kept credentials of the daemons this plan
@@ -152,7 +148,7 @@ var depRoleTitles = map[string]string{
 // pulls → the shared traces and metrics (--observe) → its collector → the
 // issuer (identity-store, identity and the realm) → messaging → gateway →
 // graph → vectors → inference → embedding → archivist → librarian →
-// dispatcher → sidecars → Browser.
+// dispatcher → worker → sidecars.
 //
 // embedding follows inference deliberately: an ollama-typed embedding is
 // served BY the Ollama inference just brought up, so probing it any earlier
@@ -192,9 +188,9 @@ func flowFullStart(x executor, fc flowCtx) int {
 	//
 	// The sweep is this knowledge base's stack alone: another's runs under
 	// names of its own. The shared containers are not in it — the
-	// telemetry, the workers, the issuer, the shared Ollama and the Browser
-	// serve every KB here, and each is kept or replaced from its own record
-	// by its own flow (flowShared, flowIssuer, flowOllama, flowBrowser).
+	// telemetry, the workers, the issuer and the shared Ollama serve every KB
+	// here, and each is kept or replaced from its own record by its own flow
+	// (flowShared, flowIssuer, flowOllama).
 	prior := stackContainers(fc.kb.key())
 	x.snapshotLogs(fc.kb, prior)
 	x.say(sayLog, "Removing prior containers %s", x.dim(fmt.Sprintf("(stop+rm, %d names; exact commands: xynolog start --dry-run)", len(prior))))
@@ -342,90 +338,7 @@ func flowFullStart(x executor, fc flowCtx) int {
 			return code
 		}
 	}
-
-	// The Browser rides every start but belongs to no stack.
-	return flowBrowser(x, addr, fc.browser, false)
-}
-
-// flowBrowser: the Browser is a MACHINE-LEVEL viewer, not a stack member,
-// and runs what its document says. Any start ensures it; none churns it: a
-// running Browser is kept when it runs the image this start would (image
-// identity, not tag order — tags like :latest and :local are mutable) and its
-// record says it was started with the port and memory its document names. It
-// is restarted otherwise, and when the restart is explicit
-// (--service browser).
-func flowBrowser(x executor, addr string, doc browserDocument, forceRestart bool) int {
-	// forceRestart IS the single-service case (`--service browser`), so it is
-	// also what the heading should say.
-	if forceRestart {
-		x.banner("Restarting Browser")
-	} else {
-		x.banner("Browser")
-	}
-	// Verified first, so a running Browser is kept only when it runs the very
-	// digest a release built, and a moved tag restarts it.
-	desired := string(doc.spec.Image)
-	if locallyBuilt(desired) {
-		warnUnverified(x, []string{desired})
-	} else {
-		pinned, ok := x.verifyImage("browser", desired)
-		if !ok {
-			return 1
-		}
-		desired = pinned
-	}
-	x.note("browser: keep if running with image identity matching %s, recorded at %s with %s; else stop/rm + pull + run",
-		desired, doc.endpoint(), doc.spec.Resources.Limits.Memory)
-	x.note("(the Browser is not a stack member: xynolog stop --service browser stops it alone)")
-	return x.either(func() bool {
-		return !forceRestart && recordedAs(x.sharedRecord(sharedContainer("browser")), doc) && x.containerCurrent(sharedContainer("browser"), desired)
-	},
-		func() int {
-			x.say(sayOK, "Browser already running on %s %s", doc.endpoint(),
-				x.dim("(as its document says — left alone; xynolog stop --service browser stops it)"))
-			return 0
-		},
-		func() int {
-			// stop+rm, not stop: without --rm (kept for crash forensics) a
-			// stopped container HOLDS its name — the next run --name fails
-			// with "already exists" on every runtime (the same reason
-			// stop.go always rm's).
-			x.stopRm(sharedContainer("browser"))
-			e := x.exposure(addr)
-			browser := portNeed{doc.spec.Port, "Browser"}
-			needs := append([]portNeed{browser}, e.containersSideNeed("browser", browser, xynologDescriptor("browser").defaultPort)...)
-			x.settle(portNumbers(needs)...)
-			for _, need := range needs {
-				if !x.portCheck(need) {
-					return 1
-				}
-			}
-			if !locallyBuilt(desired) && !x.pull(desired) {
-				return 1
-			}
-			args := browserArgs(e, doc, desired)
-			id, ok := x.runDetached(args)
-			if !ok {
-				x.say(sayFail, "Browser failed to start.")
-				return 1
-			}
-			d, ok := x.waitHTTP("Browser", sharedContainer("browser"), doc.endpoint(), 30)
-			if !ok {
-				x.dumpLogs(sharedContainer("browser"), "browser")
-				return 1
-			}
-			x.say(sayOK, "Browser on %s %s", doc.endpoint(), x.dim("("+took(d)+")"))
-			x.recordShared(ServiceState{Container: sharedContainer("browser"), ID: id, Image: desired,
-				Endpoint: doc.endpoint(), Memory: doc.spec.Resources.Limits.Memory, Ports: portNumbers(needs)})
-			return 0
-		})
-}
-
-// recordedAs: whether the Browser's record says it was started on the port,
-// and with the memory, its document names. No record says nothing, so a
-// Browser running without one is restarted into one.
-func recordedAs(rec *ServiceState, doc browserDocument) bool {
-	return rec != nil && rec.Endpoint == doc.endpoint() && rec.Memory == doc.spec.Resources.Limits.Memory
+	return 0
 }
 
 // sharedRun: one of the containers the launcher runs for every knowledge base here — the
@@ -439,7 +352,7 @@ type sharedRun struct {
 	needs        []portNeed
 	ready        string // what is said once it answers
 	// image: what it runs. memory: the ceiling it runs with, kept in its
-	// record; none for the telemetry, which runs with no ceiling of ours.
+	// record.
 	image, memory string
 	// pull: pulled as it (re)starts, as a Xynolog image is, so it runs what
 	// was verified.
@@ -455,10 +368,11 @@ type sharedRun struct {
 
 // telemetryRun: the container of role, one of telemetryRoles, run by driver.
 func telemetryRun(fc flowCtx, role, driver string, e exposure) sharedRun {
+	d := descriptorFor(role, driver)
 	return sharedRun{
 		role: role, driver: driver, container: sharedContainer(role), label: role, alone: "--service " + role,
 		health: healthEndpoint(role, driver, fc.plan, e), needs: stackPortNeeds(role),
-		image: descriptorFor(role, driver).image, served: true,
+		image: d.image, memory: d.mem, served: true,
 	}
 }
 
@@ -477,16 +391,12 @@ func flowShared(x executor, fc flowCtx, m sharedRun, addr string) int {
 	name, health := m.container, m.health
 	rec := x.sharedRecord(name)
 	e := x.exposure(addr)
-	memoryClause := ""
-	if m.memory != "" {
-		memoryClause = " with " + m.memory
-	}
 	configClause := ""
 	if m.file != "" {
 		configClause = ", its " + m.file + " is what this start writes,"
 	}
-	x.note("%s: keep %s if its record says %s under %s%s%s and it runs %s; else stop/rm it, then run it",
-		m.label, name, health, x.rtName(), memoryClause, configClause, m.image)
+	x.note("%s: keep %s if its record says %s under %s with %s%s and it runs %s; else stop/rm it, then run it",
+		m.label, name, health, x.rtName(), m.memory, configClause, m.image)
 	served := func() {
 		if m.served {
 			x.servedByShared(m.role, name, health, m.driver)
@@ -724,9 +634,11 @@ func flowDepRole(x executor, role string, fc flowCtx, addr string) int {
 		}
 		rp.Env = append(append([]string{}, rp.Env...), creds...)
 		// A Neo4j the launcher runs keeps the knowledge base's graph in the
-		// database its DID names, which Neo4j makes when it first starts.
+		// database its DID names, which Neo4j makes when it first starts, and
+		// says its Bolt is at the port published to a person.
 		if role == "graph" {
-			rp.Env = append(rp.Env, neo4jDatabaseVar+"="+graphDatabase(fc.kb.ident.didWeb().String()))
+			rp.Env = append(rp.Env, neo4jDatabaseVar+"="+graphDatabase(fc.kb.ident.didWeb().String()),
+				fmt.Sprintf("%s=localhost:%d", neo4jBoltVar, rp.Port))
 		}
 		args := providedRunArgs(x.exposure(addr), fc.plan, rp, fc.kb.key(), extra...)
 		id, ok := x.runDetached(args)
@@ -789,7 +701,7 @@ func flowDepRole(x executor, role string, fc flowCtx, addr string) int {
 			if !ok {
 				return 1
 			}
-			if !x.preflightIdentity(placementOf(fc, x.exposure(addr)).issuer(), fc.kb.ident.resource(), accounts, 0, fc.browser.spec.Port, realmElsewhere) {
+			if !x.preflightIdentity(placementOf(fc, x.exposure(addr)).issuer(), fc.kb.ident.resource(), accounts, 0, realmElsewhere) {
 				return 1
 			}
 		}
@@ -904,10 +816,10 @@ func flowInferenceRole(x executor, fc flowCtx, addr string) int {
 // name Ollama. A start keeps the running one when its record says it is
 // published where this start would publish it, under this start's runtime,
 // with the model cache --ollama-cache asks for (any, when it asks none), and
-// it runs the image this start would. `start --service` restarts it, as
-// `--service browser` restarts the Browser. Otherwise: host-Ollama reuse when
-// serving and reachable from containers; else the xynolog-ollama container
-// with the model-cache choice. role names the role this stack records it
+// it runs the image this start would. `start --service` restarts it.
+// Otherwise: host-Ollama reuse when serving and reachable from containers;
+// else the xynolog-ollama container with the model-cache choice. role names
+// the role this stack records it
 // under — "inference" when the engines run through Ollama, "embedding" when
 // Ollama exists solely to serve embeddings (all-remote engines).
 func flowOllama(x executor, fc flowCtx, role string, rp rolePlan, addr string) int {
@@ -920,8 +832,8 @@ func flowOllama(x executor, fc flowCtx, role string, rp rolePlan, addr string) i
 	health := healthEndpoint(role, rp.Driver, fc.plan, x.exposure(addr))
 	base := fmt.Sprintf("http://%s:%d", x.exposure(addr).probeHost(role, rp.Port), rp.Port)
 	asked := ollamaCacheAsked(fc.opts.ollamaCache)
-	x.note("ollama: keep the shared Ollama if its record says %s under %s%s and it runs %s; else stop/rm it, then reuse a host Ollama or run the container",
-		base, x.rtName(), cacheClause(asked), rp.Image)
+	x.note("ollama: keep the shared Ollama if its record says %s under %s with %s%s and it runs %s; else stop/rm it, then reuse a host Ollama or run the container",
+		base, x.rtName(), descriptorFor("inference", "ollama").mem, cacheClause(asked), rp.Image)
 	return x.either(func() bool {
 		return !fc.restart && ollamaRecordedAs(rec, x.rtName(), base, asked) && x.containerCurrent(sharedContainer("inference"), rp.Image)
 	},
@@ -976,7 +888,7 @@ func flowOllama(x executor, fc flowCtx, role string, rp rolePlan, addr string) i
 					}
 					x.say(sayOK, "%s — Ollama container on %s (24 GB memory) %s", role, base, x.dim("("+took(d)+")"))
 					x.recordShared(ServiceState{Container: sharedContainer("inference"), ID: id, Image: rp.Image,
-						Endpoint: base, Cache: volume, Ports: portNumbers([]portNeed{need})})
+						Endpoint: base, Memory: descriptorFor("inference", "ollama").mem, Cache: volume, Ports: portNumbers([]portNeed{need})})
 					x.servedByShared(role, sharedContainer("inference"), health, rp.Driver)
 					x.ensureModels(base, fc.plan.OllamaModels)
 					return 0
@@ -985,11 +897,13 @@ func flowOllama(x executor, fc flowCtx, role string, rp rolePlan, addr string) i
 }
 
 // ollamaRecordedAs: whether the shared Ollama record says it was started
-// where this start would publish it (base), under its runtime rt, and on the
-// model cache asked for, when one is. No record says nothing, so an Ollama
-// running without one is restarted into one.
+// where this start would publish it (base), under its runtime rt, with the
+// memory this start would give it, and on the model cache asked for, when one
+// is. No record says nothing, so an Ollama running without one is restarted
+// into one.
 func ollamaRecordedAs(rec *ServiceState, rt, base, asked string) bool {
-	return rec != nil && rec.Runtime == rt && rec.Endpoint == base && (asked == "" || rec.Cache == asked)
+	return rec != nil && rec.Runtime == rt && rec.Endpoint == base && rec.Memory == descriptorFor("inference", "ollama").mem &&
+		(asked == "" || rec.Cache == asked)
 }
 
 // cacheClause: the plan note's words for the cache a start asks for.
@@ -1248,7 +1162,7 @@ func flowService(x executor, fc flowCtx, m groupMember) int {
 	// recorded claims: stop verifies stack-port release while the machine's
 	// containers deliberately keep running on theirs.
 	if !contains(sharedRoles, svc) && fc.plan.Roles[svc].Presence != presenceShared {
-		ports := servicePortNeeds(svc, fc.plan, fc.browser, x.exposure(""))
+		ports := servicePortNeeds(svc, fc.plan, x.exposure(""))
 		if x.stopRm(roleContainer(svc, fc.kb.key())) {
 			x.say(sayLog, "Removed prior %s container", svc)
 			x.settle(portNumbers(ports)...)
@@ -1387,12 +1301,6 @@ func flowService(x executor, fc flowCtx, m groupMember) int {
 				}
 			}
 		}
-	case "browser":
-		// Explicit --service browser is the one deliberate restart:
-		// forceRestart bypasses keep-if-current.
-		if code := flowBrowser(x, addr, fc.browser, true); code != 0 {
-			return code
-		}
 	}
 	return 0
 }
@@ -1414,16 +1322,13 @@ func nothingToLaunch(plan *launchPlan, svc string) (rolePlan, bool) {
 }
 
 // servicePortNeeds: one service's must-be-free ports. Claims follow the
-// plan for config-owned ports (dependency roles, gateway), and the Browser's
-// document for its port, and each worker its own; the static role table covers only the launcher-fiat
-// ports (sidecars, traces), where the plan publishes them. A port a person and
-// the containers both dial claims its containers' side too (e).
-func servicePortNeeds(svc string, plan *launchPlan, browser browserDocument, e exposure) []portNeed {
+// plan for config-owned ports (dependency roles, gateway), and each worker has
+// its own; the static role table covers only the launcher-fiat ports
+// (sidecars, traces), where the plan publishes them. A port a person and the
+// containers both dial claims its containers' side too (e).
+func servicePortNeeds(svc string, plan *launchPlan, e exposure) []portNeed {
 	ports := plan.portNeeds(svc)
 	switch {
-	case svc == "browser":
-		need := portNeed{browser.spec.Port, "Browser"}
-		ports = append([]portNeed{need}, e.containersSideNeed("browser", need, xynologDescriptor("browser").defaultPort)...)
 	case svc == "gateway" && plan != nil:
 		gateway := portNeed{plan.GatewayPort, "Gateway"}
 		ports = append([]portNeed{gateway}, e.containersSideNeed("gateway", gateway, plan.GatewayPort)...)

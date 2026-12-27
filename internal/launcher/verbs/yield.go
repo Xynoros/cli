@@ -24,17 +24,21 @@ const yieldUsage = `Usage: xynolog yield --upload <file> [--upload <file>...] [o
 
 Register local files as resources in a running stack's KB. Files must live
 under the KB root: the storage URI is repo-relative, and the content
-belongs in the repo (commit it — and the .xynolog/events it creates).
+belongs in the repo (commit it, and the events it adds under .xynolog).
 A file in a hidden place is refused: one whose path from the KB root has a
-file or folder name that begins with ".", such as .github/page.md.
+file or folder name that begins with ".", such as .github/page.md. So is a
+file that is a resource's already, whether or not it has changed since.
 
 Options:
   --upload <file>      File to upload (repeatable)
   --name <title>       Resource name (single --upload only; default: filename stem)
+  --instrument <name>  What you do this with (repeatable; default: xynolog)
   --repo <owner/name>  Target a codespace stack
   --root <path>        Target the stack of the knowledge base at path
   --runtime <rt>       Target a stack here
   --help               Show this help
+
+` + instrumentNote + `
 
 Requires a session:  xynolog login
 Generation from context: xynolog yield --delegate --help
@@ -42,7 +46,7 @@ Generation from context: xynolog yield --delegate --help
 
 func Yield(args []string) int {
 	u := launcher.NewUI(false)
-	var uploads, positional []string
+	var uploads, positional, instruments []string
 	var resourceID, annotationID string
 	name, repo, wantLocal := "", "", false
 	rootFlag := ""
@@ -75,6 +79,11 @@ options:
 				ok = idValue(u, "resource", val, &resourceID)
 			case "--annotation":
 				ok = idValue(u, "annotation", val, &annotationID)
+			case "--instrument":
+				var value string
+				if value, ok = val(); ok {
+					ok = instrumentNamed(u, value, &instruments)
+				}
 			case "--repo":
 				repo, ok = val()
 			case "--root":
@@ -120,6 +129,15 @@ options:
 			}
 			name = args[i+1]
 			i++
+		case "--instrument":
+			if i+1 >= len(args) {
+				u.Fail("Missing value for --instrument")
+				return 1
+			}
+			if !instrumentNamed(u, args[i+1], &instruments) {
+				return 1
+			}
+			i++
 		case "--repo":
 			if i+1 >= len(args) {
 				u.Fail("Missing value for --repo")
@@ -150,6 +168,9 @@ options:
 		}
 	}
 	if delegate {
+		if len(instruments) > 0 {
+			return instrumentDelegated(u)
+		}
 		if !fillIDs(u, yieldIDs, positional, &resourceID, &annotationID) {
 			return 1
 		}
@@ -239,7 +260,7 @@ options:
 	defer sess.Close()
 	c := sess.Client()
 	for _, up := range uploads {
-		if code := yieldOne(u, c, root, up, name); code != 0 {
+		if code := yieldOne(u, c, root, up, name, madeWith(instruments)); code != 0 {
 			return code
 		}
 	}
@@ -247,11 +268,11 @@ options:
 }
 
 // yieldOne validates a file and uploads it as a resource (name, bytes,
-// format, storageUri). Fail-fast: the first refusal or error stops the batch
-// — partial silent success is how uploads get lost. An expired access token
-// is renewed on the way, as for every call the session's client makes:
-// plumbing, not the user's problem.
-func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name string) int {
+// format, storageUri, instrument). Fail-fast: the first refusal or error
+// stops the batch — partial silent success is how uploads get lost. An
+// expired access token is renewed on the way, as for every call the session's
+// client makes: plumbing, not the user's problem.
+func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name string, instrument *[]api.Instrument) int {
 	abs := up
 	if !filepath.IsAbs(abs) {
 		if a, err := filepath.Abs(abs); err == nil {
@@ -283,31 +304,26 @@ func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name string) int
 	}
 
 	created, err := c.Yield.Resource(c.Context(), api.PutBinaryRequest{
-		Name: name, File: api.ByteSourceOf(content), Format: format, StorageUri: "file://" + rel,
+		Name: name, File: api.ByteSourceOf(content), Format: format, StorageUri: "file://" + rel, Instrument: instrument,
 	}).Wait(c.Context())
 	if err == nil {
 		u.Ok("Yielded: %s → %s", up, created.ResourceId)
 		return 0
 	}
-	var rej *launcher.SessionRejected
-	var refused *xynolog.TransportError
 	refusal := c.Refusal(err)
-	switch {
-	case errors.As(refusal, &rej):
+	var rej *launcher.SessionRejected
+	if errors.As(refusal, &rej) {
 		return launcher.RejectedFail(u, "yield", rej)
-	case errors.As(refusal, &refused) && refused.Code == api.TransportErrorCodeBadRequest:
-		u.Fail("Gateway rejected %s: %s", up, refused.Message)
-	case errors.As(refusal, &refused):
-		if status, answered := refused.Status(); answered {
-			u.Fail("Upload of %s failed: HTTP %d.", up, status)
-			break
-		}
-		u.Fail("Gateway unreachable: %v", refusal)
-		fmt.Fprintln(os.Stderr, "  Is the stack up?  xynolog status")
-	default:
-		u.Fail("Gateway unreachable: %v", refusal)
-		fmt.Fprintln(os.Stderr, "  Is the stack up?  xynolog status")
 	}
+	var refused *xynolog.TransportError
+	if errors.As(refusal, &refused) {
+		if _, answered := refused.Status(); answered {
+			u.Fail("Upload of %s failed: %s", up, refused.Message)
+			return 1
+		}
+	}
+	u.Fail("Gateway unreachable: %v", refusal)
+	fmt.Fprintln(os.Stderr, "  Is the stack up?  xynolog status")
 	return 1
 }
 
@@ -326,7 +342,8 @@ or anchored to one annotation.
 Options:
   --resource <id>      The resource to generate from (bare: first)
   --annotation <id>    One annotation in it to anchor the result to (bare: second)
-  --storage-uri <uri>  Where the generated resource is written (required)
+  --storage-uri <uri>  Where the generated resource is written (required);
+                       no file may be there
   --title <text>       Title for the generated resource (required)
   --prompt <text>      Instruction guiding the generation
   --language <tag>     BCP-47 language for the generated content

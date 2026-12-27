@@ -15,9 +15,9 @@ var stopUsage = fmt.Sprintf(`Usage: xynolog stop [--service <name> | --worker <n
 
 Stop a knowledge base's Xynolog stack — its services and dependencies — and
 clean up its staged configs. The shared containers (the issuer, the workers,
-the telemetry, the shared Ollama, the shared Qdrant and the Browser) serve
-every knowledge base here, so they stop with the last knowledge base's
-stack, and a stop that leaves another recorded leaves them. Safe to run when nothing is up: every
+the telemetry, the shared Ollama and the shared Qdrant) serve every knowledge
+base here, so they stop with the last knowledge base's stack, and a stop that
+leaves another recorded leaves them. Safe to run when nothing is up: every
 step is a no-op then. Persistent stack state (Qdrant and Neo4j data, and
 the realms in the issuer's PostgreSQL) is deliberately LEFT: the next start
 reuses it. Removing it is its own explicit command: xynolog clean.
@@ -38,13 +38,13 @@ With --service <name>, stop just that one service:
 
 %s.
 
---service browser stops the Browser alone. --service identity or
-identity-store stops the shared Keycloak or its PostgreSQL alone, --service
-collector, traces or metrics the shared collector, Jaeger or Prometheus,
---service inference the shared Ollama, as --service embedding does where
-the stack runs it for the embeddings alone, and --service vectors the shared
-Qdrant where the knowledge base names it: each serves every KB here, so a
-stop of any other one service leaves it. --service worker stops every worker.
+--service identity or identity-store stops the shared Keycloak or its
+PostgreSQL alone, --service collector, traces or metrics the shared
+collector, Jaeger or Prometheus, --service inference the shared Ollama, as
+--service embedding does where the stack runs it for the embeddings alone,
+and --service vectors the shared Qdrant where the knowledge base names it:
+each serves every KB here, so a stop of any other one service leaves it.
+--service worker stops every worker.
 
 With --worker <name>, stop just that one worker, as xynolog worker list names
 it. It stays on wherever it is on, so the next start that runs it brings it
@@ -60,10 +60,10 @@ With --group <name>, stop one group of services:
                  names it, go with them only when no other knowledge base's
                  stack is recorded, as with a bare stop.
   issuer, knowledge-workers, providers, telemetry
-                 the shared Keycloak and its PostgreSQL; the Browser and the
-                 workers; the shared Ollama; the collector, Jaeger and
-                 Prometheus. These serve every KB here, so they stop alone
-                 and each KB goes without them.
+                 the shared Keycloak and its PostgreSQL; the workers; the
+                 shared Ollama; the collector, Jaeger and Prometheus. These
+                 serve every KB here, so they stop alone and each KB goes
+                 without them.
 
 The staged configs are left in place — the rest of the stack is still
 mounting them.
@@ -73,7 +73,7 @@ A CODESPACE stack (started with --runtime codespace) stops with
 record is kept — resume with xynolog start. --delete destroys the codespace
 (state and all) and forgets the record; it applies only to codespace stacks.
 A stop named with --repo stops that codespace stack alone, and leaves the
-Browser.
+shared containers.
 `, listWrapped(roleList, 78, ""))
 
 // sharedHandles: what names the shared container `name` under rt:
@@ -135,23 +135,12 @@ type sharedStopped struct {
 	ports []int
 }
 
-// sharedSwept: whether a stop sweeps the shared container name. Every
-// start runs a Browser, so its name is swept with no record of one; the
-// others run only for some starts — Ollama only for engines that name it,
-// Jaeger and Prometheus not under --no-observe — so with no record of one, a
-// name is swept only by a blind stop, one with no stack record to go by.
+// sharedSwept: whether a stop sweeps the shared container name. Each runs
+// only for some starts — Ollama only for engines that name it, Jaeger and
+// Prometheus not under --no-observe — so with no record of one, a name is
+// swept only by a blind stop, one with no stack record to go by.
 func sharedSwept(name string, ss *StackSet, blind bool) bool {
-	return name == sharedContainer("browser") || ss.Shared[name] != nil || blind
-}
-
-// sharedServices: every container the machine's roles run in, in their order,
-// the workers by name. blind: see workersOf.
-func sharedServices(roles []string, ss *StackSet, blind *workerState) []string {
-	var names []string
-	for _, role := range roles {
-		names = append(names, containersServing(ss, role, blind)...)
-	}
-	return names
+	return ss.Shared[name] != nil || blind
 }
 
 // containersServing: the machine's containers that serve role: one, or, for
@@ -179,14 +168,14 @@ func workersOf(ss *StackSet, blind *workerState) []string {
 	return names
 }
 
-// stopSharedServices stops the machine's containers of roles, in their order,
-// under each of runtimes. A bare stop stops everything, so it stops every one
-// of machineRoles; a stop of one service leaves them. blind: see workersOf.
-func stopSharedServices(u *UI, roles, runtimes []string, ss *StackSet, blind *workerState) sharedStopped {
+// stopSharedServices stops the shared containers names, in their order, under
+// each of runtimes. A bare stop stops everything, so it stops every one of
+// sharedContainers; a stop of one service leaves them.
+func stopSharedServices(u *UI, names, runtimes []string, ss *StackSet, blind bool) sharedStopped {
 	var out sharedStopped
-	for _, name := range sharedServices(roles, ss, blind) {
+	for _, name := range names {
 		rec := ss.Shared[name]
-		if sharedSwept(name, ss, blind != nil) && stopSharedService(u, runtimes, name, ss) {
+		if sharedSwept(name, ss, blind) && stopSharedService(u, runtimes, name, ss) {
 			u.Ok("%s stopped", sharedNoun(name))
 			out.any = true
 			if rec != nil {
@@ -198,9 +187,9 @@ func stopSharedServices(u *UI, roles, runtimes []string, ss *StackSet, blind *wo
 }
 
 // printSharedServicesStop prints what stopSharedServices would run.
-func printSharedServicesStop(roles, runtimes []string, ss *StackSet, blind *workerState) {
-	for _, name := range sharedServices(roles, ss, blind) {
-		if sharedSwept(name, ss, blind != nil) {
+func printSharedServicesStop(names, runtimes []string, ss *StackSet, blind bool) {
+	for _, name := range names {
+		if sharedSwept(name, ss, blind) {
 			printSharedStop(runtimes, name, ss)
 		}
 	}
@@ -288,11 +277,12 @@ func machineServes(st *StackState, role string) bool {
 	return st != nil && contains(machineServedRoles, role) && st.Services[role].Provided == providedShared
 }
 
-// sharedNoun: what the machine's container name is called when it is stopped.
+// sharedNoun: what the shared container name is called when it is stopped: the
+// product it runs, or its own name when no role of this launcher runs in it.
 func sharedNoun(name string) string {
 	switch role := sharedRoleOf(name); role {
-	case "browser":
-		return "Browser"
+	case "":
+		return name
 	case "collector":
 		return "OTel collector"
 	case "worker":
@@ -355,10 +345,10 @@ func stopCodespaceAndShared(u *UI, st *StackState, service string, del, dryRun b
 	runtimes := installedRuntimes()
 	ss := LoadStackSet()
 	if dryRun {
-		printSharedServicesStop(machineRoles, runtimes, ss, nil)
+		printSharedServicesStop(sharedContainers(ss, nil), runtimes, ss, false)
 		return 0
 	}
-	stopSharedServices(u, machineRoles, runtimes, ss, nil)
+	stopSharedServices(u, sharedContainers(ss, nil), runtimes, ss, false)
 	return 0
 }
 
@@ -467,26 +457,6 @@ func Stop(u *UI, args []string) int {
 	}
 	if worker != "" {
 		return stopWorker(u, worker, dryRun)
-	}
-
-	// --service browser stops the Browser alone, under every installed
-	// runtime, and never touches stack state.
-	browser := sharedContainer("browser")
-	if service == "browser" && repo == "" {
-		ss := LoadStackSet()
-		if ss.Shared[browser] == nil {
-			u.Log("No Browser is recorded — sweeping the container name to be sure.")
-		}
-		if dryRun {
-			printSharedStop(installedRuntimes(), browser, ss)
-			return 0
-		}
-		if stopSharedService(u, installedRuntimes(), browser, ss) {
-			u.Ok("Browser stopped %s", u.Dim("(stacks untouched; any start brings it back)"))
-		} else {
-			u.Log("Browser was not running.")
-		}
-		return 0
 	}
 
 	// --service on a role the shared container serves stops that
@@ -712,11 +682,11 @@ func Stop(u *UI, args []string) int {
 	sharedToo := roles == nil && last && (st == nil || useState)
 	var beforeStack, afterStack []string
 	if sharedToo {
-		for _, role := range machineRoles {
-			if needsStack(role) {
-				beforeStack = append(beforeStack, role)
+		for _, name := range sharedContainers(ss, blind) {
+			if role := sharedRoleOf(name); role != "" && needsStack(role) {
+				beforeStack = append(beforeStack, name)
 			} else {
-				afterStack = append(afterStack, role)
+				afterStack = append(afterStack, name)
 			}
 		}
 	}
@@ -741,7 +711,7 @@ func Stop(u *UI, args []string) int {
 				printSharedStop(installedRuntimes(), name, ss)
 			}
 		}
-		printSharedServicesStop(beforeStack, slices.Concat(runtimes, strayRuntimes), ss, blind)
+		printSharedServicesStop(beforeStack, slices.Concat(runtimes, strayRuntimes), ss, blind != nil)
 		if sharedToo {
 			fmt.Println("# stop the stack's own:")
 		}
@@ -784,7 +754,7 @@ func Stop(u *UI, args []string) int {
 				fmt.Println("# remove the run dirs runs left: " + keyRunDirPattern(key))
 			}
 			if sharedToo {
-				printSharedServicesStop(afterStack, slices.Concat(runtimes, strayRuntimes), ss, blind)
+				printSharedServicesStop(afterStack, slices.Concat(runtimes, strayRuntimes), ss, blind != nil)
 			} else {
 				fmt.Println("# the shared containers left running: another knowledge base's stack is recorded")
 			}
@@ -807,7 +777,7 @@ func Stop(u *UI, args []string) int {
 		}
 	}
 
-	shared := stopSharedServices(u, beforeStack, slices.Concat(runtimes, strayRuntimes), ss, blind)
+	shared := stopSharedServices(u, beforeStack, slices.Concat(runtimes, strayRuntimes), ss, blind != nil)
 
 	// stop-then-rm: the containers run without --rm, so a stopped one keeps its
 	// name (the next `run --name` would fail with "already exists"); rm makes
@@ -936,7 +906,7 @@ func Stop(u *UI, args []string) int {
 	// The rest of the shared containers go after the last knowledge base's stack,
 	// wherever this stop swept.
 	if sharedToo {
-		rest := stopSharedServices(u, afterStack, slices.Concat(runtimes, strayRuntimes), ss, blind)
+		rest := stopSharedServices(u, afterStack, slices.Concat(runtimes, strayRuntimes), ss, blind != nil)
 		shared = sharedStopped{any: shared.any || rest.any, ports: slices.Concat(shared.ports, rest.ports)}
 	} else {
 		u.Log("The shared containers stay up %s", u.Dim("(another knowledge base's stack is recorded)"))
@@ -1110,8 +1080,7 @@ func recordedHandles(st *StackState, roles []string) []string {
 // the broker's, on the port block each knowledge base swept keeps, since a
 // stop with no record cannot know which of them the stack ran; then, when the
 // machine's containers were swept, the telemetry's and each worker's that can
-// be here, which a blind stop sweeps with no record of their ports. 3000 is
-// absent: the Browser's port is its document's, not the stack's to verify.
+// be here, which a blind stop sweeps with no record of their ports.
 func fiatPorts(keys []string, shared bool, blind *workerState) []int {
 	var needs []portNeed
 	for _, e := range loadRoots().Roots {

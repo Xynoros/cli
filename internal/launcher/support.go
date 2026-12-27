@@ -266,7 +266,7 @@ var publicEnv = map[string]bool{
 	"OTEL_EXPORTER_OTLP_ENDPOINT": true, "XYNOLOG_SUPERVISE": true,
 	"PGDATA": true, "POSTGRES_DB": true, "POSTGRES_USER": true,
 	"KC_DB": true, "KC_DB_URL": true, "KC_DB_USERNAME": true, "KC_BOOTSTRAP_ADMIN_USERNAME": true, "KC_HOSTNAME": true,
-	"NEO4J_ACCEPT_LICENSE_AGREEMENT": true, neo4jDatabaseVar: true, "QDRANT__SERVICE__JWT_RBAC": true,
+	"NEO4J_ACCEPT_LICENSE_AGREEMENT": true, neo4jDatabaseVar: true, neo4jBoltVar: true, "QDRANT__SERVICE__JWT_RBAC": true,
 }
 
 // injectedVars: the variables the launcher sets in a service's environment
@@ -461,10 +461,10 @@ func installedRuntimes() []string {
 	return found
 }
 
-// SelectRuntime: the runtime requested, when the launcher drives it and this
+// selectRuntime: the runtime requested, when the launcher drives it and this
 // machine has it, else, with none requested, the machine's (machineRuntime).
 // ok=false: refused, and said.
-func SelectRuntime(u *UI, requested string) (string, bool) {
+func selectRuntime(u *UI, requested string) (string, bool) {
 	if requested != "" {
 		if !slices.Contains(runtimeOrder, requested) {
 			u.Fail("Unknown --runtime '%s' (expected one of: %s)", requested, strings.Join(runtimeOrder, ", "))

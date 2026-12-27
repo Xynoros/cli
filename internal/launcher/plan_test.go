@@ -669,22 +669,12 @@ func TestAStackClaimsNoPortOfTheWorkers(t *testing.T) {
 // of `cloud` alone leaves `local`'s to the `local` that runs on it.
 func TestAStartOfWorkersClaimsTheirPortsAlone(t *testing.T) {
 	plan := mustPlan(t, fixtureStack(t, "anthropic"))
-	if got := portNumbers(servicePortNeeds("worker", plan, browserDocument{}, exposure{})); !slices.Equal(got, []int{24100}) {
+	if got := portNumbers(servicePortNeeds("worker", plan, exposure{})); !slices.Equal(got, []int{24100}) {
 		t.Errorf("a start of local claims %v, want its 24100", got)
 	}
 	plan.Workers.needs = []portNeed{workerPortNeed("cloud", 24106)}
-	if got := portNumbers(servicePortNeeds("worker", plan, browserDocument{}, exposure{})); !slices.Equal(got, []int{24106}) {
+	if got := portNumbers(servicePortNeeds("worker", plan, exposure{})); !slices.Equal(got, []int{24106}) {
 		t.Errorf("a start of cloud claims %v, want its 24106", got)
-	}
-}
-
-// `start --service browser` claims the port the Browser's document names.
-func TestServicePortNeedsOfTheBrowserAreItsDocuments(t *testing.T) {
-	doc := browserDocument{spec: catalogBrowser().Spec}
-	doc.spec.Port = 3001
-	got := servicePortNeeds("browser", nil, doc, exposure{})
-	if len(got) == 0 || got[0] != (portNeed{3001, "Browser"}) {
-		t.Errorf("--service browser claims %v, want the document's 3001 first", got)
 	}
 }
 
