@@ -12,6 +12,7 @@ import (
 	"github.com/xynolog/cli/internal/launcher/harness"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // namesItsKB: whether a service's document names the knowledge base it serves —
@@ -46,7 +47,7 @@ func TestEveryDocumentThatNamesItsKBNamesTheGatewaysKB(t *testing.T) {
 	if !naming["gateway"] {
 		t.Fatal("the gateway's schema has no kb: this census compares every document with the gateway's")
 	}
-	committed, err := os.ReadFile(filepath.Join(fixtureRoot, ".xynolog", projectFileYAML))
+	committed, err := os.ReadFile(filepath.Join(fixtureRoot, servicetables.ArchivistLayout.ProjectFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func TestEveryDocumentThatNamesItsKBNamesTheGatewaysKB(t *testing.T) {
 		// A domain may hold escapes, which every document carries as they are.
 		"example.github.io%3A8443:a%2Cb%3Dc",
 	} {
-		ident, err := yamlKBIdentity(projectFileYAML, []byte(strings.Replace(string(committed), fixtureDomain, domain, 1)))
+		ident, err := yamlKBIdentity(servicetables.ArchivistLayout.ProjectFile, []byte(strings.Replace(string(committed), fixtureDomain, domain, 1)))
 		if err != nil {
 			t.Fatal(err)
 		}

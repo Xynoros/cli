@@ -90,6 +90,8 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/images"
 	"github.com/xynolog/sdk/go/bus"
+	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynolog/sdk/go/servicetexts"
 )
 
 func main() {
@@ -185,7 +187,7 @@ func git(args []string) {
 	}
 	if len(args) >= 2 && args[0] == "status" && args[1] == "--porcelain" {
 		if os.Getenv("FAKERT_GIT_DIRTY") != "" {
-			fmt.Println(" M .xynolog/stack/inference/anthropic.yaml")
+			fmt.Println(" M " + servicetexts.ArchivistLayoutStackInference("anthropic"))
 		}
 		return
 	}
@@ -318,7 +320,7 @@ func codespaceKeycloakPort(name string) string {
 //	FAKERT_GH_SSH_FAIL      ssh fails with the no-sshd error
 //	FAKERT_GH_SSH_FAIL_FIRST  ssh fails for the first n attempts, then works
 //	FAKERT_GH_HOOKS_FAIL    the devcontainer lifecycle command fails (stack never comes up)
-//	FAKERT_GH_KBCONFIG      .xynolog/config.yaml content for `ssh -- cat .xynolog/config.yaml`
+//	FAKERT_GH_KBCONFIG      the project file's content for `ssh -- cat` of it
 //	FAKERT_GH_CS_SHUTTING_DOWN_LISTS  the first n `codespace list` calls report a Shutdown
 //	                        codespace as ShuttingDown — a stop GitHub has not finished
 //	FAKERT_GH_CS_KEYCLOAK_PORT  the port the codespace's Keycloak starts on (default 8080;
@@ -650,7 +652,7 @@ func ghCodespace(args []string, joined string) {
 				return
 			}
 			fmt.Println("XYNOLOG_KB_READY")
-		case strings.Contains(joined, ".xynolog/config.yaml"):
+		case strings.Contains(joined, servicetables.ArchivistLayout.ProjectFile):
 			fmt.Println(remoteKBConfig())
 		case strings.Contains(joined, "tar czf -"):
 			// `xynolog export --repo`: the codespace's KB, streamed as its tar
@@ -706,8 +708,8 @@ func remoteKBConfig() string {
 // its identity card and an event log, and its .git when withGit.
 func writeRemoteKB(w io.Writer, withGit bool) error {
 	files := [][2]string{
-		{"./.xynolog/config.yaml", remoteKBConfig()},
-		{"./.xynolog/vocabulary/events-000001.jsonl", `{"type":"frame:entity-type-added"}` + "\n"},
+		{"./" + servicetables.ArchivistLayout.ProjectFile, remoteKBConfig()},
+		{"./" + servicetables.ArchivistLayout.Streams.Vocabulary.Path + "/events-000001.jsonl", `{"type":"frame:entity-type-added"}` + "\n"},
 	}
 	if withGit {
 		files = append(files, [2]string{"./.git/HEAD", "ref: refs/heads/main\n"})

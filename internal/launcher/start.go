@@ -11,6 +11,8 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynolog/sdk/go/servicetexts"
 )
 
 const imageRegistry = "ghcr.io/xynolog"
@@ -77,17 +79,18 @@ type startOptions struct {
 var startUsage = fmt.Sprintf(`Usage: xynolog start [options]
 
 Start a local Xynolog stack — the services and daemons the knowledge base's
-.xynolog/stack/ documents describe, and, for a knowledge base that names the
+%s/ documents describe, and, for a knowledge base that names the
 shared issuer, the issuer its own document describes (xynolog settings
 issuer), with the knowledge base's realm in it — all in containers.
 
 Options:
-  --config <name>       The Inference document to use, .xynolog/stack/inference/
-                        <name>.yaml (default: this KB's recorded preference —
-                        the --config a successful start last used, kept in
-                        roots.json — else ollama-gemma)
+  --config <name>       The Inference document to use,
+                        %s (default:
+                        this KB's recorded preference — the --config a
+                        successful start last used, kept in roots.json — else
+                        ollama-gemma)
   --list-configs        List available configs and exit
-  --root <path|name>    KB root to start: a directory (must contain .xynolog/)
+  --root <path|name>    KB root to start: a directory (must contain %s/)
                         or the basename of a registered root (roots register on
                         every real start; see xynolog status). Wins over
                         XYNOLOG_ROOT and cwd discovery.
@@ -140,9 +143,9 @@ Options:
 
 Environment:
   XYNOLOG_ROOT          KB root override, analogous to GIT_DIR: skip discovery
-                        and use this path (must contain .xynolog/; invalid
+                        and use this path (must contain %s/; invalid
                         values are an error, never ignored). Default: walk up
-                        from the current directory looking for .xynolog/.
+                        from the current directory looking for %s/.
   JWT_SECRET            The gateway's token-signing key, min 32 chars (default:
                         generated ONCE per KB root and kept, so tokens survive
                         a restart). An ordered, comma-separated LIST rotates
@@ -172,7 +175,9 @@ Examples:
 
   # See available configs
   xynolog start --list-configs
-`, listWrapped(roleList, 78, "                        "), listWrapped(groupList, 78, "                        "), setVarHint(systemName(), "ANTHROPIC_API_KEY", "<your-key>"))
+`, servicetables.ArchivistLayout.Stack.Directory, servicetexts.ArchivistLayoutStackInference("<name>"), servicetables.ArchivistLayout.Folder,
+	listWrapped(roleList, 78, "                        "), listWrapped(groupList, 78, "                        "),
+	servicetables.ArchivistLayout.Folder, servicetables.ArchivistLayout.Folder, setVarHint(systemName(), "ANTHROPIC_API_KEY", "<your-key>"))
 
 // Start implements `xynolog start`, saying what it does through u.
 func Start(u *UI, args []string) int {
@@ -249,7 +254,7 @@ func start(u *UI, opts startOptions) int {
 	}
 
 	// Resolve the KB root: XYNOLOG_ROOT override (strict), else walk up from
-	// cwd for .xynolog/ — deliberately after arg parsing so --help works
+	// cwd — deliberately after arg parsing so --help works
 	// anywhere. Only flows that read the config need a root at all, and for
 	// a full start and --service archivist that root must additionally be a
 	// git clone (requireGitClone, below). The config-free targets
@@ -327,8 +332,9 @@ func start(u *UI, opts startOptions) int {
 	block := portBlockOf(root)
 	first := !startedBefore(root)
 	if configNeeded {
-		if _, err := os.Stat(filepath.Join(root, stack.InferencePath(opts.configName))); err != nil {
-			u.Fail("Config not found: %s", stack.InferencePath(opts.configName))
+		document := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(opts.configName))
+		if _, err := os.Stat(filepath.Join(root, document)); err != nil {
+			u.Fail("Config not found: %s", document)
 			if configFrom != "" {
 				fmt.Fprintf(os.Stderr, "  ('%s' is this KB's recorded preference; pass --config to pick another — a successful start re-records it.)\n", opts.configName)
 			}
@@ -430,7 +436,7 @@ func start(u *UI, opts startOptions) int {
 		// rule ends.
 		if ident == nil || ident.didWeb().IsZero() {
 			u.Fail("This knowledge base declares no did:web identity, so it cannot be started.")
-			fmt.Fprintf(os.Stderr, "  Declare it in %s:\n", filepath.Join(root, ".xynolog", projectFileYAML))
+			fmt.Fprintf(os.Stderr, "  Declare it in %s:\n", filepath.Join(root, servicetables.ArchivistLayout.ProjectFile))
 			fmt.Fprintln(os.Stderr, "    site:")
 			fmt.Fprintln(os.Stderr, "      domain: \"owner.github.io:repo\"")
 			fmt.Fprintln(os.Stderr, "  It is the KB's permanent identity — the same string its event log")
@@ -642,7 +648,7 @@ func refuseSharedBroker(u *UI, kb kbRoot, st *stack.Stack) bool {
 		return false
 	}
 	u.Fail("%v", planErr(st.Files.KnowledgeBase, "spec.messaging.external.servers",
-		"is %q, which %s names too: a broker serves one knowledge base", external.Servers, filepath.Join(other.Path, stack.Dir, stack.KnowledgeBaseFile)))
+		"is %q, which %s names too: a broker serves one knowledge base", external.Servers, filepath.Join(other.Path, servicetables.ArchivistLayout.Stack.KnowledgeBase)))
 	fmt.Fprintln(os.Stderr, "  Give one of them a broker of its own, or, if "+other.Path+" is gone for good:  xynolog forget "+other.Path)
 	return true
 }

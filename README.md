@@ -68,10 +68,11 @@ What init does:
   post-fork action applies), or a prompt that says plainly this is the
   identity stamped into the committed event log.
 - **Documents built, not copied**: `--inference anthropic|ollama --model <id>
-  --embedding ollama:<model>` writes the stack's documents into
-  `.xynolog/stack/` from the launcher's own knowledge — the images and memory
-  of its catalog, and an Inference document that gives both actors and every
-  job one engine, the model chosen (per-job refinement is your edit, under
+  --embedding ollama:<model>` writes the stack's documents into the knowledge
+  base's [own folder](https://github.com/xynolog/docs/blob/main/operator/PROJECT-LAYOUT.md)
+  from the launcher's own knowledge — the images and memory of its catalog, and
+  an Inference document that gives both actors and every job one engine, the
+  model chosen (per-job refinement is your edit, under
   `spec.engines.jobs.mark.<motivation>` and `spec.engines.jobs.yield`).
   NOTHING is mastered anywhere.
 - **Choices validated live**: with a key, Anthropic models validate against
@@ -81,7 +82,7 @@ What init does:
   registry's 404, and degrade to accept-with-warning when sources are
   unreachable — unknown is not missing.
 - **Or copy from the template, explicitly**: `--from-template [url|dir]`
-  shallow-clones and copies its `.xynolog/stack/` — vetted, all-or-nothing
+  shallow-clones and copies its stack's documents — vetted, all-or-nothing
   — and `--devcontainer` copies the codespace set with the display name
   rewritten to yours, making a locally-born KB `--runtime codespace`
   eligible. Identity is NEVER copied.
@@ -531,8 +532,8 @@ xynolog stop
   ([where](#where-the-launcher-keeps-its-files)). `xynolog status --verbose`
   lists it under LAUNCHER PATHS. Logging is best-effort — it never blocks a
   command.
-- **The launcher derives its work from the KB's documents in
-  `.xynolog/stack/`** — the files every service's configuration is written
+- **The launcher derives its work from the documents of the KB's
+  stack** — the files every service's configuration is written
   from (see the [stack schemas](https://github.com/xynolog/protocol/tree/main/definitions/schemas/stack)), each held to its
   schema in `protocol/specs/src/stack/` before anything launches. For each daemon a
   document describes (the graph, the vectors, the broker, the issuer's
@@ -639,10 +640,10 @@ xynolog stop
   Ollama. A wrong ceiling would be worse than a missing one.
 - KB-root discovery (`XYNOLOG_ROOT` is analogous to `GIT_DIR`): the override
   is strict (invalid values error, never fall back), else the root is found
-  by walking up from cwd for `.xynolog/`. git is not
+  by walking up from cwd for the knowledge base's own folder. git is not
   part of discovery — the must-be-a-git-clone invariant applies to a full
   start and `--service archivist` (the one service that mounts `/kb`);
-  every other service needs at most the `.xynolog/` tree. `xynolog status`
+  every other service needs at most that folder. `xynolog status`
   reports the root(s) in its KNOWLEDGE BASES section.
 - The launcher remembers every root a real start used in `roots.json` (beside
   `stack.json`; entries survive stops, vanished paths are flagged not
@@ -651,7 +652,7 @@ xynolog stop
   `XYNOLOG_ROOT` and cwd discovery; the KNOWLEDGE BASES status section
   lists the registry with last-used annotations.
 - **`--config` is sticky per KB**: it names the Inference document a start
-  runs, `.xynolog/stack/inference/<name>.yaml`. `xynolog init` records the
+  runs. `xynolog init` records the
   one it wrote on the root's `roots.json` entry, a successful start with an
   explicit `--config` records the name it ran, and `xynolog settings config
   <name>` sets it; later starts without the flag use it (banner says
@@ -720,7 +721,7 @@ session is the stored refresh token from one interactive sign-in.
 `xynolog yield --upload <file>` then registers files as KB resources.
 Files must live under the KB root (storage URIs are repo-relative; the
 content belongs in the repo) — and commit the event files an upload adds
-under `.xynolog/`: they ARE the documents. A file in a hidden place is refused:
+to the knowledge base's own folder: they ARE the documents. A file in a hidden place is refused:
 one whose path from the KB root has a file or folder name that begins with
 `.`, such as `.github/page.md`. So is a file that is a resource's already,
 whether or not it has changed since. Each file is recorded with its language:
@@ -1163,7 +1164,7 @@ the directory its stores are in, and what each store takes on disk.
 
 Local-stack databases persist across restarts. Each local xynolog root gets
 its own directory, `roots/<key>` under the launcher's data home, keyed by the
-KB's did:web when `.xynolog/config.yaml` declares one (identity travels with the KB, so a moved
+KB's did:web when its project file declares one (identity travels with the KB, so a moved
 clone keeps its state), else by a hash of the root path. `start`
 bind-mounts each store's subdir into its container. The issuer's PostgreSQL
 is the machine's (`shared/postgres`): its rows — Keycloak's accounts and

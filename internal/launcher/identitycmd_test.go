@@ -17,6 +17,8 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/cli/internal/launcher/stack"
+
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // syncFixture readies `identity sync` against admin for the fixture knowledge
@@ -320,13 +322,13 @@ func TestIdentityRevokeOfAnUnknownNameFails(t *testing.T) {
 
 // fixtureCopy: the knowledge base at src, copied where a test may change its
 // documents, changed by edit.
-func fixtureCopy(t *testing.T, src string, edit func(stackDir string)) string {
+func fixtureCopy(t *testing.T, src string, edit func(root string)) string {
 	t.Helper()
 	root := filepath.Join(t.TempDir(), "kb")
 	if err := os.CopyFS(root, os.DirFS(src)); err != nil {
 		t.Fatal(err)
 	}
-	edit(filepath.Join(root, ".xynolog", "stack"))
+	edit(root)
 	return root
 }
 
@@ -349,8 +351,8 @@ func replaceIn(t *testing.T, path, old, new string) {
 // and revoke refuse, and say what to do there instead.
 func TestIdentityGrantAndRevokeSayWhatToDoAtAnIssuerTheLauncherDoesNotRun(t *testing.T) {
 	admin := newStubAdmin(t, fixtureKB(t).key(), nil)
-	root := fixtureCopy(t, syncFixture(t, admin), func(dir string) {
-		replaceIn(t, filepath.Join(dir, "knowledge-base.yaml"), "    shared:\n      accessTokenLifespan: 300\n",
+	root := fixtureCopy(t, syncFixture(t, admin), func(root string) {
+		replaceIn(t, filepath.Join(root, servicetables.ArchivistLayout.Stack.KnowledgeBase), "    shared:\n      accessTokenLifespan: 300\n",
 			"    external: { type: keycloak, url: https://login.example.com/realms/kb }\n")
 	})
 	for _, c := range []struct {

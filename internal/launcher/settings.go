@@ -17,6 +17,7 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetexts"
 )
 
 // setting: one setting `xynolog settings` lists.
@@ -87,7 +88,7 @@ var registryBookkeeping = map[string]bool{
 	"rootEntry.LastUsed": true, "rootEntry.LastStarted": true, "rootEntry.PortBlock": true,
 }
 
-const settingsUsage = `Usage: xynolog settings [<name> [<value> | --unset]] [--root <path|name>]
+var settingsUsage = `Usage: xynolog settings [<name> [<value> | --unset]] [--root <path|name>]
        xynolog settings worker|issuer|vectors --path
 
 Every setting the launcher keeps: its value, and where the value came from.
@@ -139,8 +140,8 @@ Settings:
                                    the network reaches its gateway and its
                                    issuer too, over plain HTTP. Apple
                                    container only.
-  config          knowledge base   Which Inference document in
-                                   .xynolog/stack/inference/ a start runs
+  config          knowledge base   Which Inference document a start runs:
+                                   ` + servicetexts.ArchivistLayoutStackInference("<name>") + `
   secret-store    knowledge base   Where the values the launcher generates for
                                    the knowledge base are kept: op://<vault>,
                                    one 1Password item per knowledge base, or
@@ -460,8 +461,9 @@ func unsetRuntime(u *UI, kb kbRoot) bool { return recorded(u, setRuntimePref("")
 // loadRootStack loads kb's documents with its Inference document named
 // name, refusing as a start would.
 func loadRootStack(u *UI, kb kbRoot, name string) (*stack.Stack, bool) {
-	if _, err := os.Stat(filepath.Join(kb.dir, stack.InferencePath(name))); err != nil {
-		u.Fail("Config not found: %s", stack.InferencePath(name))
+	document := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(name))
+	if _, err := os.Stat(filepath.Join(kb.dir, document)); err != nil {
+		u.Fail("Config not found: %s", document)
 		return nil, false
 	}
 	st, err := stack.Load(kb.dir, name)

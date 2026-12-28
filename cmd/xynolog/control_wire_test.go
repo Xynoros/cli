@@ -16,6 +16,7 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // controlAPIVersion: the version the spec's ApiVersion.json fixes.
@@ -543,7 +544,7 @@ func TestTheStatusSaysWhichContainerEachServiceRunsIn(t *testing.T) {
 	s := newScenario(t, "container")
 	// A ceiling of the document's own, which is not the launcher's default.
 	const smelter = "    image: ghcr.io/xynolog/xynolog-smelter:latest\n    resources: { limits: { memory: "
-	editDocument(t, s, "index.yaml", smelter+"2G", smelter+"8G")
+	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeIndex, smelter+"2G", smelter+"8G")
 	began := time.Now().Add(-time.Second)
 	start := func(label string) (stdout string) {
 		t.Helper()

@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/xynolog/cli/internal/launcher/stack"
+
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // A root whose config.yaml does not hold is refused however a command finds
@@ -16,12 +18,11 @@ import (
 // a knowledge base".
 func TestABrokenProjectFileIsRefusedAtItsLine(t *testing.T) {
 	root := t.TempDir()
-	xynolog := filepath.Join(root, ".xynolog")
-	if err := os.MkdirAll(xynolog, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, servicetables.ArchivistLayout.Folder), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	yamlFile := "project:\n  name: kb\ngit:\n  sync: true\nsite:\n  domian: example.org:kb\n  siteName: KB\n"
-	if err := os.WriteFile(filepath.Join(xynolog, projectFileYAML), []byte(yamlFile), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.ProjectFile), []byte(yamlFile), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, _, err := resolveRootArg(root)
@@ -46,7 +47,7 @@ func TestABrokenProjectFileIsRefusedAtItsLine(t *testing.T) {
 	}
 
 	t.Setenv("XYNOLOG_ROOT", "")
-	t.Chdir(xynolog)
+	t.Chdir(filepath.Join(root, servicetables.ArchivistLayout.Folder))
 	if _, _, _, err := resolveKBRoot(); !errors.As(err, &refused) {
 		t.Errorf("a broken config.yaml found from the working directory must be refused, and resolving it said %v", err)
 	}
@@ -56,14 +57,13 @@ func TestABrokenProjectFileIsRefusedAtItsLine(t *testing.T) {
 // does not hold to its schema is.
 func TestAProjectFileThatIsNotYAMLIsRefused(t *testing.T) {
 	root := t.TempDir()
-	xynolog := filepath.Join(root, ".xynolog")
-	if err := os.MkdirAll(xynolog, 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, servicetables.ArchivistLayout.Folder), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(xynolog, projectFileYAML), []byte("project: [\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.ProjectFile), []byte("project: [\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := resolveRootArg(root); !projectFileRefused(err) || !strings.Contains(err.Error(), projectFileYAML) {
+	if _, _, err := resolveRootArg(root); !projectFileRefused(err) || !strings.Contains(err.Error(), filepath.FromSlash(servicetables.ArchivistLayout.ProjectFile)) {
 		t.Errorf("a config.yaml that is not YAML must be refused as a root, naming it, and resolving it said %v", err)
 	}
 }

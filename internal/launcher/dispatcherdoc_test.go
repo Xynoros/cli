@@ -9,8 +9,7 @@ import (
 	"testing"
 
 	"github.com/xynolog/sdk/go/api"
-
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 func dispatcherDocumentFrom(t *testing.T, b []byte) api.DispatcherConfig {
@@ -106,7 +105,7 @@ func TestDispatcherDocumentIsWhereTheImageLooks(t *testing.T) {
 	if want := "/stage/" + dispatcherDocumentFile + ":" + dispatcherDocumentTarget + ":ro"; !strings.Contains(args, want) {
 		t.Errorf("the dispatcher's document is not mounted onto %s:\n%s", dispatcherDocumentTarget, args)
 	}
-	for _, unread := range []string{"GATEWAY_HOST", "NATS_HOST", "KEYCLOAK_HOST", stack.Dir} {
+	for _, unread := range []string{"GATEWAY_HOST", "NATS_HOST", "KEYCLOAK_HOST", servicetables.ArchivistLayout.Stack.Directory} {
 		if strings.Contains(args, unread) {
 			t.Errorf("the dispatcher is handed %s, which it does not read:\n%s", unread, args)
 		}

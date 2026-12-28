@@ -8,6 +8,8 @@ import (
 
 	launcher "github.com/xynolog/cli/internal/launcher"
 	"github.com/xynolog/cli/internal/launcher/harness"
+
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // Every verb takes --root, the knowledge base whose stack it acts on. With two
@@ -21,11 +23,11 @@ func TestEveryVerbActsOnTheStackItsRootNames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, ".xynolog"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, servicetables.ArchivistLayout.Folder), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	project := "project:\n  name: kb\ngit:\n  sync: false\nsite:\n  domain: example.org:kb\n  siteName: KB\n"
-	if err := os.WriteFile(filepath.Join(root, ".xynolog", "config.yaml"), []byte(project), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.ProjectFile), []byte(project), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	named := localStack(launcher.ServiceState{Container: "xynolog-example.org-kb-gateway"})

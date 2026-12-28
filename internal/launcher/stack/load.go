@@ -8,17 +8,8 @@ import (
 	"strings"
 
 	"github.com/xynolog/sdk/go/api"
-)
-
-// Dir: where a knowledge base commits its stack's documents, below its root.
-const Dir = ".xynolog/stack"
-
-// The documents' fixed names (D17), and the directory of the Inference
-// documents a machine chooses one of.
-const (
-	KnowledgeBaseFile  = "knowledge-base.yaml"
-	KnowledgeIndexFile = "index.yaml"
-	InferenceDir       = "inference"
+	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynolog/sdk/go/servicetexts"
 )
 
 // The documents that belong to no knowledge base are kept in the launcher's
@@ -47,18 +38,13 @@ type Files struct {
 	KnowledgeBase, KnowledgeIndex, Inference string
 }
 
-// InferencePath: the Inference document named name, below the root.
-func InferencePath(name string) string {
-	return filepath.Join(Dir, InferenceDir, name+".yaml")
-}
-
 // InferenceNames: the Inference documents the knowledge base at root holds,
 // by name, sorted.
 func InferenceNames(root string) []string {
-	matches, _ := filepath.Glob(filepath.Join(root, Dir, InferenceDir, "*.yaml"))
+	matches, _ := filepath.Glob(filepath.Join(root, servicetexts.ArchivistLayoutStackInference("*")))
 	names := make([]string, 0, len(matches))
 	for _, m := range matches {
-		names = append(names, strings.TrimSuffix(filepath.Base(m), ".yaml"))
+		names = append(names, strings.TrimSuffix(filepath.Base(m), filepath.Ext(m)))
 	}
 	sort.Strings(names)
 	return names
@@ -67,7 +53,7 @@ func InferenceNames(root string) []string {
 // LoadInference reads the Inference document named name of the knowledge base
 // at root, held to its schema and to its name, which is its file's.
 func LoadInference(root, name string) (api.Inference, error) {
-	file := InferencePath(name)
+	file := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(name))
 	doc, err := Read[api.Inference](filepath.Join(root, file), "Inference")
 	if err != nil {
 		return api.Inference{}, err
@@ -85,9 +71,9 @@ func LoadInference(root, name string) (api.Inference, error) {
 // is the machine's to keep.
 func Load(root, inference string) (*Stack, error) {
 	files := Files{
-		KnowledgeBase:  filepath.Join(Dir, KnowledgeBaseFile),
-		KnowledgeIndex: filepath.Join(Dir, KnowledgeIndexFile),
-		Inference:      InferencePath(inference),
+		KnowledgeBase:  filepath.FromSlash(servicetables.ArchivistLayout.Stack.KnowledgeBase),
+		KnowledgeIndex: filepath.FromSlash(servicetables.ArchivistLayout.Stack.KnowledgeIndex),
+		Inference:      filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(inference)),
 	}
 	at := func(path string) string { return filepath.Join(root, path) }
 	st := &Stack{Files: files}
@@ -101,7 +87,7 @@ func Load(root, inference string) (*Stack, error) {
 	if st.Inference, err = LoadInference(root, inference); err != nil {
 		return nil, err
 	}
-	issuer := filepath.Join(Dir, IssuerFile)
+	issuer := filepath.Join(servicetables.ArchivistLayout.Stack.Directory, IssuerFile)
 	if _, err := os.Stat(at(issuer)); err == nil {
 		return nil, fmt.Errorf("%s: the issuer the launcher runs is the machine's, described once for every knowledge base in the launcher's state home (%s), and a knowledge base names it as spec.issuer.shared — delete %s", issuer, filepath.Join(StateHomeDir, IssuerFile), issuer)
 	}

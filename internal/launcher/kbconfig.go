@@ -1,9 +1,8 @@
 package launcher
 
 // kbconfig.go — the read-side of a knowledge base's project file, its
-// committed identity card: `.xynolog/config.yaml` (ProjectConfig, in
-// protocol/specs/src/kb-identity). Its project name and version, git sync, and site —
-// whose `domain` is the permanent did:web identity everything the KB mints is
+// committed identity card (ProjectConfig, in protocol/specs/src/kb-identity).
+// Its project name and version, git sync, and site — whose `domain` is the permanent did:web identity everything the KB mints is
 // stamped with (a committed literal naming the repo, never a machine address;
 // see the DID/site.domain history before treating it as one). A KB without
 // the file must never break a command. A root whose config.yaml does not
@@ -21,10 +20,8 @@ import (
 	"github.com/xynolog/cli/internal/launcher/stack"
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 )
-
-// projectFileYAML: the project file's name, below .xynolog.
-const projectFileYAML = "config.yaml"
 
 type kbIdentity struct {
 	Name     string // project.name
@@ -106,7 +103,7 @@ func (k *kbIdentity) name(root string) string {
 func (r kbRoot) served() (api.KbIdentity, error) {
 	domain := r.ident.domain()
 	if domain == "" {
-		return api.KbIdentity{}, fmt.Errorf("the knowledge base declares no site.domain in its .xynolog/config.yaml: its services have no identity to run under")
+		return api.KbIdentity{}, fmt.Errorf("the knowledge base declares no site.domain in its %s: its services have no identity to run under", servicetables.ArchivistLayout.ProjectFile)
 	}
 	return api.KbIdentity{Name: r.ident.name(r.dir), Domain: domain}, nil
 }
@@ -116,7 +113,7 @@ func (r kbRoot) served() (api.KbIdentity, error) {
 // It is the one reader of the file: a command reads it once, when it resolves
 // its root, and carries what it read.
 func readKBIdentity(root string) (*kbIdentity, error) {
-	path := filepath.Join(root, ".xynolog", projectFileYAML)
+	path := filepath.Join(root, servicetables.ArchivistLayout.ProjectFile)
 	text, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil

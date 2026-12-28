@@ -16,14 +16,22 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // KB-root discovery: XYNOLOG_ROOT is an explicit override analogous to
 // GIT_DIR — strictly validated, never silently ignored — else the root is
-// found by walking up from cwd looking for .xynolog/. git is deliberately NOT
+// found by walking up from cwd (isKnowledgeBase). git is deliberately NOT
 // part of discovery; whether the root must also be a git clone is a separate
 // invariant, enforced for a full start and --service archivist
 // (requireGitClone).
+
+// isKnowledgeBase: whether dir is a knowledge base's root, which holds the
+// knowledge base's own folder.
+func isKnowledgeBase(dir string) bool {
+	folder, err := os.Stat(filepath.Join(dir, servicetables.ArchivistLayout.Folder))
+	return err == nil && folder.IsDir()
+}
 
 // resolveKBRoot returns the KB root, where it came from ("XYNOLOG_ROOT" or
 // "discovered") and its identity (nil when it commits no project file),
@@ -33,8 +41,8 @@ func resolveKBRoot() (path, source string, ident *kbIdentity, err error) {
 		if fi, statErr := os.Stat(override); statErr != nil || !fi.IsDir() {
 			return "", "", nil, fmt.Errorf("XYNOLOG_ROOT points to non-existent directory: %s", override)
 		}
-		if fi, statErr := os.Stat(filepath.Join(override, ".xynolog")); statErr != nil || !fi.IsDir() {
-			return "", "", nil, fmt.Errorf("XYNOLOG_ROOT does not contain a .xynolog/ directory: %s", override)
+		if !isKnowledgeBase(override) {
+			return "", "", nil, fmt.Errorf("XYNOLOG_ROOT does not contain a %s/ directory: %s", servicetables.ArchivistLayout.Folder, override)
 		}
 		if abs, absErr := filepath.Abs(override); absErr == nil {
 			override = abs
@@ -51,7 +59,7 @@ func resolveKBRoot() (path, source string, ident *kbIdentity, err error) {
 		return "", "", nil, fmt.Errorf("cannot determine current directory: %v", err)
 	}
 	for {
-		if fi, statErr := os.Stat(filepath.Join(dir, ".xynolog")); statErr == nil && fi.IsDir() {
+		if isKnowledgeBase(dir) {
 			ident, err := holdProjectFile(dir)
 			if err != nil {
 				return "", "", nil, err
@@ -60,7 +68,7 @@ func resolveKBRoot() (path, source string, ident *kbIdentity, err error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", "", nil, fmt.Errorf("no .xynolog/ directory found in the current directory or any parent")
+			return "", "", nil, fmt.Errorf("no %s/ directory found in the current directory or any parent", servicetables.ArchivistLayout.Folder)
 		}
 		dir = parent
 	}
@@ -80,7 +88,7 @@ func resolveKBRoot() (path, source string, ident *kbIdentity, err error) {
 
 type rootEntry struct {
 	Path     string    `json:"path"`
-	Did      api.KbDid `json:"did,omitzero"`       // did:web identity from .xynolog/config.yaml site.domain
+	Did      api.KbDid `json:"did,omitzero"`       // did:web identity from the project file's site.domain
 	SiteName string    `json:"siteName,omitempty"` // human label — kept here so even a missing root stays identifiable
 	Config   string    `json:"config,omitempty"`   // sticky --config: the config `init` wrote, then whatever a successful start last used explicitly
 	// PortBlock: the block of ports this KB's stack is published on
@@ -182,7 +190,7 @@ func upsertRoot(reg *rootsRegistry, kb kbRoot) *rootEntry {
 		path = abs
 	}
 	now := time.Now().UTC()
-	// The row takes the identity on every use: the KB's .xynolog/config.yaml
+	// The row takes the identity on every use: the KB's project file
 	// can change between commands.
 	ident := kb.ident
 	// A moved KB re-registers its did at the new path, leaving its previous
@@ -391,7 +399,7 @@ func otherKnowledgeBases(root string) iter.Seq2[rootEntry, api.StackKnowledgeBas
 			if e.Path == root {
 				continue
 			}
-			kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(e.Path, stack.Dir, stack.KnowledgeBaseFile), "KnowledgeBase")
+			kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(e.Path, servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase")
 			if err != nil {
 				continue
 			}
@@ -443,8 +451,8 @@ func recordedConfig(path string) string {
 // identity (nil when it commits no project file).
 func resolveRootArg(arg string) (string, *kbIdentity, error) {
 	if fi, err := os.Stat(arg); err == nil && fi.IsDir() {
-		if fi, err := os.Stat(filepath.Join(arg, ".xynolog")); err != nil || !fi.IsDir() {
-			return "", nil, fmt.Errorf("--root does not contain a .xynolog/ directory: %s", arg)
+		if !isKnowledgeBase(arg) {
+			return "", nil, fmt.Errorf("--root does not contain a %s/ directory: %s", servicetables.ArchivistLayout.Folder, arg)
 		}
 		if abs, err := filepath.Abs(arg); err == nil {
 			arg = abs
@@ -477,8 +485,8 @@ func resolveRootArg(arg string) (string, *kbIdentity, error) {
 		return "", nil, fmt.Errorf("--root '%s' matches no registered root; known roots:\n  %s", arg, strings.Join(known, "\n  "))
 	case 1:
 		path := matches[0]
-		if fi, err := os.Stat(filepath.Join(path, ".xynolog")); err != nil || !fi.IsDir() {
-			return "", nil, fmt.Errorf("registered root %s is missing on disk (or lost its .xynolog/)", path)
+		if !isKnowledgeBase(path) {
+			return "", nil, fmt.Errorf("registered root %s is missing on disk (or lost its %s/)", path, servicetables.ArchivistLayout.Folder)
 		}
 		ident, err := holdProjectFile(path)
 		if err != nil {

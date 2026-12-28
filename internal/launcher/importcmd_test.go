@@ -18,6 +18,8 @@ import (
 	"testing"
 
 	"github.com/xynolog/cli/internal/launcher/harness"
+
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // ── the round trip ──────────────────────────────────────────────────────
@@ -38,7 +40,7 @@ func TestExportImportRoundTrips(t *testing.T) {
 
 	// The KB came back: identity, the record, and content — byte-identical.
 	came := recordFiles(t)
-	came[".xynolog/config.yaml"] = "testkb"
+	came[servicetables.ArchivistLayout.ProjectFile] = "testkb"
 	came["docs/overview.md"] = "# Overview"
 	came["notes/thesis.md"] = "# Thesis"
 	for rel, want := range came {
@@ -105,7 +107,7 @@ func TestImportRefusesANonEmptyRoot(t *testing.T) {
 	})
 	harness.MustContainAll(t, "refusal", errOut, "not empty", "merge two KBs")
 	// The refusal must not have written anything first.
-	if _, err := os.Stat(filepath.Join(dest, ".xynolog")); err == nil {
+	if _, err := os.Stat(filepath.Join(dest, servicetables.ArchivistLayout.Folder)); err == nil {
 		t.Error("a refused import still unpacked into the directory")
 	}
 	if b, _ := os.ReadFile(filepath.Join(dest, "someone-elses.md")); string(b) != "MINE" {
@@ -126,8 +128,8 @@ func TestImportRefusesPathTraversal(t *testing.T) {
 	dir := t.TempDir()
 	archive := filepath.Join(dir, "evil.tar.gz")
 	writeTarGzFixture(t, archive, map[string]string{
-		"../escaped.md":        "should never be written",
-		".xynolog/config.yaml": "project:\n  name: x\n",
+		"../escaped.md": "should never be written",
+		servicetables.ArchivistLayout.ProjectFile: "project:\n  name: x\n",
 	})
 	dest := filepath.Join(dir, "root")
 
@@ -152,7 +154,7 @@ func TestImportRefusesANonKBArchive(t *testing.T) {
 
 	_, errOut := harness.CaptureOutput(t, func() {
 		if code := Import([]string{archive, "--root", filepath.Join(dir, "root")}); code == 0 {
-			t.Error("must refuse an archive with no .xynolog/")
+			t.Error("must refuse an archive that is no knowledge base's")
 		}
 	})
 	harness.MustContainAll(t, "refusal", errOut, "not a Xynolog KB")

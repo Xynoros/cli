@@ -2,7 +2,7 @@ package launcher
 
 // initcmd.go — `xynolog init`: birth a KB locally with correct identity AT
 // birth (the template path assigns identity by post-fork rewrite — a
-// workaround this command exists to not need). Identity + .xynolog/config.yaml +
+// workaround this command exists to not need). Identity + project file +
 // git + roots, the generative stack-document builder with a derivePlan vet
 // (confgen.go), live model validation (initmodels.go), and the explicit
 // template-copy paths (inittemplate.go) all land here.
@@ -14,13 +14,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynolog/sdk/go/servicetexts"
 )
 
-const initUsage = `Usage: xynolog init [options]
+var initUsage = `Usage: xynolog init [options]
 
 Create a new Xynolog KB in the current directory: its permanent identity
-(.xynolog/config.yaml), a git repository (the /kb mount requires a clone), and a
+(` + servicetables.ArchivistLayout.ProjectFile + `), a git repository (the /kb mount requires a clone), and a
 registration in the launcher's roots.
 
 Interactive by design — every prompt has a flag twin, so callers can run it
@@ -40,7 +41,7 @@ With --yes and neither source, init refuses rather than guessing.
   --model-light <id>  Emitted as a commented per-job example, not a binding
   --embedding <e>     ollama:<model> (voyage: not yet — no established key var)
   --config-name <n>   The Inference document's name (default: the provider name)
-  --from-template [s] Copy .xynolog/stack from the template instead of building
+  --from-template [s] Copy ` + servicetables.ArchivistLayout.Stack.Directory + ` from the template instead of building
                       (s: URL or local dir; default the canonical template repo;
                       every copy is vetted by the plan deriver pre-write)
   --template-ref <r>  Git ref for a URL template source (default main)
@@ -50,7 +51,7 @@ With --yes and neither source, init refuses rather than guessing.
   --ollama-base <u>         Local Ollama base (default http://localhost:11434)
   --ollama-registry <u>     Ollama registry base (default https://registry.ollama.ai)
   --no-git            Skip git init/add; sets git.sync = false (stated consequences)
-  --force             Re-initialize over an existing .xynolog/
+  --force             Re-initialize over an existing ` + servicetables.ArchivistLayout.Folder + `/
   --yes               Accept defaults; never prompt (refuses where no safe default exists)
   --dry-run           Print what would be created; write and execute nothing
   --help, -h          Show this help
@@ -264,13 +265,13 @@ func Init(args []string) int {
 	if name == "" {
 		name = filepath.Base(dir)
 	}
-	xynologDir := filepath.Join(dir, ".xynolog")
-	// reborn: --force over an existing .xynolog/, which the write phase
-	// removes, and nothing before it.
+	folder := filepath.Join(dir, servicetables.ArchivistLayout.Folder)
+	// reborn: --force over a knowledge base that is here, whose folder the
+	// write phase removes, and nothing before it.
 	reborn := false
-	if _, err := os.Stat(xynologDir); err == nil {
+	if _, err := os.Stat(folder); err == nil {
 		if !force {
-			u.Fail(".xynolog/ already exists here — this KB is already born. Re-initialize with --force.")
+			u.Fail("%s/ already exists here — this KB is already born. Re-initialize with --force.", servicetables.ArchivistLayout.Folder)
 			return 1
 		}
 		reborn = true
@@ -343,7 +344,7 @@ site:
 `, name, !noGit, domain, siteName)
 	// Read back by the launcher's own reader before anything is written: what
 	// it writes holds to the schema and says what it was given.
-	born, err := yamlKBIdentity(filepath.Join(".xynolog", projectFileYAML), []byte(cfg))
+	born, err := yamlKBIdentity(filepath.FromSlash(servicetables.ArchivistLayout.ProjectFile), []byte(cfg))
 	if err != nil {
 		u.Fail("%v", err)
 		return 1
@@ -356,15 +357,15 @@ site:
 	if dryRun {
 		fmt.Println("# xynolog init --dry-run — what a real run would create. Nothing is written.")
 		if reborn {
-			fmt.Println("# remove the existing .xynolog/ (--force)")
+			fmt.Println("# remove the existing " + servicetables.ArchivistLayout.Folder + "/ (--force)")
 		}
-		fmt.Println("# .xynolog/config.yaml:")
+		fmt.Println("# " + servicetables.ArchivistLayout.ProjectFile + ":")
 		for _, l := range strings.Split(strings.TrimRight(cfg, "\n"), "\n") {
 			fmt.Println("#   " + l)
 		}
 		if !noGit {
 			fmt.Println("git init")
-			fmt.Println("git add .xynolog")
+			fmt.Println("git add " + servicetables.ArchivistLayout.Folder)
 		}
 		if inference != "" {
 			cn := configName
@@ -376,11 +377,11 @@ site:
 				em = defaultEmbeddingModel
 			}
 			fmt.Printf("# %s/ — generated: %s, %s and %s (%s inference, %s embedding), vetted by the plan deriver before writing\n",
-				stack.Dir, stack.KnowledgeBaseFile, stack.KnowledgeIndexFile,
-				filepath.Join(stack.InferenceDir, cn+".yaml"), inference, em)
+				servicetables.ArchivistLayout.Stack.Directory, belowStack(servicetables.ArchivistLayout.Stack.KnowledgeBase), belowStack(servicetables.ArchivistLayout.Stack.KnowledgeIndex),
+				belowStack(servicetexts.ArchivistLayoutStackInference(cn)), inference, em)
 		}
 		if fromTemplate != "" {
-			fmt.Printf("# copy %s/ from %s (ref %s) — vetted by the plan deriver pre-write; identity NEVER copied\n", stack.Dir, fromTemplate, templateRef)
+			fmt.Printf("# copy %s/ from %s (ref %s) — vetted by the plan deriver pre-write; identity NEVER copied\n", servicetables.ArchivistLayout.Stack.Directory, fromTemplate, templateRef)
 		}
 		if devcontainer {
 			fmt.Println("# copy .devcontainer from the template, display name rewritten to the KB's")
@@ -392,7 +393,7 @@ site:
 	// ── Decide everything BEFORE touching disk: init must be
 	// transactional. Interactive prompts, model validation,
 	// and config generation all happen here; the writes come after, guarded
-	// by a rollback so a failure never leaves a half-born .xynolog/.
+	// by a rollback so a failure never leaves a half-born knowledge base.
 	if inference == "" && !yes && fromTemplate == "" {
 		fmt.Println("Configure inference now? The config is built from the launcher's own")
 		fmt.Println("knowledge — nothing is copied, and the file is yours from its first byte.")
@@ -441,7 +442,7 @@ site:
 			genName = inference
 		}
 		// The name becomes a file name, and --config-name is the user's: a
-		// separator or ".." would escape .xynolog/stack/inference.
+		// separator or ".." would escape the Inference documents' directory.
 		if genName == "." || strings.ContainsAny(genName, `/\`) || strings.Contains(genName, "..") {
 			u.Fail("Config name %q must be a simple file stem (no path separators).", genName)
 			return 1
@@ -458,7 +459,7 @@ site:
 	}
 
 	// Template materialization is a reach that can fail — do it before the
-	// first .xynolog write too.
+	// first write too.
 	var tplDir string
 	if fromTemplate != "" || devcontainer {
 		src := fromTemplate
@@ -478,7 +479,7 @@ site:
 	var startedWriting, success bool
 	defer func() {
 		if startedWriting && !success {
-			_ = os.RemoveAll(xynologDir)
+			_ = os.RemoveAll(folder)
 			if devcontainer {
 				_ = os.RemoveAll(filepath.Join(dir, ".devcontainer"))
 			}
@@ -490,7 +491,7 @@ site:
 	}
 
 	if noGit {
-		u.Warn("--no-git: git init is skipped, git.sync = false, and .xynolog/ is not staged — xynolog start requires a git clone, so this KB cannot run the full stack until it becomes a clone.")
+		u.Warn("--no-git: git init is skipped, git.sync = false, and %s/ is not staged — xynolog start requires a git clone, so this KB cannot run the full stack until it becomes a clone.", servicetables.ArchivistLayout.Folder)
 	}
 	startedWriting = true
 	if reborn {
@@ -498,18 +499,18 @@ site:
 		// no stale document survives beside the new identity.
 		// This is destructive by request, and done only once every decision
 		// above has held.
-		if err := os.RemoveAll(xynologDir); err != nil {
-			return fail("--force: could not remove the existing .xynolog/: %v", err)
+		if err := os.RemoveAll(folder); err != nil {
+			return fail("--force: could not remove the existing %s/: %v", servicetables.ArchivistLayout.Folder, err)
 		}
-		u.Warn("--force: removed the existing .xynolog/ — re-initializing from scratch.")
+		u.Warn("--force: removed the existing %s/ — re-initializing from scratch.", servicetables.ArchivistLayout.Folder)
 	}
-	if err := os.MkdirAll(xynologDir, 0o755); err != nil {
-		return fail("Creating .xynolog/: %v", err)
+	if err := os.MkdirAll(folder, 0o755); err != nil {
+		return fail("Creating %s/: %v", servicetables.ArchivistLayout.Folder, err)
 	}
-	if err := os.WriteFile(filepath.Join(xynologDir, projectFileYAML), []byte(cfg), 0o644); err != nil {
-		return fail("Writing .xynolog/config.yaml: %v", err)
+	if err := os.WriteFile(filepath.Join(dir, servicetables.ArchivistLayout.ProjectFile), []byte(cfg), 0o644); err != nil {
+		return fail("Writing %s: %v", servicetables.ArchivistLayout.ProjectFile, err)
 	}
-	u.Ok(".xynolog/config.yaml written %s", u.Dim("("+domain+")"))
+	u.Ok("%s written %s", servicetables.ArchivistLayout.ProjectFile, u.Dim("("+domain+")"))
 
 	if genFiles != nil {
 		if !writeVettedStack(u, dir, genFiles) {
@@ -535,7 +536,7 @@ site:
 				return fail("git init: %s", strings.TrimSpace(out))
 			}
 			u.Ok("git init")
-			addArgs := []string{"-C", dir, "add", ".xynolog"}
+			addArgs := []string{"-C", dir, "add", servicetables.ArchivistLayout.Folder}
 			if devcontainer {
 				addArgs = append(addArgs, ".devcontainer")
 			}
@@ -561,7 +562,7 @@ site:
 	fmt.Println("  Next steps:")
 	step := 1
 	if inference == "" {
-		fmt.Printf("    %d. %s %s\n", step, u.Bold("add a config"), u.Dim("(rerun with --inference, or write .xynolog/stack/)"))
+		fmt.Printf("    %d. %s %s\n", step, u.Bold("add a config"), u.Dim("(rerun with --inference, or write "+servicetables.ArchivistLayout.Stack.Directory+"/)"))
 		step++
 	}
 	// Only when the key is neither exported nor registered: telling someone

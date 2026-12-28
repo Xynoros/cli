@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 
 	"github.com/xynolog/cli/internal/launcher/harness"
 )
@@ -305,7 +306,7 @@ func TestAWorkerIsSwitchedForAKnowledgeBaseThatDoesNotRun(t *testing.T) {
 // lock, is a warning. Switched on, there is nothing to warn of.
 func TestAWorkerSwitchedOffAtSomebodyElsesIssuerIsSaidToBeOpenWithNoStackRunning(t *testing.T) {
 	root := knownKB(t, "anthropic", true)
-	replaceIn(t, filepath.Join(root, ".xynolog", "stack", "knowledge-base.yaml"), "    shared:\n      accessTokenLifespan: 300\n",
+	replaceIn(t, filepath.Join(root, servicetables.ArchivistLayout.Stack.KnowledgeBase), "    shared:\n      accessTokenLifespan: 300\n",
 		"    external: { type: oidc, url: \"https://id.example.com/realms/kb\" }\n")
 	for _, on := range []bool{false, true} {
 		var warned []string

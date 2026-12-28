@@ -7,8 +7,7 @@ import (
 	"testing"
 
 	"github.com/xynolog/sdk/go/api"
-
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 func archivistDocumentFrom(t *testing.T, b []byte) api.ArchivistConfig {
@@ -75,7 +74,7 @@ func TestArchivistDocumentIsMountedAndNoHostVariableIsPassed(t *testing.T) {
 	if want := "/stage/" + archivistDocumentFile + ":" + archivistDocumentTarget + ":ro"; !strings.Contains(args, want) {
 		t.Errorf("the Archivist's document is not mounted (%s):\n%s", want, args)
 	}
-	for _, unwanted := range []string{"GATEWAY_HOST", "XDG_STATE_HOME", stack.Dir} {
+	for _, unwanted := range []string{"GATEWAY_HOST", "XDG_STATE_HOME", servicetables.ArchivistLayout.Stack.Directory} {
 		if strings.Contains(args, unwanted) {
 			t.Errorf("the Archivist is handed %s, which its document replaces:\n%s", unwanted, args)
 		}

@@ -20,11 +20,12 @@ import (
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetexts"
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 )
 
-const workerUsage = `Usage: xynolog worker list
+var workerUsage = `Usage: xynolog worker list
        xynolog worker add <name> --inference anthropic|ollama [--model <id>]
        xynolog worker remove <name>
        xynolog worker kb add --worker <name> [--root <path>]
@@ -40,7 +41,7 @@ own at every knowledge base it serves.
                  the stack starts on, with that set's models, and it alone
                  reads the knowledge base's PDFs, which takes no model
   <a set's name> a knowledge base's worker for another of its sets of models
-                 (.xynolog/stack/inference/<name>.yaml), beside local
+                 (` + servicetexts.ArchivistLayoutStackInference("<name>") + `), beside local
   <your name>    a worker this machine provides, with the same models at every
                  knowledge base: xynolog worker add
 

@@ -16,10 +16,12 @@ package launcher
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetexts"
 )
 
 // localWorker: what a knowledge base's worker for the set its stack starts on
@@ -74,7 +76,7 @@ func definedWorkers(root string, st *stack.Stack, pool workerPoolDocument) ([]wo
 		if name == started || checkWorkerName(name) != nil {
 			continue
 		}
-		file := stack.InferencePath(name)
+		file := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(name))
 		sets[name] = file
 		doc, err := stack.LoadInference(root, name)
 		jobs := jobEngines(doc.Spec.Engines.Jobs)

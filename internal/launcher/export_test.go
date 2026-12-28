@@ -23,6 +23,8 @@ import (
 	"testing"
 
 	"github.com/xynolog/cli/internal/launcher/harness"
+
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // recordFiles is an event file of each kind of log a knowledge base's record
@@ -54,7 +56,7 @@ func recordFiles(t *testing.T) map[string]string {
 }
 
 // fakeKB builds a KB root: content at natural paths, a committed-looking
-// record, a .xynolog/config.yaml, and a .git that must NOT ride along.
+// record, a project file, and a .git that must NOT ride along.
 func fakeKB(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
@@ -69,7 +71,7 @@ func fakeKB(t *testing.T) string {
 	}
 	write("docs/overview.md", "# Overview\n")
 	write("notes/thesis.md", "# Thesis\n")
-	write(".xynolog/config.yaml", "project:\n  name: testkb\ngit:\n  sync: false\nsite:\n  domain: example.org\n  siteName: Test KB\n")
+	write(servicetables.ArchivistLayout.ProjectFile, "project:\n  name: testkb\ngit:\n  sync: false\nsite:\n  domain: example.org\n  siteName: Test KB\n")
 	for rel, events := range recordFiles(t) {
 		write(rel, events)
 	}
@@ -115,7 +117,7 @@ func TestExportCarriesTheDurableKBAndExcludesGit(t *testing.T) {
 	}
 	got := strings.Join(archiveEntries(t, out), "\n")
 
-	for _, want := range append(slices.Collect(maps.Keys(recordFiles(t))), "docs/overview.md", "notes/thesis.md", ".xynolog/config.yaml") {
+	for _, want := range append(slices.Collect(maps.Keys(recordFiles(t))), "docs/overview.md", "notes/thesis.md", servicetables.ArchivistLayout.ProjectFile) {
 		if !strings.Contains(got, want) {
 			t.Errorf("archive is missing %q; it holds:\n%s", want, got)
 		}
@@ -219,7 +221,7 @@ func TestExportWithGitIncludesTheRepo(t *testing.T) {
 		}
 	}
 	// The durable KB is in BOTH — the flag adds, it never substitutes.
-	for _, always := range append(slices.Collect(maps.Keys(recordFiles(t))), ".xynolog/config.yaml", "docs/overview.md") {
+	for _, always := range append(slices.Collect(maps.Keys(recordFiles(t))), servicetables.ArchivistLayout.ProjectFile, "docs/overview.md") {
 		if !strings.Contains(withGit, always) || !strings.Contains(without, always) {
 			t.Errorf("%q must be in both archives", always)
 		}
@@ -264,10 +266,10 @@ func TestExportWritesAnAdvisoryMarker(t *testing.T) {
 	if code := Export([]string{"--root", root, "-o", out}); code != 0 {
 		t.Fatalf("export: exit %d", code)
 	}
-	if !strings.Contains(strings.Join(archiveEntries(t, out), "\n"), ".xynolog/export.json") {
+	if !strings.Contains(strings.Join(archiveEntries(t, out), "\n"), servicetables.ArchivistLayout.Folder+"/export.json") {
 		t.Error("no marker in the archive")
 	}
-	// It lives inside .xynolog/ so it cannot collide with a KB's own content.
+	// It lives in the knowledge base's own folder so it cannot collide with a KB's own content.
 	for _, n := range archiveEntries(t, out) {
 		if n == "export.json" {
 			t.Error("marker sits at the archive root, where it could collide with content")
@@ -324,7 +326,7 @@ func TestExportRefusals(t *testing.T) {
 		{"root without a value", []string{"--root"}, "Missing value for --root"},
 		{"repo without a value", []string{"--repo"}, "Missing value for --repo"},
 		{"output without a value", []string{"-o"}, "Missing value for -o"},
-		{"root is not a KB", []string{"--root", os.TempDir()}, ".xynolog"},
+		{"root is not a KB", []string{"--root", os.TempDir()}, servicetables.ArchivistLayout.Folder},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, errOut := harness.CaptureOutput(t, func() {
