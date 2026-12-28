@@ -33,11 +33,18 @@ file that is a resource's already, whether or not it has changed since.
 Options:
   --upload <file>      File to upload (repeatable)
   --name <title>       Resource name (single --upload only; default: filename stem)
+  --language <tag>     The language the files are in, as a BCP-47 tag (en, pt-BR);
+                       default: the one this computer is set to
   --instrument <name>  What you do this with (repeatable; default: xynolog)
   --repo <owner/name>  Target a codespace stack
   --root <path>        Target the stack of the knowledge base at path
   --runtime <rt>       Target a stack here
   --help               Show this help
+
+The language is recorded with each file. The one this computer is set to is, on
+macOS and Windows, the first of your preferred languages, and elsewhere the one
+that LC_ALL, LC_MESSAGES or LANG names. Where there is none, none is recorded,
+and the command says so.
 
 ` + instrumentNote + `
 
@@ -56,18 +63,18 @@ func Yield(args []string) int {
 	given := map[string]any{}
 options:
 	for i := 0; i < len(args); i++ {
+		a := args[i]
+		val := func() (string, bool) {
+			if i+1 >= len(args) {
+				u.Fail("Missing value for %s", a)
+				return "", false
+			}
+			i++
+			return args[i], true
+		}
 		// --delegate takes its own option set; everything below stays the
 		// upload path's.
 		if delegate {
-			a := args[i]
-			val := func() (string, bool) {
-				if i+1 >= len(args) {
-					u.Fail("Missing value for %s", a)
-					return "", false
-				}
-				i++
-				return args[i], true
-			}
 			if taken, ok := yieldJobFlags.take(u, a, val, given); taken {
 				if !ok {
 					return 1
@@ -113,9 +120,14 @@ options:
 			}
 			continue
 		}
-		switch args[i] {
+		switch a {
 		case "--delegate":
 			delegate = true
+		case "--language":
+			// The flag a delegated yield has, read as it reads it.
+			if _, ok := yieldJobFlags.take(u, a, val, given); !ok {
+				return 1
+			}
 		case "--upload":
 			if i+1 >= len(args) {
 				u.Fail("Missing value for --upload")
@@ -214,6 +226,12 @@ options:
 		u.Fail("--name applies to a single --upload only.")
 		return 1
 	}
+	named, isNamed := given["language"].(string)
+	language := launcher.LanguageTag(named)
+	if isNamed && language == "" {
+		u.Fail("--language needs a language tag, such as en or pt-BR, and %q is none.", named)
+		return 1
+	}
 
 	target, ok := launcher.SelectVerbStack(u, "yield", launcher.LoadStackSet(), repo, rootFlag, wantLocal)
 	if !ok {
@@ -261,8 +279,16 @@ options:
 	}
 	defer sess.Close()
 	c := sess.Client()
+	if !isNamed {
+		language = launcher.SystemLanguage()
+		if language == "" {
+			u.Note("No language is stated: this computer is set to none. --language <tag> states one.")
+		} else {
+			u.Note("The language stated is %s, which this computer is set to. --language <tag> states another.", language)
+		}
+	}
 	for _, up := range uploads {
-		if code := yieldOne(u, c, root, up, name, madeWith(instruments)); code != 0 {
+		if code := yieldOne(u, c, root, up, name, language, madeWith(instruments)); code != 0 {
 			return code
 		}
 	}
@@ -270,11 +296,12 @@ options:
 }
 
 // yieldOne validates a file and uploads it as a resource (name, bytes,
-// format, storageUri, instrument). Fail-fast: the first refusal or error
-// stops the batch — partial silent success is how uploads get lost. An
-// expired access token is renewed on the way, as for every call the session's
-// client makes: plumbing, not the user's problem.
-func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name string, instrument *[]api.Instrument) int {
+// format, storageUri, instrument, and a language, of which "" states none).
+// Fail-fast: the first refusal or error stops the batch — partial silent
+// success is how uploads get lost. An expired access token is renewed on the
+// way, as for every call the session's client makes: plumbing, not the user's
+// problem.
+func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name, language string, instrument *[]api.Instrument) int {
 	abs := up
 	if !filepath.IsAbs(abs) {
 		if a, err := filepath.Abs(abs); err == nil {
@@ -305,9 +332,13 @@ func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name string, ins
 		format = "application/octet-stream"
 	}
 
-	created, err := c.Yield.Resource(c.Context(), api.PutBinaryRequest{
+	request := api.PutBinaryRequest{
 		Name: name, File: api.ByteSourceOf(content), Format: format, StorageUri: "file://" + rel, Instrument: instrument,
-	}).Wait(c.Context())
+	}
+	if language != "" {
+		request.Language = &language
+	}
+	created, err := c.Yield.Resource(c.Context(), request).Wait(c.Context())
 	if err == nil {
 		u.Ok("Yielded: %s → %s", up, created.ResourceId)
 		return 0
@@ -348,7 +379,8 @@ Options:
                        no file may be there
   --title <text>       Title for the generated resource (required)
   --prompt <text>      Instruction guiding the generation
-  --language <tag>     BCP-47 language for the generated content
+  --language <tag>     The language the resource is in, as a BCP-47 tag (en, pt-BR);
+                       default: none is stated
   --task <t>           Framing: resource | answer | summary (or free text)
   --structure <s>      Shape: prose | sections | chat (or free text)
   --json               The completed job as JSON

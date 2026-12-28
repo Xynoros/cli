@@ -697,7 +697,9 @@ content belongs in the repo) — and commit the event files an upload adds
 under `.xynolog/`: they ARE the documents. A file in a hidden place is refused:
 one whose path from the KB root has a file or folder name that begins with
 `.`, such as `.github/page.md`. So is a file that is a resource's already,
-whether or not it has changed since. Both verbs speak to the gateway
+whether or not it has changed since. Each file is recorded with its language:
+the one `--language <tag>` names (`en`, `pt-BR`), or without it the one this
+computer is set to, which the command then tells you. Both verbs speak to the gateway
 through the Go SDK (`github.com/xynolog/sdk/go`), whose types are generated
 from the gateway's OpenAPI document, as the TypeScript SDK's are.
 Both take `--repo <owner/name>` to target a codespace stack through its

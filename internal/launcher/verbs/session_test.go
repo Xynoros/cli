@@ -303,14 +303,14 @@ func (g *gatewayStub) acceptedEmits() []bus.Channel {
 	return append([]bus.Channel(nil), g.emits...)
 }
 
-// uploadedWith is the instrument each upload stated, in order, "" for one that
-// stated none.
-func (g *gatewayStub) uploadedWith() []string {
+// uploadedAs is what each upload stated as field, in order, "" for one that
+// stated nothing.
+func (g *gatewayStub) uploadedAs(field string) []string {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	var stated []string
 	for _, form := range g.uploads {
-		stated = append(stated, strings.Join(form["instrument"], "\n"))
+		stated = append(stated, strings.Join(form[field], "\n"))
 	}
 	return stated
 }
