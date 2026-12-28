@@ -216,6 +216,9 @@ options:
 			return 1
 		}
 		defer sess.Close()
+		if request.Language, ok = yieldLanguage(u, given); !ok {
+			return 1
+		}
 		return runYieldDelegate(u, sess, rid, aid, request, asJSON)
 	}
 	if len(uploads) == 0 {
@@ -224,12 +227,6 @@ options:
 	}
 	if name != "" && len(uploads) > 1 {
 		u.Fail("--name applies to a single --upload only.")
-		return 1
-	}
-	named, isNamed := given["language"].(string)
-	language := launcher.LanguageTag(named)
-	if isNamed && language == "" {
-		u.Fail("--language needs a language tag, such as en or pt-BR, and %q is none.", named)
 		return 1
 	}
 
@@ -278,15 +275,11 @@ options:
 		return 1
 	}
 	defer sess.Close()
-	c := sess.Client()
-	if !isNamed {
-		language = launcher.SystemLanguage()
-		if language == "" {
-			u.Note("No language is stated: this computer is set to none. --language <tag> states one.")
-		} else {
-			u.Note("The language stated is %s, which this computer is set to. --language <tag> states another.", language)
-		}
+	language, ok := yieldLanguage(u, given)
+	if !ok {
+		return 1
 	}
+	c := sess.Client()
 	for _, up := range uploads {
 		if code := yieldOne(u, c, root, up, name, language, madeWith(instruments)); code != 0 {
 			return code
@@ -295,13 +288,44 @@ options:
 	return 0
 }
 
+// yieldLanguage is the language that what the verb yields is stated to be in:
+// the one --language named, else the one this computer is set to, which is then
+// said. nil: there is none. ok=false: what was named is no language, and that
+// was said.
+func yieldLanguage(u *launcher.UI, given map[string]any) (language *string, ok bool) {
+	if named, isNamed := given["language"].(string); isNamed {
+		tag := launcher.LanguageTag(named)
+		if tag == "" {
+			u.Fail("--language needs a language tag, such as en or pt-BR, and %q is none.", named)
+			return nil, false
+		}
+		return &tag, true
+	}
+	language = computersLanguage()
+	if language == nil {
+		u.Note("No language is stated: this computer is set to none. --language <tag> states one.")
+	} else {
+		u.Note("The language stated is %s, which this computer is set to. --language <tag> states another.", *language)
+	}
+	return language, true
+}
+
+// computersLanguage is the language this computer is set to, as a request
+// states one: nil where it is set to none.
+func computersLanguage() *string {
+	language := launcher.SystemLanguage()
+	if language == "" {
+		return nil
+	}
+	return &language
+}
+
 // yieldOne validates a file and uploads it as a resource (name, bytes,
-// format, storageUri, instrument, and a language, of which "" states none).
-// Fail-fast: the first refusal or error stops the batch — partial silent
-// success is how uploads get lost. An expired access token is renewed on the
-// way, as for every call the session's client makes: plumbing, not the user's
-// problem.
-func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name, language string, instrument *[]api.Instrument) int {
+// format, storageUri, language, instrument). Fail-fast: the first refusal or
+// error stops the batch — partial silent success is how uploads get lost. An
+// expired access token is renewed on the way, as for every call the session's
+// client makes: plumbing, not the user's problem.
+func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name string, language *string, instrument *[]api.Instrument) int {
 	abs := up
 	if !filepath.IsAbs(abs) {
 		if a, err := filepath.Abs(abs); err == nil {
@@ -332,13 +356,9 @@ func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name, language s
 		format = "application/octet-stream"
 	}
 
-	request := api.PutBinaryRequest{
-		Name: name, File: api.ByteSourceOf(content), Format: format, StorageUri: "file://" + rel, Instrument: instrument,
-	}
-	if language != "" {
-		request.Language = &language
-	}
-	created, err := c.Yield.Resource(c.Context(), request).Wait(c.Context())
+	created, err := c.Yield.Resource(c.Context(), api.PutBinaryRequest{
+		Name: name, File: api.ByteSourceOf(content), Format: format, StorageUri: "file://" + rel, Language: language, Instrument: instrument,
+	}).Wait(c.Context())
 	if err == nil {
 		u.Ok("Yielded: %s → %s", up, created.ResourceId)
 		return 0
@@ -379,8 +399,8 @@ Options:
                        no file may be there
   --title <text>       Title for the generated resource (required)
   --prompt <text>      Instruction guiding the generation
-  --language <tag>     The language the resource is in, as a BCP-47 tag (en, pt-BR);
-                       default: none is stated
+  --language <tag>     The language the resource is written in, as a BCP-47 tag
+                       (en, pt-BR); default: the one this computer is set to
   --task <t>           Framing: resource | answer | summary (or free text)
   --structure <s>      Shape: prose | sections | chat (or free text)
   --json               The completed job as JSON

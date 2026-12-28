@@ -743,7 +743,8 @@ progress:
 - `xynolog yield --delegate <resourceId> [<annotationId>] --storage-uri
   <uri> --title <text>` gathers context around the resource (or one of its
   annotations) and generates a new resource from it, at a storage URI where
-  there is no file yet.
+  there is no file yet. It is written in the language `--language <tag>` names,
+  or without it in the one this computer is set to.
 - `xynolog mark --delegate <resourceId> --motivation <m>` has the worker read
   the whole resource and annotate it: `highlighting`, `commenting`,
   `assessing`, `linking` (references to the entity types `--entity-type`
@@ -919,6 +920,8 @@ the other clients' form. What the server does that a verb does not:
   made with, or `xynolog mcp` and the launcher's version for one that gives no
   name. No tool takes it as an argument. What a delegated job writes names what
   its worker used, and not the application.
+- **A resource that a tool makes has a language**: the one the call names, or
+  the one this computer is set to.
 - **A resource is named by its link**, as every client of a KB writes one:
   `xyno:did:web:example.org:my-kb/resources/<id>` for a resource of
   `did:web:example.org:my-kb`, the form Protocol's
