@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -82,16 +83,22 @@ func sharedHandles(rt, name string, rec *ServiceState) []string {
 	return []string{name}
 }
 
-// workerStopSeconds: how long the worker is given to end before the runtime
-// kills it, more than any runtime gives by itself. In them it lets go of what
-// it waits for, and says how each job it holds has ended (WORKER-SERVICE P3).
-const workerStopSeconds = "30"
+// stopGraceSeconds: how long whatever may hold a job is given to end before it
+// is killed, more than any runtime gives by itself: the worker, and each run
+// instance, which can be one. In them it lets go of what it waits for, and says
+// how each job it holds has ended (WORKER-SERVICE P3, ServiceSignalParams.json).
+const stopGraceSeconds = 30
+
+// stopGiving: what a runtime is told, to stop handle within stopGraceSeconds.
+func stopGiving(handle string) []string {
+	return []string{"stop", "-t", strconv.Itoa(stopGraceSeconds), handle}
+}
 
 // stopCommand: what a runtime is told, to stop the container called name by
 // handle, its name or the ID its record has.
 func stopCommand(name, handle string) []string {
 	if name == sharedContainer("worker") {
-		return []string{"stop", "-t", workerStopSeconds, handle}
+		return stopGiving(handle)
 	}
 	return []string{"stop", handle}
 }
@@ -613,6 +620,13 @@ func Stop(u *UI, args []string) int {
 			printSharedStop(installedRuntimes(), sharedContainer(m.role), ss)
 		}
 		printSharedServicesStop(beforeStack, slices.Concat(runtimes, strayRuntimes), ss, !useState)
+		if roles == nil {
+			for _, rt := range slices.Concat(runtimes, strayRuntimes) {
+				for _, key := range scope.keys {
+					fmt.Printf("# stop and remove each run instance under %s labelled %s=%s\n", rt, runLabel, key)
+				}
+			}
+		}
 		if sharedToo {
 			fmt.Println("# stop the stack's own:")
 		}
@@ -633,13 +647,6 @@ func Stop(u *UI, args []string) int {
 			for _, c := range names {
 				fmt.Println(renderCmd(rt, stopCommand(c, c)...))
 				fmt.Println(renderCmd(rt, "rm", c))
-			}
-		}
-		if roles == nil {
-			for _, rt := range slices.Concat(runtimes, strayRuntimes) {
-				for _, key := range scope.keys {
-					fmt.Printf("# stop and remove each run instance under %s labelled %s=%s\n", rt, runLabel, key)
-				}
 			}
 		}
 		switch {
@@ -678,12 +685,31 @@ func Stop(u *UI, args []string) int {
 
 	shared := stopSharedServices(u, beforeStack, slices.Concat(runtimes, strayRuntimes), ss, !useState)
 
+	totalRemoved := 0
+	// A whole stack's stop takes its run instances with it, recorded or not:
+	// one a control server left running when it was killed holds its name and
+	// its ports (LAUNCHER-CONTROL.md R7). They go before the stack's own, which
+	// one that holds a job tells how the job ended.
+	if roles == nil {
+		for _, rt := range slices.Concat(runtimes, strayRuntimes) {
+			for _, key := range scope.keys {
+				for _, c := range runInstances(rt, key) {
+					stopped := runSilent(rt, stopGiving(c)...) == nil
+					rmed := runSilent(rt, "rm", c) == nil
+					if stopped || rmed {
+						totalRemoved++
+						u.Ok("%s: run instance %s removed", rt, c)
+					}
+				}
+			}
+		}
+	}
+
 	// stop-then-rm: the containers run without --rm, so a stopped one keeps its
 	// name (the next `run --name` would fail with "already exists"); rm makes
 	// this idempotent across all three states: running, stopped, absent.
 	u.Log("Sweeping %d container(s) across %s %s", len(targets),
 		strings.Join(runtimes, ", "), u.Dim("(stop+rm each; exact commands: xynolog stop --dry-run)"))
-	totalRemoved := 0
 	for _, rt := range runtimes {
 		t0 := time.Now()
 		// stop all → snapshot → rm all: the snapshot sits between so it
@@ -725,23 +751,6 @@ func Stop(u *UI, args []string) int {
 		totalRemoved += removed
 		if removed > 0 {
 			u.Warn("%s: %d stray container(s) removed (not in the record).", rt, removed)
-		}
-	}
-	// A whole stack's stop takes its run instances with it, recorded or not:
-	// one a control server left running when it was killed holds its name and
-	// its ports (LAUNCHER-CONTROL.md R7).
-	if roles == nil {
-		for _, rt := range slices.Concat(runtimes, strayRuntimes) {
-			for _, key := range scope.keys {
-				for _, c := range runInstances(rt, key) {
-					stopped := runSilent(rt, stopCommand(c, c)...) == nil
-					rmed := runSilent(rt, "rm", c) == nil
-					if stopped || rmed {
-						totalRemoved++
-						u.Ok("%s: run instance %s removed", rt, c)
-					}
-				}
-			}
 		}
 	}
 

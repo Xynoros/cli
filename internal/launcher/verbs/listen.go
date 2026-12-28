@@ -109,6 +109,12 @@ func Listen(args []string) int {
 			return 1
 		}
 	}
+	// With --json stdout is the events and nothing else: what a person is told
+	// is on stderr.
+	say, warn := u.Log, u.Warn
+	if asJSON {
+		say, warn = u.Note, u.Note
+	}
 	var rid api.ResourceId
 	switch {
 	case scope != "":
@@ -129,9 +135,9 @@ func Listen(args []string) int {
 		_, requested := bus.Operations[ch]
 		switch {
 		case scope != "" && !slices.Contains(bus.ResourceScopedChannels, ch):
-			u.Warn("%s is not a channel a resource's scope carries — it will deliver nothing.", ch)
+			warn("%s is not a channel a resource's scope carries — it will deliver nothing.", ch)
 		case scope == "" && !bus.Bridged(ch) && !requested:
-			u.Warn("%s is not a bridged channel — it will deliver nothing.", ch)
+			warn("%s is not a bridged channel — it will deliver nothing.", ch)
 		}
 	}
 
@@ -183,14 +189,14 @@ func Listen(args []string) int {
 		}
 	}
 	if !opened {
-		return listenStopped(u, c)
+		return listenStopped(u, c, say)
 	}
 
 	where := "this KB"
 	if scope != "" {
 		where = "resource " + scope
 	}
-	u.Log("Listening to %s %s", where, u.Dim("(Ctrl-C to stop)"))
+	say("Listening to %s %s", where, u.Dim("(Ctrl-C to stop)"))
 	// INBOUND ONLY. A person's own beckons are not echoed back on this stream,
 	// and silence where one should appear must not read as "it never arrived" —
 	// so say it once, up front, rather than letting the absence speak.
@@ -201,15 +207,15 @@ func Listen(args []string) int {
 	for {
 		select {
 		case <-ctx.Done():
-			return listenStopped(u, c)
+			return listenStopped(u, c, say)
 		case <-down:
 			// The stream ended on its own — say so rather than exiting 0 as
 			// though the user had asked to stop.
-			u.Warn("The event stream closed.")
+			warn("The event stream closed.")
 			return 1
 		case one := <-frames:
 			if one.refused != nil {
-				u.Warn("%v", one.refused)
+				warn("%v", one.refused)
 				continue
 			}
 			printEvent(u, render, one.frame, asJSON)
@@ -218,13 +224,14 @@ func Listen(args []string) int {
 }
 
 // listenStopped ends a `listen` that was stopped: by the user, or by the
-// gateway refusing the session for good.
-func listenStopped(u *launcher.UI, c *launcher.VerbClient) int {
+// gateway refusing the session for good. It says so with say, on a line of its
+// own after what a terminal shows of the key that stopped it.
+func listenStopped(u *launcher.UI, c *launcher.VerbClient, say func(format string, a ...any)) int {
 	if c.Context().Err() != nil {
 		return busFail(u, "listen", context.Cause(c.Context()))
 	}
-	fmt.Println()
-	u.Log("Stopped.")
+	fmt.Fprintln(os.Stderr)
+	say("Stopped.")
 	return 0
 }
 

@@ -13,6 +13,10 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	launcher "github.com/xynolog/cli/internal/launcher"
+
+	xynolog "github.com/xynolog/sdk/go"
+	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/bus"
 	"github.com/xynolog/sdk/go/xynologtest"
 )
@@ -200,6 +204,61 @@ func TestMCPADelegationSaysWhatItsJobHadMadeBeforeItFailedOrWasCancelled(t *test
 				t.Fatal("yield_generate did not answer its job's end")
 			}
 		})
+	}
+}
+
+// A call can be cancelled while its job is being asked for. What was asked stays
+// asked, so the answer is waited for: it names the job that is to be stopped.
+func TestMCPACallCancelledBeforeItsJobIsNamedCancelsItOnceItIs(t *testing.T) {
+	creating, cancelling := bus.JobCreate.Request().Channel(), bus.JobCancelRequested.Request().Channel()
+	gatewayFixture(t, newGatewayStub(t, func(string) bool { return true }))
+	fake := xynologtest.NewFaultyTransport(xynologtest.FaultyConfig{
+		Channels: bus.BridgedChannels,
+		// The job's creation is answered below, by hand.
+		Schedule: []xynologtest.FaultAction{xynologtest.DropReply{}, xynologtest.Deliver{}},
+	})
+	t.Cleanup(launcher.UseTransport(func(xynolog.HTTPTransportConfig) xynolog.Transport { return fake }))
+	cs := mcpClient(t)
+	fake.QueueReply(creating, markJob("pending", 1, ``))
+	fake.QueueReply(cancelling, json.RawMessage(`{"accepted":true,"job":`+string(markJob("cancelled", 2, jobEnded+`,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`))+`}`))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	answered := make(chan struct{})
+	go func() {
+		_, _ = cs.CallTool(ctx, &mcp.CallToolParams{Name: "mark_delegate", Arguments: map[string]any{"resourceId": "res-1", "params": map[string]any{"motivation": "highlighting"}}})
+		close(answered)
+	}()
+	if !within(func() bool { return len(requestsOf(fake, creating)) > 0 }) {
+		t.Fatal("the job was never asked for")
+	}
+	cancel()
+	<-answered
+	// The server hears of the cancelling after its client does.
+	time.Sleep(printing)
+	if len(requestsOf(fake, cancelling)) != 0 {
+		t.Fatal("a job that nobody named yet was cancelled")
+	}
+	fake.Deliver(xynolog.Frame{
+		Channel:  bus.JobCreate.Replies().Result,
+		Envelope: api.Envelope{CorrelationId: requestsOf(fake, creating)[0].CorrelationId},
+		Payload:  json.RawMessage(`{"response":` + string(markJob("pending", 1, ``)) + `}`),
+	})
+	if !within(func() bool { return len(requestsOf(fake, cancelling)) > 0 }) {
+		t.Fatal("a call cancelled while its job was asked for left the job running")
+	}
+	if payload := string(requestsOf(fake, cancelling)[0].Payload); !strings.Contains(payload, `"jobId":"job-1"`) {
+		t.Errorf("the cancellation was not of job-1: %s", payload)
+	}
+}
+
+// A job whose asking nobody answered may have been asked for all the same, and
+// who asks again is to know it.
+func TestMCPADelegationNobodyAnsweredSaysItsJobMayBeAskedFor(t *testing.T) {
+	gatewayFixture(t, newGatewayStub(t, func(string) bool { return true }))
+	t.Cleanup(launcher.UseTransport(func(xynolog.HTTPTransportConfig) xynolog.Transport { return unanswered() }))
+	result := callTool(t, mcpClient(t), "mark_delegate", map[string]any{"resourceId": "res-1", "params": map[string]any{"motivation": "highlighting"}})
+	if text := said(result); !result.IsError || !strings.Contains(text, "timed out") || !strings.Contains(text, "The job may have been asked for all the same.") {
+		t.Errorf("mark_delegate answered (error: %v):\n%s", result.IsError, text)
 	}
 }
 

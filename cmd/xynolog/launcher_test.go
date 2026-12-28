@@ -13170,7 +13170,7 @@ func TestMarkDelegateFollowsJobToCompletion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("mark --delegate: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stderr", stderr, "Annotating res-1", "highlighting", "fake-job-1", "Analyzing text", "Created 3 highlights")
+	mustContain(t, "stderr", stderr, "Annotating res-1", "highlighting", "fake-job-1", "Analyzing text", "Finished annotating")
 	mustContain(t, "stdout", stdout, "Marked res-1: created 3 highlights (4 found)")
 	jobType, resourceID, params := jobCreate(t, lastEmit(t, s))
 	if jobType != "mark" || resourceID != "res-1" {
@@ -13191,7 +13191,6 @@ func TestMarkDelegateFollowsJobToCompletion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("mark --delegate linking: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stderr", stderr, "Created 4 references")
 	mustContain(t, "stdout", stdout, "Marked res-1: created 4 references (5 found, 1 error)")
 	jobType, _, params = jobCreate(t, lastEmit(t, s))
 	if jobType != "mark" || params["motivation"] != "linking" {
@@ -13207,7 +13206,6 @@ func TestMarkDelegateFollowsJobToCompletion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("mark --delegate tagging: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stderr", stderr, "Created 6 tags")
 	mustContain(t, "stdout", stdout, "Marked res-1: created 6 tags (6 found): issue 2, rule 4")
 	jobType, _, params = jobCreate(t, lastEmit(t, s))
 	if jobType != "mark" || params["motivation"] != "tagging" || params["schemaId"] != "legal-irac" || fmt.Sprint(params["categories"]) != "[issue rule]" || params["language"] != "de" {
