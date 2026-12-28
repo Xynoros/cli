@@ -2014,6 +2014,18 @@ func busReplyFor(request string, asked map[string]any, correlated bool, heard in
 	if raw == "" && request == string(bus.JobWorkersRequested.Request().Channel()) {
 		raw = `{"accounts":[]}`
 	}
+	// An account whose workers nobody scripted a job for holds none, and the end
+	// of an attempt is as its holder says.
+	if raw == "" && request == string(bus.JobRegisterWorkers.Request().Channel()) {
+		raw = `{"held":[]}`
+	}
+	if raw == "" && request == string(bus.JobSettle.Request().Channel()) {
+		answer, err := json.Marshal(map[string]any{"accepted": true, "job": fakeJobGivenBack(asked)})
+		if err != nil {
+			return "", nil, err
+		}
+		raw = string(answer)
+	}
 	for _, holder := range bus.LimitsOperations {
 		if raw == "" && string(holder.Request().Channel()) == request {
 			raw = `{"limits":[]}`
@@ -2266,21 +2278,37 @@ func personToken(issuer, tag string) string {
 // tokenTag is the tag of the person token an Authorization header bears; ""
 // for any other.
 func tokenTag(authorization string) string {
+	tag, _ := bearerClaims(authorization)["tag"].(string)
+	return tag
+}
+
+// agentOf is the account whose token, which the issuer granted it for its key
+// or its secret, an Authorization header bears; "" for any other.
+func agentOf(authorization string) string {
+	claims := bearerClaims(authorization)
+	if claims["kind"] != "agent" {
+		return ""
+	}
+	account, _ := claims["azp"].(string)
+	return account
+}
+
+// bearerClaims is what the token an Authorization header bears says; nil for
+// one that is no JWT.
+func bearerClaims(authorization string) map[string]any {
 	parts := strings.Split(strings.TrimPrefix(authorization, "Bearer "), ".")
 	if len(parts) != 3 {
-		return ""
+		return nil
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return ""
+		return nil
 	}
-	var claims struct {
-		Tag string `json:"tag"`
-	}
+	var claims map[string]any
 	if json.Unmarshal(payload, &claims) != nil {
-		return ""
+		return nil
 	}
-	return claims.Tag
+	return claims
 }
 
 // servedRoutes: does this container answer that path? Everything else 404s.
@@ -2718,7 +2746,12 @@ func serveOn(container string, routes func(string) bool, listeners []net.Listene
 				// once and NO bearer ever again, though refresh still succeeds
 				// — the "refreshed but still rejected" scenario (account
 				// disabled right after login).
+				// An agent's token is accepted as its issuer granted it.
+				agent := agentOf(r.Header.Get("Authorization"))
 				bearerOK := func() bool {
+					if agent != "" {
+						return true
+					}
 					tag := tokenTag(r.Header.Get("Authorization"))
 					uses := countBearerUse(tag)
 					if os.Getenv("FAKERT_ALL_TOKENS_STALE") != "" {
@@ -2737,6 +2770,12 @@ func serveOn(container string, routes func(string) bool, listeners []net.Listene
 					if !bearerOK() {
 						w.WriteHeader(401)
 						_ = json.NewEncoder(w).Encode(map[string]any{"error": "token expired"})
+						return
+					}
+					if agent != "" {
+						_ = json.NewEncoder(w).Encode(map[string]any{
+							"did": fakeAgents + agent, "email": nil, "name": agent, "image": nil, "domain": "example.github.io:test-kb",
+						})
 						return
 					}
 					// The real UserResponse: a DID and the facts the token
@@ -2786,6 +2825,11 @@ func serveOn(container string, routes func(string) bool, listeners []net.Listene
 							_, _ = f.Write(append(b, '\n'))
 							_ = f.Close()
 						}
+					}
+					// An agent's is in the argv log too, among what its machine
+					// was told before and after it.
+					if agent != "" {
+						logArgv("bus", []string{agent, body.Channel})
 					}
 					// A reply a client emits is routed by the gateway's claims to
 					// the client that asked. fakert keeps no claims, so it

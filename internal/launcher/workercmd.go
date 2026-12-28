@@ -378,7 +378,7 @@ func removeWorker(u *UI, name string) ([]api.MachineWorker, bool) {
 	if !ok {
 		return nil, false
 	}
-	if !lockAccounts(u, ss, name, state) {
+	if !leaveAll(u, ss, name, state.Workers[name]) || !lockAccounts(u, ss, name, state) {
 		return nil, false
 	}
 	if !sharedCustody().remove(u, custodyWorkerKey(name)) {

@@ -84,6 +84,7 @@ type recorder interface {
 	forgetShared(name string)                                  // no shared container of the launcher's runs by this name
 	keepWorkers(change func(*workerState)) (workerState, bool) // what is kept of the workers, with this start's change made, as it then is
 	recordedWorkers() []string                                 // the container of each worker recorded here
+	workerLeaves(kb kbRoot, name, issuer string)               // the account of a worker that has stopped working at kb says so there, and gives back the jobs it still holds
 }
 
 // keeper: credentials that must OUTLIVE the stack — generated once per root and persisted,
@@ -1121,6 +1122,19 @@ func (x *liveExec) keepWorkers(change func(*workerState)) (workerState, bool) {
 
 func (x *liveExec) recordedWorkers() []string { return workerContainers(LoadStackSet()) }
 
+func (x *liveExec) workerLeaves(kb kbRoot, name, issuer string) {
+	key, ok := x.keptWorkerKey(name)
+	if !ok || key.signer == nil {
+		return
+	}
+	if gateway, runs := runningGateway(LoadStackSet(), kb.key()); runs {
+		leave(x.u, name, key, servedKB{
+			Domain:   kb.ident.domain(),
+			Identity: api.WorkerKnowledgeBaseConfigIdentity{Issuer: issuer, ClientId: workerClientID(name)},
+		}, gateway)
+	}
+}
+
 func (x *liveExec) ensureModels(base string, models []modelNeed) {
 	ensureOllamaModels(x.u, base, models)
 }
@@ -1548,6 +1562,11 @@ func (x *planExec) sharedVectorsRoots() []string         { return nil }
 func (x *planExec) recordShared(ServiceState)            {}
 func (x *planExec) forgetShared(string)                  {}
 func (x *planExec) recordedWorkers() []string            { return nil }
+
+func (x *planExec) workerLeaves(kb kbRoot, name, issuer string) {
+	x.c("sign in at %s as %s, by its key; say at the gateway of %s that it runs no worker, and give back each job it still holds; warn and go on where it cannot",
+		issuer, workerClientID(name), kb.ident.domain())
+}
 
 // keepWorkers makes the change of what is kept, for the plan to go on from, and
 // keeps nothing.

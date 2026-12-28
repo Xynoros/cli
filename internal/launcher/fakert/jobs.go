@@ -15,8 +15,9 @@ import (
 )
 
 const (
+	fakeAgents    = "did:web:example.github.io:test-kb:agents:"
 	fakeJobAsker  = "did:web:example.github.io:test-kb:users:fake"
-	fakeJobHolder = "did:web:example.github.io:test-kb:agents:xynolog-worker-local"
+	fakeJobHolder = fakeAgents + "xynolog-worker-local"
 	fakeJobTime   = "2026-01-01T00:00:00.000Z"
 )
 
@@ -56,6 +57,17 @@ func fakeJobOf(asked map[string]any) map[string]any {
 			"created": fakeJobTime, "revision": 1, "retryCount": 0, "maxRetries": 1,
 		},
 	}
+}
+
+// fakeJobGivenBack: the job whose attempt settled, a job:settle, gives back, as
+// the queue then has it: it waits again.
+func fakeJobGivenBack(settled map[string]any) map[string]any {
+	job := fakeJobOf(map[string]any{"job": map[string]any{
+		"jobType": api.JobTypeMark, "params": map[string]any{"motivation": api.MotivationHighlighting},
+	}})
+	job["metadata"].(map[string]any)["id"] = settled["jobId"]
+	job["lastAttempt"] = map[string]any{"attempt": settled["attempt"], "holder": fakeJobHolder, "endedAt": fakeJobTime}
+	return job
 }
 
 // fakeJobID: the id of a job, "" for what is none.

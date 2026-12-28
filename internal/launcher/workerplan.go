@@ -45,6 +45,8 @@ type workersPlan struct {
 	// idle: a set somebody switched on, and the stack starts on it: its jobs
 	// are `local`'s, so the worker of its name has none there.
 	idle string
+	// leaves: the worker asked for is switched off, and served the knowledge base.
+	leaves bool
 	// machine: every worker this machine provides, which may serve another
 	// knowledge base whatever this one says.
 	machine []workerDefinition
@@ -98,6 +100,7 @@ func workersAt(kb kbRoot, st *stack.Stack, pool workerPoolDocument, startedBefor
 	}
 	w := workersPlan{domain: kb.ident.domain(), asked: asked, turns: map[string]bool{}}
 	w.registered = state.KnowledgeBases[w.domain].Keys
+	w.leaves = asked.turn == turnOff && state.serves(asked.name, w.domain)
 	w.outdated = slices.DeleteFunc(state.outdated, func(o outdatedKB) bool { return o.domain == w.domain && w.concerns(o.worker) })
 	for _, d := range defs {
 		if d.byMachine {

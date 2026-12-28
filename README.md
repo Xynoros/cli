@@ -217,10 +217,13 @@ xynolog stop
   KB's first start when the set it starts on names the same provider, and is
   off everywhere else. `xynolog worker kb add --worker <name>` and `kb remove`
   switch one, at once where the KB's stack runs: it is given its account and
-  works there, or stops and has its account locked. Switched on again, it is
-  the same account. A start says so when `local` is off, since nobody then
-  reads the KB's PDFs. What is said of each is kept in `shared/workers.json`
-  in the data home, beside the workers' keys.
+  works there, or stops, gives back each job it still holds there and has its
+  account locked. One switched off while the stack is stopped has its account
+  locked by the next start, and what it held after a crash stays with it until
+  it is on there again. Switched on again, it is the same account. A start says
+  so when `local` is off, since nobody then reads the KB's PDFs. What is said of
+  each is kept in `shared/workers.json` in the data home, beside the workers'
+  keys.
 - **A worker's list is the KBs it serves**, and its document, naming every one,
   is `shared/worker-<name>.json` in the state home. `xynolog worker kb add
   <domain> --worker <name>` puts one someone else runs on the list of a worker

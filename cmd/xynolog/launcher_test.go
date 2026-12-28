@@ -35,6 +35,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"runtime"
 	"slices"
@@ -10232,6 +10233,68 @@ func TestAWorkerSwitchedOffWhoseAccountCannotBeLockedFails(t *testing.T) {
 	mustNotContain(t, "the next start", argv, "run -d --name xynolog-worker")
 	if workerAccountOf(t, s, "local")["enabled"] != false {
 		t.Error("the next start left the account of a worker that is off open")
+	}
+}
+
+// A worker that leaves a knowledge base leaves nothing undone there. Once it has
+// stopped, its account says that it runs no worker any more, and gives back the
+// job it still held, which nobody else can end; then it is locked. It leaves so
+// when it is switched off, and when it is removed.
+func TestAWorkerThatLeavesGivesBackWhatItHeld(t *testing.T) {
+	s := newScenario(t, "container")
+	s.extraEnv = append(s.extraEnv, "ANTHROPIC_API_KEY=test-key",
+		`FAKERT_BUS_REPLY_job_register_workers={"held":[{"jobId":"job-left-behind","worker":"worker-1","attempt":2}]}`)
+	mustRun(t, s, "start")
+	mustRun(t, s, "worker", "add", "cloud", "--inference", "anthropic", "--model", "claude-haiku-4-5")
+	leaves := func(args ...string) {
+		t.Helper()
+		mustRun(t, s, "worker", "kb", "add", "--worker", "cloud")
+		if err := os.RemoveAll(filepath.Join(s.fakertDir, "bus-emit.jsonl")); err != nil {
+			t.Fatal(err)
+		}
+		label := strings.Join(args, " ")
+		said, argv := mustRun(t, s, args...)
+		mustContain(t, label, said, "xynolog-worker-cloud runs no worker at example.github.io:test-kb any more, and gave back 1 job")
+		before := -1
+		for _, step := range []string{"container stop -t 30 fid-xynolog-worker-cloud\n", "bus xynolog-worker-cloud job:register-workers\n", "bus xynolog-worker-cloud job:settle\n"} {
+			at := strings.Index(argv, step)
+			if at <= before {
+				t.Errorf("%s: %q is not where it belongs:\n%s", label, strings.TrimSpace(step), argv)
+			}
+			before = at
+		}
+		var told []map[string]any
+		for _, line := range emits(t, s) {
+			var emitted struct{ Payload map[string]any }
+			if err := json.Unmarshal([]byte(line), &emitted); err != nil {
+				t.Fatal(err)
+			}
+			told = append(told, emitted.Payload)
+		}
+		if len(told) != 2 || told[0]["number"] != 1.0 || !reflect.DeepEqual(told[0]["workers"], []any{}) ||
+			!reflect.DeepEqual(told[1], map[string]any{"jobId": "job-left-behind", "attempt": 2.0, "outcome": "released"}) {
+			t.Errorf("%s: its account said %v, want that it runs none, and that attempt released", label, told)
+		}
+		if workerAccountOf(t, s, "cloud")["enabled"] != false {
+			t.Errorf("%s: its account is open", label)
+		}
+	}
+	leaves("worker", "kb", "remove", "--worker", "cloud")
+	leaves("worker", "remove", "cloud")
+}
+
+// A worker whose account cannot say that it leaves is switched off and locked
+// all the same, and what may be left undone is said.
+func TestAWorkerThatCannotSayThatItLeavesIsLockedAllTheSame(t *testing.T) {
+	s := newScenario(t, "container")
+	s.extraEnv = append(s.extraEnv, "FAKERT_BUS_FAIL=the queue is away")
+	mustRun(t, s, "start")
+	said, _ := mustRun(t, s, "worker", "kb", "remove", "--worker", "local")
+	mustContain(t, "worker kb remove", said, "xynolog-worker-local could not say at example.github.io:test-kb that it is leaving", "the queue is away",
+		"A job it still holds there stays with it until the worker local is on there again.", "local is off")
+	mustNotContain(t, "worker kb remove", said, "gave back")
+	if workerAccountOf(t, s, "local")["enabled"] != false {
+		t.Error("its account is open")
 	}
 }
 

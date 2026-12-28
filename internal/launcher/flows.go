@@ -1260,10 +1260,13 @@ func flowService(x executor, fc flowCtx, m groupMember) int {
 			return code
 		}
 	case "worker":
-		if fc.plan.Workers.asked.turn == turnOff {
-			// It stops working here, and its account is locked whether or not
-			// the first went well.
+		if w := fc.plan.Workers; w.asked.turn == turnOff {
+			// It stops working here, its account says so, and is locked whether
+			// or not the first went well. What still runs has not left.
 			stopped := flowWorkers(x, fc, addr, x.otelDetect(addr))
+			if stopped == 0 && w.leaves {
+				x.workerLeaves(fc.kb, w.asked.name, placementOf(fc, x.exposure(addr)).issuer())
+			}
 			if code := flowAccounts(x, fc, addr); code != 0 {
 				return code
 			}

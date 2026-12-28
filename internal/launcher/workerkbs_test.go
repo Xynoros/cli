@@ -340,17 +340,26 @@ func TestAWorkerSwitchedOffBeforeTheFirstStartStaysOff(t *testing.T) {
 
 // `remove` takes the worker out of the document and off every knowledge base,
 // and destroys its key; the key its accounts were given is still known, by
-// which the next start of each locks its account.
+// which the next start of each locks its account. One somebody else runs is
+// told that it leaves, and where it cannot be, that is said.
 func TestWorkerRemoveLeavesNothingOfItButWhatLocksItsAccounts(t *testing.T) {
+	away := httptest.NewServer(http.NotFoundHandler())
+	away.Close()
+	far := servedAt("far.example:kb", away.URL, "xynolog-worker-alice", "")
+	far.Identity.Issuer = away.URL
 	root := knownKB(t, "anthropic", true)
 	addCloud(t)
 	mustWorker(t, "kb", "add", "--worker", "cloud", "--root", root)
 	key, _ := keptWorkerKey(NewUI(true), "cloud")
 	changed(t, func(s *workerState) {
 		s.registered(exampleDomain, "cloud", key.thumbprint)
-		s.add("cloud", servedAt("far.example:kb", "https://far", "xynolog-worker-alice", ""))
+		s.add("cloud", far)
 	})
-	stdout := mustWorker(t, "remove", "cloud")
+	code, stdout, stderr := workerOutput(t, "remove", "cloud")
+	if code != 0 {
+		t.Fatalf("exit %d, want 0\n%s", code, stderr)
+	}
+	harness.MustContainAll(t, "output", stdout+stderr, "xynolog-worker-alice could not say at far.example:kb that it is leaving", "A job it still holds there stays with it until the worker cloud is on there again.")
 	harness.MustContainAll(t, "stdout", stdout, "removed cloud", exampleDomain+" are locked at their next start", "far.example:kb, which somebody else runs, still has an account")
 	if got, want := listedWorkers(t), "local:on ollama-gemma:off"; got != want {
 		t.Errorf("the workers are %q, want %q", got, want)
