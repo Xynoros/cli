@@ -12641,7 +12641,7 @@ func TestInitHardeningRules(t *testing.T) {
 	// --dry-run, and not when init refuses before it writes.
 	reborn := newScenario(t, "container")
 	reborn.cwd = t.TempDir()
-	events := filepath.Join(reborn.cwd, servicetables.ArchivistLayout.Folder, "events")
+	events := filepath.Join(reborn.cwd, servicetables.ArchivistLayout.Streams.Vocabulary.Path)
 	if err := os.MkdirAll(events, 0o755); err != nil {
 		t.Fatal(err)
 	}
