@@ -201,24 +201,27 @@ xynolog stop
   not hold refuses the start, with its line, before anything is stopped or
   started. A start warns when it names an older images release than the
   launcher's. A KB's repository holds none: its Inference document's
-  `spec.engines.jobs` says which jobs a worker does, and with which engines.
+  `spec.engines.jobs` says which jobs a worker does with a model, and with
+  which. A worker reads every KB's PDFs, which needs no model.
 - **One worker serves a list of KBs** (`xynolog-worker`). A
-  KB's start puts it on the list when one of its jobs has an engine, as that
-  start places it, and takes it off when none does; `xynolog worker kb add`,
-  run inside a KB on the list, adds a KB someone else runs, offered that
-  one's engines. The list is kept in `shared/worker-knowledge-bases.json`
+  KB's start puts it on the list, as that start places it; `xynolog worker
+  kb add`, run inside a KB on the list, adds a KB someone else runs, offered
+  that one's engines. The list is kept in `shared/worker-knowledge-bases.json`
   in the data home, beside the worker's key, and the worker's document,
   naming every KB on it, in `shared/worker.json` in the state home. Until
   each local KB has a gateway port of its own, a start takes off the list
   any other local KB whose gateway was on its port, and says so; a KB added
   from one taken off goes unserved, and is said, until that one's next
-  start. A start resolves every provider key the list's engines name, and
+  start. What another xynolog wrote there of a local KB, in a form this
+  one's worker does not take, is left out and said, until that KB's next
+  start writes it again: one entry never keeps the worker from the other
+  KBs. A start resolves every provider key the list's engines name, and
   refuses when one is missing, naming the KB that names it. The worker's
   record lives beside the stacks and its port is never among a stack's
   claims. A start KEEPS a running worker when it runs the image and memory
   the start would, its record says this start's runtime and address, and
-  its document is what this start would write; it is restarted otherwise,
-  and stopped when its list is empty. `xynolog start --service worker`
+  its document is what this start would write; it is restarted otherwise.
+  `xynolog start --service worker`
   always restarts it; `xynolog stop` stops it with the stack, and `xynolog
   stop --service worker` stops it alone.
 - **`xynolog settings` lists every setting the launcher keeps**, with its
@@ -1005,9 +1008,8 @@ runs at the `resources.limits.memory` that document states, which `xynolog
 init` writes from one table in the launcher; Ollama and the telemetry
 containers run at that table's own
 ([Configuration](https://github.com/xynolog/docs/blob/main/operator/administration/CONFIGURATION.md#memory)).
-The gateway's capacity follows the ceiling it runs with, and the Smelter
-works on the PDFs at once its `pdfsAtOnce` states. The ceilings are visible in
-every `--dry-run` line.
+The gateway's capacity follows the ceiling it runs with. The ceilings are
+visible in every `--dry-run` line.
 
 On Apple container specifically, ceilings approximate commitments — each one
 sizes a VM whose kernel and page cache grow into it — so a live start sums
@@ -1104,7 +1106,7 @@ XDG directories on Linux, and each other system's own equivalent:
 A knowledge base's `roots/<key>/` holds one directory per store — `neo4j/`
 (graph), `qdrant/` (vectors, when it runs its own Qdrant), `nats/` (job
 queue and signals), `state/`
-(views and projections), `anchored-text/`, `gateway/` and `librarian/` (each
+(views and projections), `gateway/` and `librarian/` (each
 service's supervisor's events log) — and `logs/`, the container logs a start
 keeps before it removes the containers. Its kept secrets are files beside
 them, unless `xynolog settings secret-store` names another store. `shared/`
@@ -1144,12 +1146,6 @@ clears it. (The Neo4j subdirs are host-side mode 777: its
 entrypoint refuses to boot unless its `test -w` gate passes, and Apple
 container's virtiofs won't let it chown a mount root.)
 
-The anchored-text store (`anchored-text/`) is a projection with no image stamp,
-mounted into the Archivist alone. Each entry carries the stamp of the PDF reader and
-the OCR engine that derived it, and is served only under the stamp the Smelter
-states, so no image change clears it: an older stamp's entries stay on disk, served
-to no one, until `xynolog clean --store anchored-text`.
-
 No store is mounted by two containers: under Apple container each container is
 its own VM, and a second mounter of a host directory can read a file cut short.
 The state tree (`state/`) is the Archivist's alone, and the gateway and the
@@ -1157,7 +1153,7 @@ Librarian each mount a store of their own (`gateway/`, `librarian/`) for their
 supervisor's events log, which no image stamps.
 
 `xynolog clean` is the one way this state dies: it removes the current
-root's state directory (`--store identity-store|vectors|graph|anchored-text|messaging|state|gateway|librarian`
+root's state directory (`--store identity-store|vectors|graph|messaging|state|gateway|librarian`
 scopes to one
 store; `--dry-run` shows what would go, with sizes; `--root <path|name|key>`
 targets another root — a literal key is how you remove *orphaned* state

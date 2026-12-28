@@ -97,15 +97,8 @@ func TestSmelterDocumentStatesWhatThePlacementDecides(t *testing.T) {
 	if doc.Chunking.ChunkSize != 512 || doc.Chunking.Overlap != 64 {
 		t.Errorf("chunking = %+v, want the KnowledgeIndex's 512 and 64", doc.Chunking)
 	}
-	// The anchored-text store is the Archivist's: the Smelter's document names no directory of it.
-	if store := stateStores["anchored-text"]; store.owner != "archivist" || !store.unstamped {
-		t.Errorf("the anchored-text store is owned by %q (unstamped %v), want the Archivist's, with no image stamp", store.owner, store.unstamped)
-	}
 	if doc.Port != xynologDescriptor("smelter").ports[0].port {
 		t.Errorf("port = %d, want the descriptor's", doc.Port)
-	}
-	if doc.PdfsAtOnce != 1 {
-		t.Errorf("pdfsAtOnce = %d, want the KnowledgeIndex's 1", doc.PdfsAtOnce)
 	}
 	if doc.CursorsPath != "/tmp/xynolog/smelter-cursors.json" {
 		t.Errorf("cursorsPath = %q, want the Smelter's file of the container's own disk", doc.CursorsPath)
@@ -115,20 +108,15 @@ func TestSmelterDocumentStatesWhatThePlacementDecides(t *testing.T) {
 	}
 }
 
-// The numbers the KnowledgeIndex states are the ones written, whatever the
-// Smelter's ceiling would give: chunks that do not overlap, and three PDFs at
-// once in a ceiling of eight gigabytes.
+// The numbers the KnowledgeIndex states are the ones written: here, chunks
+// that do not overlap.
 func TestSmelterDocumentWritesTheNumbersTheIndexStates(t *testing.T) {
 	st := fixtureStack(t, "ollama-gemma")
 	index := &st.KnowledgeIndex.Spec
 	index.Embedding.Chunking.ChunkSize, index.Embedding.Chunking.Overlap = 300, 0
-	index.Smelter.Resources.Limits.Memory, index.Smelter.PdfsAtOnce = "8G", 3
 	doc := smelterDocumentOf(t, placed(t, st))
 	if doc.Chunking.ChunkSize != 300 || doc.Chunking.Overlap != 0 {
 		t.Errorf("chunking = %+v, want the stated 300 and 0", doc.Chunking)
-	}
-	if doc.PdfsAtOnce != 3 {
-		t.Errorf("pdfsAtOnce = %d, want the stated 3", doc.PdfsAtOnce)
 	}
 }
 
@@ -233,7 +221,7 @@ func TestSmelterDocumentIsWhereTheImageLooks(t *testing.T) {
 	if want := "/stage/" + smelterDocumentFile + ":" + smelterDocumentTarget + ":ro"; !strings.Contains(args, want) {
 		t.Errorf("the Smelter's document is not mounted onto %s:\n%s", smelterDocumentTarget, args)
 	}
-	for _, unread := range []string{"GATEWAY_HOST", "QDRANT_HOST", "OLLAMA_HOST", "KEYCLOAK_HOST", stack.Dir, anchoredTextTarget} {
+	for _, unread := range []string{"GATEWAY_HOST", "QDRANT_HOST", "OLLAMA_HOST", "KEYCLOAK_HOST", stack.Dir} {
 		if strings.Contains(args, unread) {
 			t.Errorf("the Smelter is handed %s, which it does not read:\n%s", unread, args)
 		}

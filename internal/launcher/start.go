@@ -449,7 +449,7 @@ func Start(u *UI, args []string) int {
 	// variables this knowledge base's own documents name, for the refusal of
 	// one that only another on the list names.
 	var ownVars []string
-	if plan != nil && (opts.starts == nil || (opts.includes("worker") && plan.runs("worker"))) {
+	if plan != nil && (opts.starts == nil || opts.includes("worker")) {
 		ownVars = secretsRead(placement{st: st, plan: plan}, opts.includes)
 		gatewayPort := exposure{rt: rt, lan: lan}.containersPort("gateway", plan.GatewayPort, plan.GatewayPort)
 		serving, err := planWorkerServing(ident.domain(), gatewayPort)
@@ -458,14 +458,12 @@ func Start(u *UI, args []string) int {
 			return 1
 		}
 		plan.Serving = serving
-		if plan.workerRuns() {
-			workers, ok := readWorkerPoolDocument(u, opts.dryRun)
-			if !ok {
-				return 1
-			}
-			workers.tellWhenBehind(u)
-			plan.runWorkerAs(workers)
+		workers, ok := readWorkerPoolDocument(u, opts.dryRun)
+		if !ok {
+			return 1
 		}
+		workers.tellWhenBehind(u)
+		plan.runWorkerAs(workers)
 	}
 	if plan != nil {
 		plan.ServiceVars = withDaemonCredentialVars(serviceSecrets(placement{st: st, plan: plan}), plan, st.KnowledgeBase.Spec.Messaging.Signal.Type == "nats")
@@ -957,13 +955,12 @@ func superviseEnv() []string {
 
 // archivistArgs: the Archivist owns the file-backed record, and its mounts
 // are the record's — the KB root read-write at kbMountTarget (it is the git
-// single-writer), and the stores flowArchivist passes as state: the
-// anchored-text store, which it keeps for the Smelter and answers reads from,
-// and the state tree it writes the views to. It reads a resolved configuration document (archivistdoc.go) at
-// the path its image passes to `--config`, so it is handed no *_HOST
-// variables and no path: the document carries every address and every
-// directory already. It keeps the
-// issuer's host entry, because it signs in at the issuer by name.
+// single-writer), and the store flowArchivist passes as state: the state tree
+// it writes the views to. It reads a resolved configuration document
+// (archivistdoc.go) at the path its image passes to `--config`, so it is
+// handed no *_HOST variables and no path: the document carries every address
+// and every directory already. It keeps the issuer's host entry, because it
+// signs in at the issuer by name.
 // Deliberately NO JWT_SECRET: it signs nothing. It authenticates as its own
 // service account at the issuer, and admits callers by verifying theirs (the
 // same fact the gateway's event read from it relies on).
@@ -1063,17 +1060,17 @@ func workerArgs(document string, e exposure, clientKey, img, mem string, userEnv
 }
 
 // smelterArgs: the Smelter derives what search reads from a resource's
-// bytes: its vectors and its anchored text. It mounts no piece of the
+// bytes, or from its anchored text: its vectors. It mounts no piece of the
 // knowledge base and no store: the gateway is its route to the bus, and the
-// Archivist its route to a resource's bytes and to the anchored-text store,
-// which it writes there. Its one mount is its document. It reads
-// a resolved configuration document (smelterdoc.go) at the path its image
-// passes to `--config`, so it is handed no *_HOST variables, no path and no
-// copy of the KB's documents: the document carries every address already, and
-// names the variable holding Voyage's key and the one holding its token to
-// somebody else's Qdrant (smelterSecrets), which arrive among the user's; its
-// token to a Qdrant the launcher runs is vectorsEnv (vectorsTokenEnv). It
-// keeps the issuer's host entry, because it signs in at the issuer by name.
+// Archivist its route to a resource's bytes and to its text. Its one mount is
+// its document. It reads a resolved configuration document (smelterdoc.go) at
+// the path its image passes to `--config`, so it is handed no *_HOST
+// variables, no path and no copy of the KB's documents: the document carries
+// every address already, and names the variable holding Voyage's key and the
+// one holding its token to somebody else's Qdrant (smelterSecrets), which
+// arrive among the user's; its token to a Qdrant the launcher runs is
+// vectorsEnv (vectorsTokenEnv). It keeps the issuer's host entry, because it
+// signs in at the issuer by name.
 func smelterArgs(key string, stage string, e exposure, port int, clientSecret, img, mem string, userEnv, otel, vectorsEnv []string) []string {
 	a := append(ownImageRun(e.rt, roleContainer("smelter", key)), "--memory", mem)
 	a = append(a, e.publish("--publish", "smelter", port, xynologDescriptor("smelter").ports[0].port)...)

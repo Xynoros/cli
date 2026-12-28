@@ -198,13 +198,10 @@ func TestLibrarianEnginesAreReachedWhereTheWorkersEnginesAre(t *testing.T) {
 	st.Inference.Spec.Engines.Jobs.Mark.Tagging = anthropicHaiku()
 	p := placed(t, st)
 	doc := librarianDocumentOf(t, p)
-	engines, err := workerEngines(p)
-	if err != nil {
-		t.Fatal(err)
-	}
+	models := modelsOf(t, theKB(t, workerDocumentOf(t, p)))
 	for actor, asked := range map[string]api.LibrarianEngineConfig{"matcher": doc.Matcher, "gatherer": doc.Gatherer} {
 		found := false
-		for _, engine := range engines {
+		for _, engine := range models {
 			if engine.Engine != asked.Engine {
 				continue
 			}

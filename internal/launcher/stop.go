@@ -239,8 +239,7 @@ func sharedNoun(name string) string {
 // the Ollama inference runs). With no record of the role, the roles table's
 // container for a shared role, and the machine's container for one of
 // machineServedRoles when ss records it running. The worker is shared
-// whatever a stack records of it: one whose jobs have no engine is not on
-// its list, and it goes on serving the rest.
+// whatever a stack records of it.
 func sharedServing(ss *StackSet, st *StackState, role string) (string, bool) {
 	if st != nil && role != "worker" {
 		if rec, ok := st.Services[role]; ok {

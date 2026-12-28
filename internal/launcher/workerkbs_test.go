@@ -18,6 +18,7 @@ import (
 	"github.com/xynolog/sdk/go/api"
 
 	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynolog/cli/internal/launcher/stack"
 )
 
 // gatewayNaming: a gateway whose resource metadata names issuers as the
@@ -52,13 +53,21 @@ func addedKBOf(domain, gateway, issuer, clientID, lender string) addedKB {
 // localEntryOf: a local knowledge base's entry, as its start puts it on the
 // list, at gateway, with one engine whose key is named keyEnv ("" for none).
 func localEntryOf(domain, gateway, keyEnv string) api.WorkerKnowledgeBaseConfig {
-	engine := api.WorkerEngineConfig{BaseUrl: "http://192.168.64.1:11434"}
-	engine.Engine.Provider, engine.Engine.Model = api.InferenceProviderOllama, "gemma3:1b"
+	model := api.WorkerModelEngineConfig{BaseUrl: "http://192.168.64.1:11434"}
+	model.Engine.Provider, model.Engine.Model = api.InferenceProviderOllama, "gemma3:1b"
 	if keyEnv != "" {
-		engine.Engine.Provider, engine.Engine.Model, engine.BaseUrl = api.InferenceProviderAnthropic, "claude-haiku", "https://api.anthropic.com"
-		engine.ApiKeyEnv = &keyEnv
+		model.Engine.Provider, model.Engine.Model, model.BaseUrl = api.InferenceProviderAnthropic, "claude-haiku", "https://api.anthropic.com"
+		model.ApiKeyEnv = &keyEnv
 	}
-	entry := api.WorkerKnowledgeBaseConfig{Domain: domain, GatewayUrl: gateway, Engines: []api.WorkerEngineConfig{engine}}
+	filter, err := jobFilter("yield.resource")
+	if err != nil {
+		panic(err)
+	}
+	model.Jobs = []api.JobFilter{filter}
+	entry := api.WorkerKnowledgeBaseConfig{Domain: domain, GatewayUrl: gateway, Engines: make([]api.WorkerEngineConfig, 1)}
+	if err := entry.Engines[0].From(model); err != nil {
+		panic(err)
+	}
 	entry.Identity.Issuer, entry.Identity.ClientId = "http://keycloak.localhost:8080/realms/xynolog", serviceClientID("worker")
 	return entry
 }
@@ -232,6 +241,198 @@ func TestAStartDisplacesTheLocalKnowledgeBasesOnItsGatewayPort(t *testing.T) {
 	}
 	if after := keptList(t); len(after.Local) != 4 {
 		t.Errorf("planning changed the list kept: %+v", after)
+	}
+}
+
+// entryNotTaken: a local knowledge base's entry as a launcher wrote it that
+// did not say what a `yield` job yields.
+func entryNotTaken(domain, gateway string) string {
+	return `{"domain":"` + domain + `","gatewayUrl":"` + gateway + `","identity":{"issuer":"http://keycloak.localhost:8080/realms/xynolog","clientId":"` + serviceClientID("worker") + `"},` +
+		`"engines":[{"engine":{"provider":"ollama","model":"gemma3:1b"},"jobs":[{"jobType":"yield"}],"baseUrl":"http://192.168.64.1:11434"}]}`
+}
+
+// keepRawList: the worker's list, as its file holds it.
+func keepRawList(t *testing.T, text string) {
+	t.Helper()
+	if err := writeOwnerOnly(workerListPath(), []byte(text)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// oneOutdated: the worker's list with old.example:local's entry, which the
+// worker does not take, kept.example:local's, which it does, and an added one
+// offered the engines of old.example:local.
+func oneOutdated(t *testing.T) {
+	t.Helper()
+	kept, err := json.Marshal(localEntryOf("kept.example:local", "http://192.168.64.1:14002", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	added, err := json.Marshal(addedKBOf("x.example:kb", "https://x.example", "https://id.x/realms/x", "xynolog-worker-alice", "old.example:local"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keepRawList(t, `{"local":[`+entryNotTaken("old.example:local", "http://192.168.64.1:14001")+`,`+string(kept)+`],"added":[`+string(added)+`]}`)
+}
+
+// The engine that reads PDFs is one of its lender's an added knowledge base is
+// offered, so one can be added from a knowledge base that names no model.
+func TestAnAddedKnowledgeBaseIsOfferedTheEngineThatReads(t *testing.T) {
+	st := fixtureStack(t, "ollama-gemma")
+	st.Inference.Spec.Engines = api.ArchivistEngines{}
+	lender, err := workerEntry(placed(t, st), exampleKB.Domain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := workerList{
+		Local: []api.WorkerKnowledgeBaseConfig{lender},
+		Added: []addedKB{addedKBOf("x.example:kb", "https://x.example", "https://id.x/realms/x", "xynolog-worker-alice", exampleKB.Domain)},
+	}
+	entries, _ := list.served()
+	if len(entries) != 2 {
+		t.Fatalf("the document serves %+v, want the lender and the added one", entries)
+	}
+	engines, err := json.Marshal(entries[1].Engines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(engines) != `[{"reads":["application/pdf"]}]` {
+		t.Errorf("the added one is offered %s, want the engine that reads PDFs", engines)
+	}
+}
+
+// The worker refuses a document whole for one entry it does not take, and then
+// serves nobody. So an entry another launcher wrote, in a form this one's
+// worker does not take, is left out of what a start serves, and named, and
+// every other knowledge base is served. An added one offered its engines goes
+// unserved with it, and stays on the list.
+func TestAnEntryTheWorkerWouldRefuseStopsNoOtherKnowledgeBase(t *testing.T) {
+	harness.Home(t)
+	oneOutdated(t)
+	serving, err := planWorkerServing("started.example:local", 14000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, unserved := serving.others.served()
+	if len(entries) != 1 || entries[0].Domain != "kept.example:local" {
+		t.Errorf("the document serves %+v besides the start's own, want kept.example:local alone", entries)
+	}
+	if want := []string{"old.example:local"}; !reflect.DeepEqual(serving.others.Outdated, want) {
+		t.Errorf("outdated: %v, want %v", serving.others.Outdated, want)
+	}
+	if len(unserved) != 1 || unserved[0].Domain != "x.example:kb" {
+		t.Errorf("unserved: %+v, want x.example:kb, which is offered the engines of old.example:local", unserved)
+	}
+
+	// What the entry lacks is what its job yields: with that stated, it is kept.
+	keepRawList(t, `{"local":[`+strings.Replace(entryNotTaken("old.example:local", "http://192.168.64.1:14001"),
+		`{"jobType":"yield"}`, `{"jobType":"yield","params":{"yields":"resource"}}`, 1)+`],"added":[]}`)
+	if list := keptList(t); len(list.Outdated) != 0 || len(list.Local) != 1 {
+		t.Errorf("the entry with what its job yields stated is not kept: %+v", list)
+	}
+
+	// Its own start writes the entry again, so nothing is said of it.
+	oneOutdated(t)
+	serving, err = planWorkerServing("old.example:local", 14001)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(serving.others.Outdated) != 0 {
+		t.Errorf("a start of old.example:local names %v as outdated, and writes its entry itself", serving.others.Outdated)
+	}
+}
+
+// What the launcher writes is what the worker takes: each entry a start
+// writes, of every Inference document here and of one that names no engine,
+// comes back from the list as it was put there.
+func TestEveryEntryAStartWritesIsOneTheWorkerTakes(t *testing.T) {
+	harness.Home(t)
+	none := fixtureStack(t, "ollama-gemma")
+	none.Inference.Spec.Engines = api.ArchivistEngines{}
+	for why, st := range map[string]*stack.Stack{
+		"anthropic":     fixtureStack(t, "anthropic"),
+		"ollama-gemma":  fixtureStack(t, "ollama-gemma"),
+		"three engines": threeEngines(t),
+		"no engine":     none,
+	} {
+		entry, err := workerEntry(placed(t, st), exampleKB.Domain)
+		if err != nil {
+			t.Fatalf("%s: %v", why, err)
+		}
+		if err := saveWorkerList(workerList{Local: []api.WorkerKnowledgeBaseConfig{entry}}); err != nil {
+			t.Fatalf("%s: %v", why, err)
+		}
+		got := keptList(t)
+		if len(got.Outdated) != 0 || len(got.Local) != 1 {
+			t.Errorf("%s: the entry a start wrote is not one the worker takes: %+v", why, got)
+			continue
+		}
+		wrote, _ := json.Marshal(entry)
+		read, _ := json.Marshal(got.Local[0])
+		if string(wrote) != string(read) {
+			t.Errorf("%s: wrote %s\nread  %s", why, wrote, read)
+		}
+	}
+}
+
+// A `worker kb` command that keeps the list keeps no entry the worker does not
+// take, and says whose it was. One that only reads the list says so too, and
+// changes nothing.
+func TestWorkerKBSaysWhoseEntryIsOutdated(t *testing.T) {
+	const said = "old.example:local goes unserved: what its last start kept for the worker is in a form this xynolog does not read"
+	harness.Home(t)
+	oneOutdated(t)
+	before, err := os.ReadFile(workerListPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := workerOutput(t, "kb", "list")
+	if code != 0 {
+		t.Fatalf("list: exit %d\n%s", code, stderr)
+	}
+	harness.MustContainAll(t, "stdout", stdout, said, "kept.example:local (local)", "x.example:kb (added)")
+	if after, err := os.ReadFile(workerListPath()); err != nil || string(after) != string(before) {
+		t.Errorf("list changed what is kept (%v):\n%s", err, after)
+	}
+
+	// It lends its engines still: the added one is served again once a start of
+	// it puts it back.
+	code, _, stderr = workerOutput(t, "kb", "remove", "old.example:local")
+	if code != 1 {
+		t.Errorf("remove of a lender whose entry is outdated: exit %d, want 1", code)
+	}
+	harness.MustContainAll(t, "stderr", stderr, "old.example:local's engines are offered to x.example:kb")
+
+	code, stdout, stderr = workerOutput(t, "kb", "remove", "x.example:kb")
+	if code != 0 {
+		t.Fatalf("remove: exit %d\n%s", code, stderr)
+	}
+	harness.MustContainAll(t, "stdout", stdout, said)
+	if after, err := os.ReadFile(workerListPath()); err != nil || strings.Contains(string(after), "old.example:local") {
+		t.Errorf("a command that keeps the list kept an entry the worker does not take (%v):\n%s", err, after)
+	}
+}
+
+// One whose entry is outdated can be taken off the list as any local one can.
+func TestWorkerKBRemoveTakesOffAnOutdatedOne(t *testing.T) {
+	harness.Home(t)
+	keepRawList(t, `{"local":[`+entryNotTaken("old.example:local", "http://192.168.64.1:14001")+`],"added":[]}`)
+	code, stdout, stderr := workerOutput(t, "kb", "remove", "old.example:local")
+	if code != 0 || strings.Contains(stdout+stderr, "goes unserved") {
+		t.Errorf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+	}
+	if _, err := os.Stat(workerListPath()); !os.IsNotExist(err) {
+		t.Errorf("an empty list left a file: %v", err)
+	}
+}
+
+// An entry that names no knowledge base is nobody's to write again, so the
+// list is refused, naming its file.
+func TestAnEntryThatNamesNoKnowledgeBaseIsRefused(t *testing.T) {
+	harness.Home(t)
+	keepRawList(t, `{"local":[{"engines":[]}],"added":[]}`)
+	if _, err := loadWorkerList(); err == nil || !strings.Contains(err.Error(), workerListPath()) {
+		t.Errorf("want a refusal naming %s, got %v", workerListPath(), err)
 	}
 }
 

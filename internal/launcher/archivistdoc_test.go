@@ -45,8 +45,8 @@ func TestArchivistDocumentStatesWhatThePlacementDecides(t *testing.T) {
 	if doc.Identity.Issuer != "http://192.168.64.1:8080/realms/example.github.io-test-kb" {
 		t.Errorf("issuer = %q", doc.Identity.Issuer)
 	}
-	if doc.Root != kbMountTarget || doc.AnchoredTextDir != stateStores["anchored-text"].mounts[0].target || doc.StateHome != stateStores["state"].mounts[0].target {
-		t.Errorf("root = %q, anchoredTextDir = %q, stateHome = %q: want the paths the launcher mounts onto", doc.Root, doc.AnchoredTextDir, doc.StateHome)
+	if doc.Root != kbMountTarget || doc.StateHome != stateStores["state"].mounts[0].target {
+		t.Errorf("root = %q, stateHome = %q: want the paths the launcher mounts onto", doc.Root, doc.StateHome)
 	}
 	if doc.Port != xynologDescriptor("archivist").ports[0].port {
 		t.Errorf("port = %d, want the descriptor's", doc.Port)

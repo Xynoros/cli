@@ -14,9 +14,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/mediatypes"
 )
 
 // workerDocumentFile: the worker is configured by a document, not a copy of
@@ -30,17 +32,20 @@ const workerDocumentTarget = "/etc/xynolog/worker.json"
 
 // jobFilter: the filter naming one job of the engines' `jobs`, as a claim
 // states it: "mark.<motivation>" is the `mark` jobs of that motivation, and
-// "yield" the `yield` jobs. TestEveryEngineJobHasAFilter holds it to every job
-// the engines can give an engine.
+// "yield.resource" the `yield` jobs that yield a resource.
+// TestEveryEngineJobHasAFilter holds it to every job the engines can give an
+// engine.
 func jobFilter(job string) (filter api.JobFilter, err error) {
-	jobType, motivation, _ := strings.Cut(job, ".")
+	jobType, of, _ := strings.Cut(job, ".")
 	switch {
-	case jobType == string(api.MarkJobFilterJobTypeMark) && api.Motivation(motivation).Valid():
+	case jobType == string(api.MarkJobFilterJobTypeMark) && api.Motivation(of).Valid():
 		var mark api.MarkJobFilter
-		mark.Params.Motivation = api.Motivation(motivation)
+		mark.Params.Motivation = api.Motivation(of)
 		err = filter.From(mark)
-	case job == string(api.YieldJobFilterJobTypeYield):
-		err = filter.From(api.YieldJobFilter{})
+	case jobType == string(api.YieldJobFilterJobTypeYield) && of == string(api.JobYieldResource):
+		var yield api.YieldJobFilter
+		yield.Params.Yields = api.JobYieldResource
+		err = filter.From(yield)
 	default:
 		err = fmt.Errorf("the engines can give %q an engine, and no job filter names that job", job)
 	}
@@ -90,80 +95,99 @@ const modelCatalogueTarget = "/usr/share/xynolog/model-catalogue.json"
 // offered a local one's engines, so it names none of its own.
 func workerSecrets(p placement) []string {
 	var names []string
-	add := func(name *string) {
-		if name != nil && !contains(names, *name) {
-			names = append(names, *name)
+	add := func(name string) {
+		if !contains(names, name) {
+			names = append(names, name)
 		}
 	}
 	for _, j := range jobEngines(p.st.Inference.Spec.Engines) {
-		add(providerKeyName(p, j.engine.Provider))
+		if name := providerKeyName(p, j.engine.Provider); name != nil {
+			add(*name)
+		}
 	}
 	for _, kb := range p.plan.Serving.others.Local {
-		for _, e := range kb.Engines {
-			add(e.ApiKeyEnv)
+		for _, name := range keysNamed(kb) {
+			add(name)
 		}
 	}
 	return names
 }
 
-// jobEnginesAt: where the Inference document at inference gives jobs an
-// engine, as the launcher names it for an operator to give one.
-func jobEnginesAt(inference string) string {
-	return inference + " spec.engines.jobs"
-}
-
-// errNoJobEngine: the refusal of a worker for an Inference document, at
-// inference, that gives no job an engine.
-func errNoJobEngine(inference string) error {
-	return fmt.Errorf("no job has an engine: the worker has no job to do — give one an engine in %s", jobEnginesAt(inference))
-}
-
-// workerEngines: the engines the worker does its jobs with, projected from
-// the engines the Inference document gives jobs (jobEngines). Each is a
-// provider and a model, at one address, under one key, and takes every job
-// given it: they are in the order of the first job that needs each, and each
-// one's jobs in engineJobs' order. An Inference document that gives no job an
-// engine has none, and is refused: an entry's `engines` is never empty. A
-// start of such a document puts no entry on the worker's list (workerPlan,
-// flowWorker), and a worker asked for by name is refused before anything runs
-// (flowServices).
-func workerEngines(p placement) ([]api.WorkerEngineConfig, error) {
-	given := jobEngines(p.st.Inference.Spec.Engines)
-	if len(given) == 0 {
-		return nil, errNoJobEngine(p.st.Files.Inference)
+// keysNamed: the variables that kb's engines name for their providers' keys.
+// The engine that reads files has no provider, and names none. An entry is one
+// the launcher wrote or held to its schema (loadWorkerList), so each engine in
+// it is one of the two.
+func keysNamed(kb api.WorkerKnowledgeBaseConfig) []string {
+	var names []string
+	for _, engine := range kb.Engines {
+		member, err := engine.Member()
+		if err != nil {
+			panic(fmt.Sprintf("the worker's entry for %s: %v", kb.Domain, err))
+		}
+		if model, ok := member.(api.WorkerModelEngineConfig); ok && model.ApiKeyEnv != nil {
+			names = append(names, *model.ApiKeyEnv)
+		}
 	}
-	var engines []api.WorkerEngineConfig
-	for _, j := range given {
+	return names
+}
+
+// workerEngines: the engines the worker does this knowledge base's jobs with.
+// First the models, projected from the engines the Inference document gives
+// jobs (jobEngines): each is a provider and a model, at one address, under one
+// key, and takes every job given it. They are in the order of the first job
+// that needs each, and each one's jobs in engineJobs' order. Then the engine
+// that reads files for their text, which needs no model, so every knowledge
+// base has it, whatever its Inference document says.
+func workerEngines(p placement) ([]api.WorkerEngineConfig, error) {
+	var models []api.WorkerModelEngineConfig
+	for _, j := range jobEngines(p.st.Inference.Spec.Engines) {
 		filter, err := jobFilter(j.job.name)
 		if err != nil {
 			return nil, err
 		}
-		engine := api.WorkerEngineConfig{Engine: *j.engine, ApiKeyEnv: providerKeyName(p, j.engine.Provider)}
-		if engine.BaseUrl, err = providerAddress(p, j.engine.Provider, "the worker"); err != nil {
+		model := api.WorkerModelEngineConfig{Engine: *j.engine, ApiKeyEnv: providerKeyName(p, j.engine.Provider)}
+		if model.BaseUrl, err = providerAddress(p, j.engine.Provider, "the worker"); err != nil {
 			return nil, err
 		}
-		at := 0
-		for at < len(engines) && !sameEngine(engines[at], engine) {
-			at++
+		at := slices.IndexFunc(models, func(m api.WorkerModelEngineConfig) bool { return sameEngine(m, model) })
+		if at < 0 {
+			at, models = len(models), append(models, model)
 		}
-		if at == len(engines) {
-			engines = append(engines, engine)
+		models[at].Jobs = append(models[at].Jobs, filter)
+	}
+	engines := make([]api.WorkerEngineConfig, len(models)+1)
+	for i, model := range models {
+		if err := engines[i].From(model); err != nil {
+			return nil, err
 		}
-		engines[at].Jobs = append(engines[at].Jobs, filter)
+	}
+	if err := engines[len(models)].From(api.WorkerReaderEngineConfig{Reads: readForText()}); err != nil {
+		return nil, err
 	}
 	return engines, nil
 }
 
-// sameEngine: whether two of the worker's engines are one — the same
-// provider and model, at the same address, under the same key.
-func sameEngine(a, b api.WorkerEngineConfig) bool {
+// readForText: the media types whose text is read out of a file and kept
+// beside it, each of which the worker reads.
+func readForText() []api.DerivedTextMediaType {
+	var read []api.DerivedTextMediaType
+	for _, row := range mediatypes.Rows {
+		if row.TextSource == mediatypes.TextSourceDerived {
+			read = append(read, api.DerivedTextMediaType(row.MediaType))
+		}
+	}
+	return read
+}
+
+// sameEngine: whether two of the worker's models are one — the same provider
+// and model, at the same address, under the same key.
+func sameEngine(a, b api.WorkerModelEngineConfig) bool {
 	return a.Engine == b.Engine && a.BaseUrl == b.BaseUrl && reflect.DeepEqual(a.ApiKeyEnv, b.ApiKeyEnv)
 }
 
 // workerEntry: the knowledge base at kbDomain's entry on the worker's list,
 // as this start places it: at the gateway and the issuer it places, signed in
-// at as the shared worker, and offered the engines its Inference
-// document gives jobs (workerEngines).
+// at as the shared worker, and offered its engines (workerEngines).
 func workerEntry(p placement, kbDomain string) (api.WorkerKnowledgeBaseConfig, error) {
 	engines, err := workerEngines(p)
 	if err != nil {

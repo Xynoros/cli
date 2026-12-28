@@ -116,8 +116,7 @@ func smelterSecrets(p placement) []string {
 }
 
 // smelterDocument renders the document from the start's placement and the
-// knowledge base it serves. The Smelter keeps the anchored-text store at the
-// Archivist (placement).
+// knowledge base it serves.
 func smelterDocument(p placement, served api.KbIdentity) ([]byte, error) {
 	index := p.st.KnowledgeIndex.Spec
 	var doc api.SmelterConfig
@@ -134,7 +133,6 @@ func smelterDocument(p placement, served api.KbIdentity) ([]byte, error) {
 		return nil, err
 	}
 	doc.Chunking.ChunkSize, doc.Chunking.Overlap = index.Embedding.Chunking.ChunkSize, index.Embedding.Chunking.Overlap
-	doc.PdfsAtOnce = index.Smelter.PdfsAtOnce
 	doc.CursorsPath = cursorsPath("smelter")
 	doc.Port = xynologDescriptor("smelter").ports[0].port
 	doc.LogLevel = index.LogLevel

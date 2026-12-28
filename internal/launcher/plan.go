@@ -416,24 +416,6 @@ func (p *launchPlan) memory(role string) string {
 	return p.Roles[role].Memory
 }
 
-// runs: whether this start runs role's container, asked of the roles the
-// launcher places by fiat — Xynolog's own services and the observability tier
-// — and never of a dependency role, whose presence has more answers than two
-// (flowDepRole). The plan carries the one fiat role a config decides, the
-// worker; a role it does not carry runs whenever the walk reaches it.
-func (p *launchPlan) runs(role string) bool {
-	rp, planned := p.Roles[role]
-	return !planned || rp.Presence == presenceLauncher
-}
-
-// workerRuns: whether the shared worker runs once this start is done —
-// whether the list it leaves serves a knowledge base: its own, when one of
-// its jobs has an engine (runs), or another.
-func (p *launchPlan) workerRuns() bool {
-	entries, _ := p.Serving.others.served()
-	return p.runs("worker") || len(entries) > 0
-}
-
 // planPortChecks: the must-be-free ports, derived from the plan — only roles
 // the launcher actually provides claim ports, and a port a person and the
 // containers both dial claims its containers' side too (e). The order is the
@@ -453,9 +435,7 @@ func planPortChecks(plan *launchPlan, e exposure) []portNeed {
 	gateway := portNeed{plan.GatewayPort, "Gateway"}
 	checks = append(append(checks, gateway), e.containersSideNeed("gateway", gateway, plan.GatewayPort)...)
 	for _, role := range fiatRoles() {
-		if plan.runs(role) {
-			checks = append(checks, plan.portNeeds(role)...)
-		}
+		checks = append(checks, plan.portNeeds(role)...)
 	}
 	return checks
 }
@@ -476,10 +456,9 @@ func rolePortNeeds(plan *launchPlan, role string, e exposure) []portNeed {
 
 // fiatRoles: the stack's roles whose ports are the launcher's fiat, whatever
 // a config says — the Xynolog services behind the gateway. ONE list for the
-// two sites that decide it: a full start requires the ports of the ones it
-// runs free, and a stop holding no record of the stack's claims verifies
-// every one's released. The telemetry's and the worker's are shared,
-// not a stack's.
+// two sites that decide it: a full start requires their ports free, and a stop
+// holding no record of the stack's claims verifies every one's released. The
+// telemetry's and the worker's are shared, not a stack's.
 func fiatRoles() []string {
 	return []string{"smelter", "weaver", "archivist", "librarian", "dispatcher"}
 }
@@ -592,19 +571,6 @@ func externalBrokerAt(servers string) (host string, port int) {
 		port = descriptorFor("messaging", "jetstream").defaultPort
 	}
 	return host, port
-}
-
-// workerPlan: the worker's row of the plan. The shared worker serves the
-// knowledge base when the engines give a job an engine, and not when they
-// give none. ONE decision, read from the engines the worker's entry and the
-// Archivist's document are written from (jobEngines); everything that
-// enumerates the stack follows it (launchPlan.runs).
-func workerPlan(st *stack.Stack) rolePlan {
-	worker := rolePlan{Role: "worker", Driver: driverXynolog, Presence: presenceLauncher}
-	if len(jobEngines(st.Inference.Spec.Engines)) == 0 {
-		worker.Presence = presenceAbsent
-	}
-	return worker
 }
 
 // planErr: a refusal of what a document says, naming the document and the
@@ -932,11 +898,6 @@ func derivePlan(st *stack.Stack, issuer *issuerDocument, vectors *vectorStoreDoc
 		}
 		plan.Roles["inference"] = rp
 	}
-
-	// worker — the one of Xynolog's own services the documents decide: run
-	// when the engines give a job an engine, as the shared worker document
-	// says (runWorkerAs).
-	plan.Roles["worker"] = workerPlan(st)
 
 	return plan, nil
 }

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -70,7 +71,7 @@ func TestJobResultIsReadAsItsVerbs(t *testing.T) {
 			words string // what a refusal says the result is not
 		}{
 			{"mark", gotMark, errMark, c.mark, "a result that is neither a mark job's counts nor a decline"},
-			{"yield", gotYield, errYield, c.yield, "a result that is neither the resource a yield job made nor a decline"},
+			{"yield", gotYield, errYield, c.yield, "a result that is neither the resource a yield job made nor what became of the text a yield job made nor a decline"},
 		} {
 			switch {
 			case read.want == nil && read.err == nil:
@@ -170,13 +171,24 @@ func TestMarkedTextSaysWhatAMarkJobDid(t *testing.T) {
 	}
 }
 
+// requiredOfTheCaller: the parameters a yield job requires, but for those the
+// command states itself.
+func requiredOfTheCaller(t *testing.T) []string {
+	t.Helper()
+	required := slices.DeleteFunc(readSpecSchema(t, "GenerationJobRequest.json").Required, func(param string) bool { return yieldJobStates[param] != nil })
+	if len(required) == 0 {
+		t.Fatal("a yield job requires nothing of its caller: this test would pass for the wrong reason")
+	}
+	return required
+}
+
 // The flag table is the launcher's; the parameters are the spec's. Every flag
 // gives a parameter a yield job is asked with, of a type the flag reads, and
 // every parameter the job requires of its caller has a flag: one the spec
-// comes to require fails here until it has one.
+// comes to require fails here until it has one, or the command states it.
 func TestEveryYieldJobFlagGivesAParameter(t *testing.T) {
 	request := readSpecSchema(t, "GenerationJobRequest.json")
-	if len(request.Properties) == 0 || len(request.Required) == 0 {
+	if len(request.Properties) == 0 {
 		t.Fatal("the spec's GenerationJobRequest could not be read: this test would pass for the wrong reason")
 	}
 	for name, flag := range yieldJobFlags {
@@ -189,9 +201,17 @@ func TestEveryYieldJobFlagGivesAParameter(t *testing.T) {
 			t.Errorf("%s reads a text for %q, which is a %s", name, flag.param, property.Type)
 		}
 	}
-	for _, param := range request.Required {
+	for _, param := range requiredOfTheCaller(t) {
 		if yieldJobFlags.flagOf(param) == "" {
 			t.Errorf("a yield job requires %q, and no flag gives it", param)
+		}
+	}
+	for param := range yieldJobStates {
+		if _, named := request.Properties[param]; !named {
+			t.Errorf("the command states %q, which a yield job is not asked with", param)
+		}
+		if flag := yieldJobFlags.flagOf(param); flag != "" {
+			t.Errorf("the command states %q, and %s gives it", param, flag)
 		}
 	}
 }
@@ -199,10 +219,10 @@ func TestEveryYieldJobFlagGivesAParameter(t *testing.T) {
 // What a yield job requires of its caller is refused before anything is
 // gathered, naming the flag: the caller has not yet paid for a gather.
 func TestYieldDelegateRefusesAMissingParameterBeforeGathering(t *testing.T) {
-	request := readSpecSchema(t, "GenerationJobRequest.json")
-	for _, missing := range request.Required {
+	required := requiredOfTheCaller(t)
+	for _, missing := range required {
 		args := []string{"--delegate", "res-1"}
-		for _, param := range request.Required {
+		for _, param := range required {
 			if param != missing {
 				args = append(args, yieldJobFlags.flagOf(param), "given")
 			}

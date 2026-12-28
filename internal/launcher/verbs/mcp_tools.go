@@ -229,6 +229,7 @@ var mcpHandlers = map[string]mcpHandler{
 		}
 		// A generation job's parameters are what it is asked to make and the
 		// context it is made from; the context's focus names the annotation.
+		args.Yields = api.GenerationJobRequestYieldsResource
 		var params api.GenerationJobParams
 		asked, err := json.Marshal(args.GenerationJobRequest)
 		if err == nil {

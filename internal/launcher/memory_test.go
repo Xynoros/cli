@@ -64,14 +64,14 @@ func TestStartCeilingsCountTheCeilingsTheDocumentsState(t *testing.T) {
 	}
 }
 
-// A stack without a worker requests no memory for one.
-func TestStartCeilingsLeaveOutAnAbsentWorker(t *testing.T) {
+// The worker serves every knowledge base, so its memory is counted for one
+// that names no engine too.
+func TestStartCeilingsCountTheWorkerOfAStackThatNamesNoEngine(t *testing.T) {
 	st := fixtureStack(t, "ollama-gemma")
 	with := startCeilingsGB(mustPlan(t, st), startOptions{})
 	st.Inference.Spec.Engines.Jobs = api.ArchivistEngines{}.Jobs
-	without := startCeilingsGB(mustPlan(t, st), startOptions{})
-	if with-without != 2 {
-		t.Fatalf("ceilings with a worker %vG, without %vG: want them the WorkerPool's 2G apart", with, without)
+	if got := startCeilingsGB(mustPlan(t, st), startOptions{}); got != with {
+		t.Fatalf("ceilings of a stack that names no engine for a job: %vG, want %vG, the worker's among them", got, with)
 	}
 }
 
