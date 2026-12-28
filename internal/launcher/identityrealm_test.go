@@ -70,6 +70,7 @@ func TestARealmThatCannotBeCreatedSaysWhy(t *testing.T) {
 // what it said.
 func updatedAtAStart(t *testing.T, s *stubAdmin) (access realmAccess, ok bool, said string) {
 	t.Helper()
+	harness.Home(t)
 	stdout, stderr := harness.CaptureOutput(t, func() {
 		access, ok = (&liveExec{u: NewUI(false)}).updateAccounts(s.srv.URL, "xynolog", "pw", "xynolog-gateway", testAccounts())
 	})
