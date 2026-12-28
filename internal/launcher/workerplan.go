@@ -214,6 +214,16 @@ func (w workersPlan) isOn(name string) bool {
 	return slices.ContainsFunc(w.on, func(d workerDefinition) bool { return d.name == name })
 }
 
+// asksOllama: whether a worker this start runs asks the machine's Ollama for
+// a model at the knowledge base.
+func (w workersPlan) asksOllama() bool {
+	return slices.ContainsFunc(w.on, func(d workerDefinition) bool {
+		return contains(w.runs, d.name) && slices.ContainsFunc(d.jobs, func(j jobEngine) bool {
+			return usedEngine{engine: *j.engine, from: d.engineSource}.onSharedOllama()
+		})
+	})
+}
+
 // off: what this start says of the knowledge base going without: every worker is
 // off there, or the one that reads its PDFs is. "" when neither is so.
 func (w workersPlan) off() string {

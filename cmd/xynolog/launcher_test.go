@@ -25,9 +25,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"net"
 	"net/http"
@@ -10511,6 +10513,59 @@ func TestStopServiceWorkerStopsTheWorkersAloneAndABareStopWithTheStack(t *testin
 	said, argv := mustRun(t, s, "stop")
 	mustContain(t, "a bare stop", said, "Worker local stopped")
 	mustContain(t, "a bare stop", argv, "stop -t 30 fid-xynolog-worker-local")
+}
+
+// A worker's models are the machine's Ollama's to serve, so they are there
+// before it runs, however it is started: one switched on where the stack runs
+// already, with an Ollama that had no use for them or with none, and one whose
+// models changed since. An Ollama that runs is kept.
+func TestAWorkerStartedAloneHasItsModels(t *testing.T) {
+	s := newScenario(t, "container")
+	s.extraEnv = append(s.extraEnv, "ANTHROPIC_API_KEY=test-key", "FAKERT_OLLAMA_TAGS=nomic-embed-text:latest")
+	pulled := func() string {
+		file := filepath.Join(s.fakertDir, "ollama-pulls")
+		b, err := os.ReadFile(file)
+		if errors.Is(err, fs.ErrNotExist) {
+			return ""
+		}
+		if err == nil {
+			err = os.Remove(file)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	const ollama, worker = "run -d --name xynolog-ollama", "run -d --name xynolog-worker-ollama-gemma"
+
+	mustRun(t, s, "start", "--config", "anthropic")
+	if got := pulled(); got != "" {
+		t.Fatalf("a start whose engines are all Anthropic's pulled %q", got)
+	}
+	said, argv := mustRun(t, s, "stop", "--service", "embedding")
+	mustContain(t, "stop --service embedding", said+argv, "xynolog-ollama")
+
+	_, argv = mustRun(t, s, "worker", "kb", "add", "--worker", "ollama-gemma")
+	mustContain(t, "switched on with no Ollama", argv, ollama, worker)
+	if strings.Index(argv, ollama) > strings.Index(argv, worker) {
+		t.Errorf("the worker ran before the Ollama it asks:\n%s", argv)
+	}
+	mustContain(t, "what was pulled as it was switched on", pulled(), "gemma4:26b")
+
+	s.extraEnv = append(s.extraEnv, "FAKERT_STATE_ollama=running", "FAKERT_IMAGE_ollama="+readSharedRecords(t, s).Shared["xynolog-ollama"].Image)
+	for _, again := range [][]string{{"--worker", "ollama-gemma"}, {"--service", "worker"}} {
+		_, argv = mustRun(t, s, append([]string{"start"}, again...)...)
+		mustContain(t, strings.Join(again, " "), argv, worker)
+		mustNotContain(t, strings.Join(again, " "), argv, ollama, "stop -t 10 fid-xynolog-ollama")
+		mustContain(t, "what "+strings.Join(again, " ")+" pulled", pulled(), "gemma4:26b")
+	}
+
+	// `local` asks nothing of it.
+	_, argv = mustRun(t, s, "start", "--worker", "local")
+	mustNotContain(t, "start --worker local", argv, "xynolog-ollama")
+	if got := pulled(); got != "" {
+		t.Errorf("a start of a worker whose engines are Anthropic's pulled %q", got)
+	}
 }
 
 // `local` is a knowledge base's reader of PDFs. Switched off, it stops, and it

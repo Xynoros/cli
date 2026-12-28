@@ -1275,6 +1275,15 @@ func flowService(x executor, fc flowCtx, m groupMember) int {
 			}
 			break
 		}
+		// Its models come before it, from the machine's Ollama as a full start
+		// leaves it: kept when it runs, and asked for each one it lacks.
+		if fc.plan.Workers.asksOllama() && !fc.opts.includes("inference") {
+			needed := fc
+			needed.restart = false
+			if code := flowInferenceRole(x, needed, addr); code != 0 {
+				return code
+			}
+		}
 		// A worker works where its account lets it in, so the realm's accounts
 		// come first: made, unlocked or locked as the workers are now.
 		if code := flowAccounts(x, fc, addr); code != 0 {
