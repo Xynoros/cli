@@ -20,9 +20,14 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
+	"sync"
 
+	"github.com/santhosh-tekuri/jsonschema/v6"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/schematexts"
 )
 
 // workerStateFile: where it is kept, under sharedStateDir.
@@ -33,6 +38,19 @@ type workerState struct {
 	Workers map[string]servingWorker `json:"workers"`
 	// KnowledgeBases: each local knowledge base that has had one, by domain.
 	KnowledgeBases map[string]workedKB `json:"knowledgeBases"`
+	// outdated: the local knowledge bases whose entry on a worker's list is none
+	// the worker takes (loadWorkerState). Such an entry is not kept again.
+	outdated []outdatedKB
+}
+
+// outdatedKB: the local knowledge base at domain, whose entry on the worker's
+// list is none it takes.
+type outdatedKB struct{ worker, domain string }
+
+// said: what is said of it, and what puts it right.
+func (o outdatedKB) said() (said, then string) {
+	return fmt.Sprintf("worker %s — %s goes unserved: what its last start kept for it is in a form this xynolog does not read", o.worker, o.domain),
+		"(its next start writes it again)"
 }
 
 // servingWorker: the knowledge bases on one worker's list, each kind in the
@@ -80,6 +98,12 @@ func workerStatePath() string {
 // loadWorkerState: what is kept; nothing before anything was, and without a
 // home, where nothing can have been. A file that cannot be read, or holds
 // anything else, is refused by name.
+//
+// A worker refuses its document whole for one entry that is not to its schema,
+// and another launcher may have written an entry to another. So each local
+// entry is held to the schema here, and one that is not is outdated: the worker
+// goes without its knowledge base until a start of it writes the entry again,
+// and serves every other.
 func loadWorkerState() (workerState, error) {
 	var state workerState
 	p := workerStatePath()
@@ -93,12 +117,100 @@ func loadWorkerState() (workerState, error) {
 	if err != nil {
 		return state, err
 	}
+	// The file's shape, but for each local entry as it was written.
+	var kept struct {
+		workerState
+		Workers map[string]struct {
+			servingWorker
+			Local []json.RawMessage `json:"local"`
+		} `json:"workers"`
+	}
+	refused := func(why error) (workerState, error) {
+		return workerState{}, fmt.Errorf("%s does not hold which knowledge bases the workers serve: %v", p, why)
+	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&state); err != nil {
-		return workerState{}, fmt.Errorf("%s does not hold which knowledge bases the workers serve: %v", p, err)
+	if err := dec.Decode(&kept); err != nil {
+		return refused(err)
+	}
+	state.KnowledgeBases = kept.KnowledgeBases
+	if kept.Workers != nil {
+		state.Workers = map[string]servingWorker{}
+	}
+	for _, name := range workersInOrder(kept.Workers) {
+		w := kept.Workers[name].servingWorker
+		for _, written := range kept.Workers[name].Local {
+			var of struct {
+				Domain string `json:"domain"`
+			}
+			if err := json.Unmarshal(written, &of); err != nil || of.Domain == "" {
+				return refused(fmt.Errorf("an entry of the worker %s names no knowledge base", name))
+			}
+			taken, err := toWorkerEntrySchema(written)
+			if err != nil {
+				return workerState{}, err
+			}
+			if !taken {
+				state.outdated = append(state.outdated, outdatedKB{worker: name, domain: of.Domain})
+				continue
+			}
+			var kb servedKB
+			if err := json.Unmarshal(written, &kb); err != nil {
+				return refused(err)
+			}
+			w.Local = append(w.Local, kb)
+		}
+		state.keep(name, w)
 	}
 	return state, nil
+}
+
+// workerEntrySchema: the schema of a knowledge base's entry in a worker's
+// document, which the worker holds each to.
+var workerEntrySchema = sync.OnceValues(func() (*jsonschema.Schema, error) {
+	const id = "xynolog:service-schemas"
+	document, err := jsonschema.UnmarshalJSON(strings.NewReader(schematexts.ServiceSchemas))
+	if err != nil {
+		return nil, err
+	}
+	compiler := jsonschema.NewCompiler()
+	if err := compiler.AddResource(id, document); err != nil {
+		return nil, err
+	}
+	return compiler.Compile(id + "#/definitions/" + reflect.TypeFor[api.WorkerKnowledgeBaseConfig]().Name())
+})
+
+// toWorkerEntrySchema: whether a worker takes the entry, as it was written. One
+// with no engines of its own is offered this machine's (servedKB), which this
+// launcher writes, so it is held with an engine in their place.
+func toWorkerEntrySchema(written []byte) (bool, error) {
+	schema, err := workerEntrySchema()
+	if err != nil {
+		return false, err
+	}
+	instance, err := jsonschema.UnmarshalJSON(bytes.NewReader(written))
+	if err != nil {
+		return false, err
+	}
+	if entry, ok := instance.(map[string]any); ok && entry["engines"] == nil {
+		reader, err := readerEngine()
+		if err != nil {
+			return false, err
+		}
+		text, err := json.Marshal([]api.WorkerEngineConfig{reader})
+		if err != nil {
+			return false, err
+		}
+		if entry["engines"], err = jsonschema.UnmarshalJSON(bytes.NewReader(text)); err != nil {
+			return false, err
+		}
+	}
+	err = schema.Validate(instance)
+	var refused *jsonschema.ValidationError
+	if errors.As(err, &refused) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // keptWorkers: loadWorkerState for a command, which says why it cannot be read.
@@ -110,11 +222,30 @@ func keptWorkers(u *UI) (workerState, bool) {
 	return state, err == nil
 }
 
+// tellOutdated says what of s no worker takes.
+func (s workerState) tellOutdated(u *UI) {
+	for _, o := range s.outdated {
+		said, then := o.said()
+		u.Warn("%s %s", said, u.Dim(then))
+	}
+}
+
+// changeKeptWorkers: changeWorkerState for a command, which says what it could
+// not keep, and what of it no worker takes.
+func changeKeptWorkers(u *UI, what string, change func(*workerState)) bool {
+	state, err := changeWorkerState(change)
+	if err != nil {
+		u.Fail("%s: %v", what, err)
+		return false
+	}
+	state.tellOutdated(u)
+	return true
+}
+
 // changeWorkerState makes change of what is kept, and answers what is kept
 // then. It holds the file's lock from the reading to the writing, so a change
-// another command makes meanwhile is not lost. A change that fails keeps
-// nothing.
-func changeWorkerState(change func(*workerState) error) (workerState, error) {
+// another command makes meanwhile is not lost.
+func changeWorkerState(change func(*workerState)) (workerState, error) {
 	p := workerStatePath()
 	if p == "" {
 		return workerState{}, errNowhereToKeepTheWorkers
@@ -125,9 +256,7 @@ func changeWorkerState(change func(*workerState) error) (workerState, error) {
 		if state, err = loadWorkerState(); err != nil {
 			return
 		}
-		if err = change(&state); err != nil {
-			return
-		}
+		change(&state)
 		var b []byte
 		if b, err = json.MarshalIndent(state, "", "  "); err == nil {
 			err = writeOwnerOnly(p, append(b, '\n'))
@@ -174,6 +303,7 @@ func (s *workerState) worked(domain string) workedKB {
 // serve puts the local knowledge base kb on the worker name's list, in place
 // of what its domain had.
 func (s *workerState) serve(name string, kb servedKB) {
+	s.settled(name, kb.Domain)
 	w := s.serving(name)
 	w.Local, _ = withKB(w.Local, kb)
 	s.Workers[name] = w
@@ -201,13 +331,21 @@ func (s *workerState) drop(name, domain string) bool {
 
 // take takes the local knowledge base at domain off the worker name's list.
 func (s *workerState) take(name, domain string) {
+	s.settled(name, domain)
 	w := s.Workers[name]
 	w.Local = withoutKB(w.Local, domain)
 	s.keep(name, w)
 }
 
+// settled: what was kept of the knowledge base at domain for the worker name is
+// written again, or gone, so whether the worker takes it is nothing to say.
+func (s *workerState) settled(name, domain string) {
+	s.outdated = slices.DeleteFunc(slices.Clone(s.outdated), func(o outdatedKB) bool { return o == outdatedKB{name, domain} })
+}
+
 // leave takes the local knowledge base at domain off every worker's list.
 func (s *workerState) leave(domain string) {
+	s.outdated = slices.DeleteFunc(slices.Clone(s.outdated), func(o outdatedKB) bool { return o.domain == domain })
 	for name := range maps.Clone(s.Workers) {
 		s.take(name, domain)
 	}
@@ -233,6 +371,7 @@ func (s workerState) serves(name, domain string) bool {
 // for this machine's, and locked, at its knowledge base's next start.
 func (s *workerState) remove(name string) {
 	delete(s.Workers, name)
+	s.outdated = slices.DeleteFunc(slices.Clone(s.outdated), func(o outdatedKB) bool { return o.worker == name })
 	for _, kb := range s.KnowledgeBases {
 		delete(kb.On, name)
 	}

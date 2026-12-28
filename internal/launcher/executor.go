@@ -449,9 +449,6 @@ func (x *liveExec) stageAll(fc flowCtx, addr string) (string, bool) {
 		return "", false
 	}
 	for _, svc := range stackServices {
-		if !fc.plan.runs(svc) {
-			continue
-		}
 		if !x.stageService(stage, svc, fc, addr) {
 			return "", false
 		}
@@ -1114,10 +1111,7 @@ func (x *liveExec) recordShared(rec ServiceState) {
 func (x *liveExec) forgetShared(name string) { forgetShared(name) }
 
 func (x *liveExec) keepWorkers(change func(*workerState)) (workerState, bool) {
-	state, err := changeWorkerState(func(s *workerState) error {
-		change(s)
-		return nil
-	})
+	state, err := changeWorkerState(change)
 	if err != nil {
 		x.u.Fail("Keeping which knowledge bases the workers serve: %v", err)
 		return workerState{}, false
@@ -1226,10 +1220,9 @@ func (x *liveExec) stateMounts(role string, spec stateStoreSpec, image string, k
 }
 
 // stateMountsUnstamped: a store's mounts for its owner when no image stamps
-// it — the anchored-text store and the gateway's and the Librarian's
-// supervisor logs. An anchored-text entry says what derived it, and a log
-// line is what happened whichever image wrote it, so no image change clears
-// either; the bind is the one stateMounts makes, without the stamp.
+// it — the gateway's and the Librarian's supervisor logs. A log line is what
+// happened whichever image wrote it, so no image change clears it; the bind is
+// the one stateMounts makes, without the stamp.
 func (x *liveExec) stateMountsUnstamped(role string, kb kbRoot) ([]string, bool) {
 	args := stateStores[role].mountArgs(kb.key())
 	if len(args) == 0 {

@@ -5,13 +5,16 @@ package launcher
 // somebody switched one on or off.
 
 import (
+	"encoding/json"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
 )
 
@@ -22,9 +25,23 @@ func servedAt(domain, gateway, clientID, model string) servedKB {
 	kb := servedKB{Domain: domain, GatewayUrl: gateway}
 	kb.Identity.Issuer, kb.Identity.ClientId = "http://keycloak.localhost:8080/realms/"+domain, clientID
 	if model != "" {
-		kb.Engines = []api.WorkerEngineConfig{{Engine: api.Engine{Provider: "ollama", Model: model}, Jobs: []api.JobFilter{}, BaseUrl: "http://192.168.64.1:11434"}}
+		kb.Engines = modelEngine(api.WorkerModelEngineConfig{Engine: api.Engine{Provider: "ollama", Model: model}, BaseUrl: "http://192.168.64.1:11434"})
 	}
 	return kb
+}
+
+// modelEngine: the one engine model, which makes resources.
+func modelEngine(model api.WorkerModelEngineConfig) []api.WorkerEngineConfig {
+	filter, err := jobFilter("yield.resource")
+	if err != nil {
+		panic(err)
+	}
+	model.Jobs = []api.JobFilter{filter}
+	engines := make([]api.WorkerEngineConfig, 1)
+	if err := engines[0].From(model); err != nil {
+		panic(err)
+	}
+	return engines
 }
 
 func domainsOf(served []servedKB) string {
@@ -38,11 +55,22 @@ func domainsOf(served []servedKB) string {
 // changed: the state once change is made of what is kept.
 func changed(t *testing.T, change func(*workerState)) workerState {
 	t.Helper()
-	state, err := changeWorkerState(func(s *workerState) error { change(s); return nil })
+	state, err := changeWorkerState(change)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return state
+}
+
+// asKept: state as its file would hold it, to compare. An engine is the text it
+// was read from, whose spacing is the file's.
+func asKept(t *testing.T, state workerState) string {
+	t.Helper()
+	b, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
 
 // What one command keeps, the next reads: whole, in the order of the domains,
@@ -60,8 +88,8 @@ func TestWhatIsKeptOfTheWorkersIsReadBack(t *testing.T) {
 		s.registered("a.example:kb", "cloud", "thumb")
 	})
 	read, err := loadWorkerState()
-	if err != nil || !reflect.DeepEqual(read, kept) {
-		t.Fatalf("kept %+v\nread %+v, %v", kept, read, err)
+	if err != nil || asKept(t, read) != asKept(t, kept) {
+		t.Fatalf("kept %s\nread %s, %v", asKept(t, kept), asKept(t, read), err)
 	}
 	if got := domainsOf(read.Workers["local"].Local); got != "a.example:kb b.example:kb" {
 		t.Errorf("local serves %q", got)
@@ -92,7 +120,7 @@ func TestWhatIsKeptOfTheWorkersIsNotGuessedAt(t *testing.T) {
 		if _, err := loadWorkerState(); err == nil || !strings.Contains(err.Error(), workerStatePath()) {
 			t.Errorf("%q is read, or refused without its name: %v", text, err)
 		}
-		if _, err := changeWorkerState(func(*workerState) error { return nil }); err == nil {
+		if _, err := changeWorkerState(func(*workerState) {}); err == nil {
 			t.Errorf("%q is written over", text)
 		}
 	}
@@ -107,7 +135,7 @@ func TestTwoChangesOfTheWorkersAtOnceAreBothKept(t *testing.T) {
 		both.Add(1)
 		go func() {
 			defer both.Done()
-			_, _ = changeWorkerState(func(s *workerState) error { s.turn("a.example:kb", name, true); return nil })
+			_, _ = changeWorkerState(func(s *workerState) { s.turn("a.example:kb", name, true) })
 		}()
 	}
 	both.Wait()
@@ -233,5 +261,188 @@ func TestAKeptKnowledgeBaseIsAWorkersEntryButItsEngines(t *testing.T) {
 		if !ok || got.Type != want.Type || jsonName(got) != jsonName(want) {
 			t.Errorf("an entry's %s is kept as %v", want.Name, got)
 		}
+	}
+}
+
+// entryNotTaken: what a launcher kept of a local knowledge base that did not
+// say what a `yield` job yields, which no worker takes.
+func entryNotTaken(domain, gateway string) string {
+	return `{"domain":"` + domain + `","gatewayUrl":"` + gateway + `","identity":{"issuer":"http://keycloak.localhost:8080/realms/xynolog","clientId":"xynolog-worker-local"},` +
+		`"engines":[{"engine":{"provider":"ollama","model":"gemma3:1b"},"jobs":[{"jobType":"yield"}],"baseUrl":"http://192.168.64.1:11434"}]}`
+}
+
+// keepRaw: what is kept of the workers, as its file holds it.
+func keepRaw(t *testing.T, text string) {
+	t.Helper()
+	if err := writeOwnerOnly(workerStatePath(), []byte(text)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// oneOutdated: `local` and thinking each with an entry of old.example:local
+// that it does not take, `local` with one of kept.example:local that it does,
+// and cloud, whose engines this machine's document gives, with old.example's.
+func oneOutdated(t *testing.T) {
+	t.Helper()
+	text := func(kb servedKB) string {
+		b, err := json.Marshal(kb)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	old := entryNotTaken("old.example:local", "http://192.168.64.1:14001")
+	keepRaw(t, `{"workers":{`+
+		`"local":{"port":24100,"local":[`+old+`,`+text(servedAt("kept.example:local", "http://192.168.64.1:14002", "xynolog-worker-local", "m"))+`],"elsewhere":null},`+
+		`"thinking":{"port":24106,"local":[`+old+`],"elsewhere":null},`+
+		`"cloud":{"port":24107,"local":[`+text(servedAt("old.example:local", "http://192.168.64.1:14001", "xynolog-worker-cloud", ""))+`],"elsewhere":null}},`+
+		`"knowledgeBases":null}`)
+}
+
+// A worker refuses its document whole for one entry it does not take, and then
+// serves nobody. So an entry another launcher wrote, in a form this one's
+// workers do not take, is left out and named, and every other is served.
+func TestAnEntryAWorkerWouldRefuseStopsNoOtherKnowledgeBase(t *testing.T) {
+	harness.Home(t)
+	oneOutdated(t)
+	state := keptState(t)
+	if want := []outdatedKB{{"local", "old.example:local"}, {"thinking", "old.example:local"}}; !slices.Equal(state.outdated, want) {
+		t.Errorf("outdated: %v, want %v", state.outdated, want)
+	}
+	if got := domainsOf(state.Workers["local"].Local); got != "kept.example:local" {
+		t.Errorf("local serves %q, want what it takes", got)
+	}
+	if _, serves := state.Workers["thinking"]; serves {
+		t.Error("thinking has nothing it takes, and is kept as serving")
+	}
+	if got := domainsOf(state.Workers["cloud"].Local); got != "old.example:local" {
+		t.Errorf("cloud serves %q: its engines are this machine's, so its entry is one it takes", got)
+	}
+
+	// What the entry lacks is what its job yields: with that stated, it is kept.
+	keepRaw(t, `{"workers":{"local":{"port":24100,"local":[`+strings.Replace(entryNotTaken("old.example:local", "http://192.168.64.1:14001"),
+		`{"jobType":"yield"}`, `{"jobType":"yield","params":{"yields":"resource"}}`, 1)+`],"elsewhere":null}},"knowledgeBases":null}`)
+	if state := keptState(t); len(state.outdated) != 0 || !state.serves("local", "old.example:local") {
+		t.Errorf("the entry with what its job yields stated is not kept: %+v", state)
+	}
+}
+
+// A start says whose entries it leaves out, but for those it writes again. One
+// of one worker writes that one's alone.
+func TestAStartSaysWhatItDoesNotWriteAgain(t *testing.T) {
+	for _, c := range []struct {
+		why    string
+		asked  workerAsked
+		domain string
+		want   []outdatedKB
+	}{
+		{"another knowledge base's start", workerAsked{}, "old.example:local", []outdatedKB{{"local", "old.example:local"}, {"thinking", "old.example:local"}}},
+		{"its own", workerAsked{}, exampleDomain, nil},
+		{"its own, of one worker", workerAsked{name: "local"}, exampleDomain, []outdatedKB{{"thinking", exampleDomain}}},
+	} {
+		harness.Home(t)
+		oneOutdated(t)
+		b, err := os.ReadFile(workerStatePath())
+		if err != nil {
+			t.Fatal(err)
+		}
+		keepRaw(t, strings.ReplaceAll(string(b), "old.example:local", c.domain))
+		w, err := planned(t, poolOf(provided("cloud", "anthropic", "claude")), 14000, c.asked)
+		if err != nil {
+			t.Fatalf("%s: %v", c.why, err)
+		}
+		if !slices.Equal(w.outdated, c.want) {
+			t.Errorf("%s: it says %v, want %v", c.why, w.outdated, c.want)
+		}
+	}
+}
+
+// What the launcher writes is what a worker takes: each entry a start writes,
+// of every worker the fixture knowledge base can have, on every Inference
+// document and on one that names no engine, comes back as it was put there.
+func TestEveryEntryAStartWritesIsOneAWorkerTakes(t *testing.T) {
+	none := fixtureStack(t, "ollama-gemma")
+	none.Inference.Spec.Engines = api.ArchivistEngines{}
+	for why, st := range map[string]*stack.Stack{
+		"anthropic":     fixtureStack(t, "anthropic"),
+		"ollama-gemma":  fixtureStack(t, "ollama-gemma"),
+		"three engines": threeEngines(t),
+		"no engine":     none,
+	} {
+		defs, err := definedWorkers(fixtureRoot, st, poolOf(provided("cloud", "anthropic", "claude")))
+		if err != nil {
+			t.Fatalf("%s: %v", why, err)
+		}
+		for _, d := range defs {
+			harness.Home(t)
+			entry, err := workerEntry(placed(t, st), exampleKB.Domain, d)
+			if err != nil {
+				t.Fatalf("%s: %s: %v", why, d.name, err)
+			}
+			changed(t, func(s *workerState) { s.serve(d.name, entry) })
+			got := keptState(t)
+			if len(got.outdated) != 0 || !got.serves(d.name, exampleKB.Domain) {
+				t.Errorf("%s: what a start wrote for %s is not an entry a worker takes: %+v", why, d.name, got)
+				continue
+			}
+			wrote, _ := json.Marshal(entry)
+			read, _ := json.Marshal(got.Workers[d.name].Local[0])
+			if string(wrote) != string(read) {
+				t.Errorf("%s: %s: wrote %s\nread  %s", why, d.name, wrote, read)
+			}
+		}
+	}
+}
+
+// A command that changes what is kept keeps no entry a worker does not take,
+// and says whose it was. One that only reads it says so too, and changes
+// nothing.
+func TestACommandSaysWhoseEntryIsOutdated(t *testing.T) {
+	const said = "worker local — old.example:local goes unserved: what its last start kept for it is in a form this xynolog does not read"
+	root := knownKB(t, "anthropic", true)
+	oneOutdated(t)
+	before, err := os.ReadFile(workerStatePath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := mustWorker(t, "list")
+	if strings.Count(out, said) != 1 {
+		t.Errorf("list says it %d times, want once:\n%s", strings.Count(out, said), out)
+	}
+	if after, err := os.ReadFile(workerStatePath()); err != nil || string(after) != string(before) {
+		t.Errorf("list changed what is kept (%v):\n%s", err, after)
+	}
+
+	out = mustWorker(t, "kb", "remove", "--worker", "local", "--root", root)
+	if strings.Count(out, said) != 1 {
+		t.Errorf("kb remove says it %d times, want once:\n%s", strings.Count(out, said), out)
+	}
+	if state := keptState(t); len(state.outdated) != 0 || !state.serves("local", "kept.example:local") {
+		t.Errorf("after a change: %+v", state)
+	}
+}
+
+// What is kept of a knowledge base that is forgotten, or of a worker that is
+// removed, is gone, whether a worker takes it or not.
+func TestWhatIsGoneIsNotSaidToBeOutdated(t *testing.T) {
+	harness.Home(t)
+	oneOutdated(t)
+	if state := changed(t, func(s *workerState) { s.leave("old.example:local") }); len(state.outdated) != 0 {
+		t.Errorf("forgotten, and said: %v", state.outdated)
+	}
+	oneOutdated(t)
+	state := changed(t, func(s *workerState) { s.remove("thinking"); s.take("local", "old.example:local") })
+	if len(state.outdated) != 0 {
+		t.Errorf("removed and switched off, and said: %v", state.outdated)
+	}
+}
+
+// An entry that names no knowledge base is nobody's to write again, so the file
+// is refused, by name.
+func TestAnEntryThatNamesNoKnowledgeBaseIsRefused(t *testing.T) {
+	harness.Home(t)
+	keepRaw(t, `{"workers":{"local":{"port":24100,"local":[{"engines":[]}],"elsewhere":null}},"knowledgeBases":null}`)
+	if _, err := loadWorkerState(); err == nil || !strings.Contains(err.Error(), workerStatePath()) {
+		t.Errorf("want a refusal naming %s, got %v", workerStatePath(), err)
 	}
 }

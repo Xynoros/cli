@@ -37,7 +37,8 @@ has. Each has a name, a key and a container of its own, and an account of its
 own at every knowledge base it serves.
 
   local          every knowledge base's own worker: it does the jobs of the set
-                 the stack starts on, with that set's models
+                 the stack starts on, with that set's models, and it alone
+                 reads the knowledge base's PDFs, which takes no model
   <a set's name> a knowledge base's worker for another of its sets of models
                  (.xynolog/stack/inference/<name>.yaml), beside local
   <your name>    a worker this machine provides, with the same models at every
@@ -154,8 +155,9 @@ func workerList(u *UI, args []string) int {
 	if !ok {
 		return 1
 	}
+	state.tellOutdated(u)
 	if len(workers) == 0 {
-		fmt.Fprintln(os.Stderr, "This machine has no worker: no knowledge base here gives a job a model, and none was added (xynolog worker add).")
+		fmt.Fprintln(os.Stderr, "This machine has no worker: no knowledge base is known here, and none was added (xynolog worker add).")
 		return 0
 	}
 	for i, w := range workers {
@@ -171,15 +173,15 @@ func workerList(u *UI, args []string) int {
 			fmt.Printf("  %s\n", u.Dim("(no knowledge base here has started)"))
 		}
 		for _, kb := range w.KnowledgeBases {
-			printWorkerKB(u, kb, state.Workers[string(w.Name)])
+			printWorkerKB(u, string(w.Name), kb, state.Workers[string(w.Name)])
 		}
 	}
 	return 0
 }
 
-// printWorkerKB: one knowledge base of a worker's: whether it is on there, what
-// it does, and, where it serves it, how it reaches it and as whom.
-func printWorkerKB(u *UI, kb api.WorkerKnowledgeBase, serving servingWorker) {
+// printWorkerKB: one knowledge base of the worker name's: whether it is on
+// there, what it does, and, where it serves it, how it reaches it and as whom.
+func printWorkerKB(u *UI, name string, kb api.WorkerKnowledgeBase, serving servingWorker) {
 	mark, word := u.Dim("–"), "off"
 	if kb.On {
 		mark, word = u.Wrap(AnsiGreen, "✓"), "on"
@@ -195,6 +197,9 @@ func printWorkerKB(u *UI, kb api.WorkerKnowledgeBase, serving servingWorker) {
 	}
 	for _, line := range jobLines(kb.Jobs) {
 		field("does", line)
+	}
+	if name == localWorker {
+		field("does", "the reading of PDFs, with no model")
 	}
 	at := slices.IndexFunc(served, func(s servedKB) bool { return s.Domain == domainOf(kb.Did) })
 	if !kb.On || at < 0 {
@@ -382,11 +387,7 @@ func removeWorker(u *UI, name string) ([]api.MachineWorker, bool) {
 	for _, kb := range state.Workers[name].Elsewhere {
 		u.Log("%s, which somebody else runs, still has an account for it: its operator takes it out (xynolog identity revoke).", kb.Domain)
 	}
-	if _, err := changeWorkerState(func(s *workerState) error {
-		s.remove(name)
-		return nil
-	}); err != nil {
-		u.Fail("Keeping that the worker %s is gone: %v", name, err)
+	if !changeKeptWorkers(u, "Keeping that the worker "+name+" is gone", func(s *workerState) { s.remove(name) }) {
 		return nil, false
 	}
 	if err := changeWorkerPool(func(text []byte) ([]byte, error) { return stack.RemoveItem(text, "workers", name) }); err != nil {
@@ -534,14 +535,12 @@ func switchWorker(u *UI, name, root string, on bool) (api.MachineWorker, bool) {
 		refuseWorkers(u, err)
 		return none, false
 	}
-	if _, err := changeWorkerState(func(s *workerState) error {
+	if !changeKeptWorkers(u, "Keeping whether the worker "+name+" is on", func(s *workerState) {
 		s.turn(kb.ident.domain(), name, on)
 		if !on {
 			s.take(name, kb.ident.domain())
 		}
-		return nil
-	}); err != nil {
-		u.Fail("Keeping whether the worker %s is on: %v", name, err)
+	}) {
 		return none, false
 	}
 	registerRootUse(kb, false, "")
@@ -629,11 +628,7 @@ func serveElsewhere(u *UI, name, domain, gateway, clientID string) int {
 	}
 	kb := servedKB{Domain: domain, GatewayUrl: gateway, Identity: api.WorkerKnowledgeBaseConfigIdentity{Issuer: issuer, ClientId: clientID}}
 	replaced := false
-	if _, err := changeWorkerState(func(s *workerState) error {
-		replaced = s.add(name, kb)
-		return nil
-	}); err != nil {
-		u.Fail("Keeping what the worker %s serves: %v", name, err)
+	if !changeKeptWorkers(u, "Keeping what the worker "+name+" serves", func(s *workerState) { replaced = s.add(name, kb) }) {
 		return 1
 	}
 	if replaced {
@@ -685,11 +680,7 @@ func workerKBRemove(u *UI, args []string) int {
 		return 1
 	}
 	domain, dropped := positional[0], false
-	if _, err := changeWorkerState(func(s *workerState) error {
-		dropped = s.drop(worker, domain)
-		return nil
-	}); err != nil {
-		u.Fail("Keeping what the worker %s serves: %v", worker, err)
+	if !changeKeptWorkers(u, "Keeping what the worker "+worker+" serves", func(s *workerState) { dropped = s.drop(worker, domain) }) {
 		return 1
 	}
 	if !dropped {

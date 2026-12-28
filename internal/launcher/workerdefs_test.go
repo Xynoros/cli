@@ -52,7 +52,7 @@ func poolOf(workers ...api.WorkerPoolSpecWorkersItem) workerPoolDocument {
 // provided: a worker the machine provides, whose one engine does yield jobs.
 func provided(name string, provider api.InferenceProvider, model string) api.WorkerPoolSpecWorkersItem {
 	w := api.WorkerPoolSpecWorkersItem{Name: api.WorkerName(name), Providers: map[api.InferenceProvider]api.Provider{provider: {}}}
-	w.Jobs.Yield = &api.Engine{Provider: provider, Model: model}
+	w.Jobs.Yield = &api.JobEnginesYield{Resource: &api.Engine{Provider: provider, Model: model}}
 	return w
 }
 
@@ -101,7 +101,7 @@ func TestAKnowledgeBaseDefinesAWorkerForEachSet(t *testing.T) {
 		}
 		for name, model := range map[string]string{"local": c.localModel, c.other: c.otherModel} {
 			d := definitionNamed(t, defs, name)
-			if yield := d.jobs[len(d.jobs)-1]; yield.job.name != "yield" || yield.engine.Model != model {
+			if yield := d.jobs[len(d.jobs)-1]; yield.job.name != "yield.resource" || yield.engine.Model != model {
 				t.Errorf("started on %s, %s does %s with %s, want %s", c.started, name, yield.job.name, yield.engine.Model, model)
 			}
 			if d.byMachine {
@@ -151,7 +151,7 @@ func TestTheTwoShapesOfAJobsEngineAreOne(t *testing.T) {
 // name a worker cannot have.
 func TestASetThatCannotBeAWorkerIsNone(t *testing.T) {
 	root := clonedKB(t)
-	engines := "{ actors: {}, jobs: { yield: { provider: ollama, model: m } } }"
+	engines := "{ actors: {}, jobs: { yield: { resource: { provider: ollama, model: m } } } }"
 	writeInference(t, root, "reads-only", "{ ollama: {} }", "{ actors: { matcher: { provider: ollama, model: m } }, jobs: {} }")
 	writeInference(t, root, strings.Repeat("a", 41), "{ ollama: {} }", engines)
 	writeInference(t, root, "local", "{ ollama: {} }", engines)
@@ -184,17 +184,21 @@ func TestASetThatCannotBeReadIsItsWorkersAlone(t *testing.T) {
 	}
 }
 
-// With no engine for any job in the set the stack starts on, there is no
-// `local`.
-func TestNoJobMeansNoLocalWorker(t *testing.T) {
+// Every knowledge base has `local`, on from the start: with no engine for any
+// job in the set its stack starts on, it has the reading of PDFs alone.
+func TestEveryKnowledgeBaseHasItsOwnWorker(t *testing.T) {
 	st := fixtureStack(t, "anthropic")
-	st.Inference.Spec.Engines.Jobs = api.ArchivistEnginesJobs{}
+	st.Inference.Spec.Engines = api.ArchivistEngines{}
 	defs, err := definedWorkers(fixtureRoot, st, poolOf())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := workerNames(defs); got != "ollama-gemma" {
+	if got := workerNames(defs); got != "local ollama-gemma" {
 		t.Errorf("a set with no job defines %q", got)
+	}
+	local := definitionNamed(t, defs, "local")
+	if len(local.jobs) != 0 || !local.onUnasked(st, false) || !local.onUnasked(st, true) {
+		t.Errorf("local has the jobs %v, and is on at its first start: %v, and later: %v", local.jobs, local.onUnasked(st, false), local.onUnasked(st, true))
 	}
 }
 

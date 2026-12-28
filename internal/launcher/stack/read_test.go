@@ -191,6 +191,49 @@ spec:
 	}
 }
 
+// A refusal of a field that a place does not have names the fields it has, so
+// that whoever wrote the document knows what to write there.
+func TestARefusalOfAFieldNamesTheFieldsThereAre(t *testing.T) {
+	const pool = `apiVersion: xynolog.org/v1alpha1
+kind: WorkerPool
+metadata:
+  name: workers
+spec:
+  logLevel: info
+  worker:
+    image: ghcr.io/xynolog/xynolog-worker:latest
+    resources: { limits: { memory: 2G } }
+`
+	index := documentOf(t, stackCase{
+		Base: "internal/launcher/testdata/kb/.xynolog/stack/index.yaml",
+		Patch: map[string]any{"spec": map[string]any{"vectors": map[string]any{
+			"image":     nil,
+			"resources": nil,
+			"shared":    map[string]any{"collection": "mine"},
+		}}},
+	})
+	for _, c := range []struct {
+		why, kind string
+		document  []byte
+		at, want  string
+	}{
+		{"a place with fields", "WorkerPool", []byte(pool + "    replicas: 2\n"), "/spec/worker/replicas", `"replicas" is no field here. Fields here: "image", "resources"`},
+		{"a place with none", "KnowledgeIndex", index, "/spec/vectors/shared/collection", `"collection" is no field here. Fields here: none`},
+	} {
+		refusals, err := Check(c.kind, c.document)
+		if err != nil {
+			t.Fatalf("%s: %v", c.why, err)
+		}
+		at := slices.IndexFunc(refusals, func(r Refusal) bool { return r.At == c.at })
+		if at < 0 {
+			t.Fatalf("%s: not refused at %s: %+v", c.why, c.at, refusals)
+		}
+		if got := refusals[at].Detail; got != c.want {
+			t.Errorf("%s: want %s, got %s", c.why, c.want, got)
+		}
+	}
+}
+
 // A refusal does not repeat the value it refuses, which may hold a password:
 // a graph's address with one in it, at a scheme Neo4jUri does not admit, is
 // refused at the address without it.

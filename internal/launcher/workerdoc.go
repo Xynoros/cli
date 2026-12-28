@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/mediatypes"
 )
 
 // workerDocumentFile: where the document of the worker name is written.
@@ -30,17 +31,20 @@ const workerDocumentTarget = "/etc/xynolog/worker.json"
 
 // jobFilter: the filter naming one job of the engines' `jobs`, as a claim
 // states it: "mark.<motivation>" is the `mark` jobs of that motivation, and
-// "yield" the `yield` jobs. TestEveryEngineJobHasAFilter holds it to every job
-// the engines can give an engine.
+// "yield.resource" the `yield` jobs that yield a resource.
+// TestEveryEngineJobHasAFilter holds it to every job the engines can give an
+// engine.
 func jobFilter(job string) (filter api.JobFilter, err error) {
-	jobType, motivation, _ := strings.Cut(job, ".")
+	jobType, of, _ := strings.Cut(job, ".")
 	switch {
-	case jobType == string(api.MarkJobFilterJobTypeMark) && api.Motivation(motivation).Valid():
+	case jobType == string(api.MarkJobFilterJobTypeMark) && api.Motivation(of).Valid():
 		var mark api.MarkJobFilter
-		mark.Params.Motivation = api.Motivation(motivation)
+		mark.Params.Motivation = api.Motivation(of)
 		err = filter.From(mark)
-	case job == string(api.YieldJobFilterJobTypeYield):
-		err = filter.From(api.YieldJobFilter{})
+	case jobType == string(api.YieldJobFilterJobTypeYield) && of == string(api.JobYieldResource):
+		var yield api.YieldJobFilter
+		yield.Params.Yields = api.JobYieldResource
+		err = filter.From(yield)
 	default:
 		err = fmt.Errorf("the engines can give %q an engine, and no job filter names that job", job)
 	}
@@ -83,48 +87,84 @@ func providerKeyName(from engineSource, provider api.InferenceProvider) *string 
 // TestModelCatalogueIsWhereTheImagesCarryIt holds this to the two Dockerfiles.
 const modelCatalogueTarget = "/usr/share/xynolog/model-catalogue.json"
 
-// jobEnginesAt: where the Inference document at inference gives jobs an
-// engine, as the launcher names it for an operator to give one.
-func jobEnginesAt(inference string) string {
-	return inference + " spec.engines.jobs"
+// providerKeys: the variables that kb's engines name for their providers'
+// keys. The engine that reads files has no provider, and names none. Each entry
+// is one the launcher wrote or held to its schema (loadWorkerState), so each
+// engine in it is one of the two.
+func providerKeys(kb servedKB) []string {
+	var names []string
+	for _, engine := range kb.Engines {
+		member, err := engine.Member()
+		if err != nil {
+			panic(fmt.Sprintf("what a worker serves %s with: %v", kb.Domain, err))
+		}
+		if model, ok := member.(api.WorkerModelEngineConfig); ok && model.ApiKeyEnv != nil {
+			names = append(names, *model.ApiKeyEnv)
+		}
+	}
+	return names
 }
 
-// errNoJobEngine: the refusal of a worker for an Inference document, at
-// inference, that gives no job an engine.
-func errNoJobEngine(inference string) error {
-	return fmt.Errorf("no job has an engine: the worker has no job to do — give one an engine in %s", jobEnginesAt(inference))
-}
-
-// workerEngines: the engines the worker d does its jobs with, as its document
-// states them. Each is a provider and a model, at one address, under one key,
-// and takes every job given it: they are in the order of the first job that
-// needs each, and each one's jobs in engineJobs' order.
+// workerEngines: the engines the worker d does its jobs with. First its models,
+// as its document states them: each is a provider and a model, at one address,
+// under one key, and takes every job given it. They are in the order of the
+// first job that needs each, and each one's jobs in engineJobs' order. Then,
+// for the worker that reads files for their text, the engine that does, which
+// needs no model.
 func workerEngines(p placement, d workerDefinition) ([]api.WorkerEngineConfig, error) {
-	var engines []api.WorkerEngineConfig
+	var models []api.WorkerModelEngineConfig
 	for _, j := range d.jobs {
 		filter, err := jobFilter(j.job.name)
 		if err != nil {
 			return nil, err
 		}
-		engine := api.WorkerEngineConfig{Engine: *j.engine, ApiKeyEnv: providerKeyName(d.engineSource, j.engine.Provider)}
-		if engine.BaseUrl, err = providerAddress(p, d.engineSource, j.engine.Provider, "the worker "+d.name); err != nil {
+		model := api.WorkerModelEngineConfig{Engine: *j.engine, ApiKeyEnv: providerKeyName(d.engineSource, j.engine.Provider)}
+		if model.BaseUrl, err = providerAddress(p, d.engineSource, j.engine.Provider, "the worker "+d.name); err != nil {
 			return nil, err
 		}
-		at := 0
-		for at < len(engines) && !sameEngine(engines[at], engine) {
-			at++
+		at := slices.IndexFunc(models, func(m api.WorkerModelEngineConfig) bool { return sameEngine(m, model) })
+		if at < 0 {
+			at, models = len(models), append(models, model)
 		}
-		if at == len(engines) {
-			engines = append(engines, engine)
+		models[at].Jobs = append(models[at].Jobs, filter)
+	}
+	engines := make([]api.WorkerEngineConfig, len(models))
+	for i, model := range models {
+		if err := engines[i].From(model); err != nil {
+			return nil, err
 		}
-		engines[at].Jobs = append(engines[at].Jobs, filter)
+	}
+	if d.readsFiles() {
+		reader, err := readerEngine()
+		if err != nil {
+			return nil, err
+		}
+		engines = append(engines, reader)
 	}
 	return engines, nil
 }
 
-// sameEngine: whether two of the worker's engines are one — the same
-// provider and model, at the same address, under the same key.
-func sameEngine(a, b api.WorkerEngineConfig) bool {
+// readerEngine: the engine that reads files for their text.
+func readerEngine() (engine api.WorkerEngineConfig, err error) {
+	err = engine.From(api.WorkerReaderEngineConfig{Reads: readForText()})
+	return engine, err
+}
+
+// readForText: the media types whose text is read out of a file and kept
+// beside it, each of which the worker reads.
+func readForText() []api.DerivedTextMediaType {
+	var read []api.DerivedTextMediaType
+	for _, row := range mediatypes.Rows {
+		if row.TextSource == mediatypes.TextSourceDerived {
+			read = append(read, api.DerivedTextMediaType(row.MediaType))
+		}
+	}
+	return read
+}
+
+// sameEngine: whether two of the worker's models are one — the same provider
+// and model, at the same address, under the same key.
+func sameEngine(a, b api.WorkerModelEngineConfig) bool {
 	return a.Engine == b.Engine && a.BaseUrl == b.BaseUrl && reflect.DeepEqual(a.ApiKeyEnv, b.ApiKeyEnv)
 }
 

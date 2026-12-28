@@ -527,8 +527,8 @@ func TestAStartPlansWhichWorkersItRunsAndWhomItDisplaces(t *testing.T) {
 	if ports := portNumbers(w.needs); len(ports) != 3 || ports[0] != 24100 {
 		t.Errorf("it needs the ports %v, want local's 24100 and one each", ports)
 	}
-	if after := keptState(t); !reflect.DeepEqual(after, kept) {
-		t.Errorf("planning changed what is kept: %+v", after)
+	if after := keptState(t); asKept(t, after) != asKept(t, kept) {
+		t.Errorf("planning changed what is kept: %s", asKept(t, after))
 	}
 
 	w, err = planned(t, pool, 14000, workerAsked{name: "cloud"})
@@ -560,7 +560,7 @@ func TestEachWorkerIsHandedItsOwnKeysAlone(t *testing.T) {
 	changed(t, func(s *workerState) {
 		other := servedAt("b.example:kb", "http://192.168.64.1:14001", "xynolog-worker-local", "m")
 		variable := "OTHER_KEY"
-		other.Engines[0].ApiKeyEnv = &variable
+		other.Engines = modelEngine(api.WorkerModelEngineConfig{Engine: api.Engine{Provider: "anthropic", Model: "m"}, BaseUrl: "https://api.anthropic.com", ApiKeyEnv: &variable})
 		s.serve("local", other)
 		s.turn(exampleDomain, "cloud", true)
 	})

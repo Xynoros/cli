@@ -30,14 +30,14 @@ import (
 const cleanUsage = `Usage: xynolog clean [options]
 
 Remove the persistent local-stack state (Qdrant, Neo4j data, the job
-queue, the Archivist's views and anchored text, and the supervisors' logs)
-for one local xynolog root, the knowledge base's realm at the shared
-issuer, its accounts and clients with it, and, for a knowledge base that
-keeps its index at the shared Qdrant, its collections there. The stack must
-be stopped first — state is never removed while a recorded stack may be
-mounting it. The realm is deleted through the shared Keycloak, and the
-collections through the shared Qdrant: the one running, or, with none
-running, one this clean runs for the delete and stops again.
+queue, the Archivist's views, and the supervisors' logs) for one local
+xynolog root, the knowledge base's realm at the shared issuer, its accounts
+and clients with it, and, for a knowledge base that keeps its index at the
+shared Qdrant, its collections there. The stack must be stopped first —
+state is never removed while a recorded stack may be mounting it. The realm
+is deleted through the shared Keycloak, and the collections through the
+shared Qdrant: the one running, or, with none running,
+one this clean runs for the delete and stops again.
 
 An unscoped clean also deletes every secret the launcher keeps for this
 root, from whichever store keeps them (xynolog settings secret-store): the token-
@@ -63,10 +63,9 @@ Options:
                    keeps every realm here stays), vectors (the knowledge
                    base's index: its own Qdrant's store, or its collections
                    at the shared Qdrant, which keeps every other knowledge
-                   base's), graph, anchored-text, messaging (the NATS
-                   daemon's JetStream store: the job queue and the gateway's
-                   ledger claims — pending work is dropped; jobs are
-                   re-submittable), state (views; they rebuild from the
+                   base's), graph, messaging (the NATS daemon's JetStream
+                   store: the job queue and the gateway's ledger claims —
+                   pending work is dropped; jobs are re-submittable), state (views; they rebuild from the
                    event log on next start), or gateway or librarian (that
                    service's supervisor's events log)
   --root <value>   Another root: a path, a registered basename, or a state

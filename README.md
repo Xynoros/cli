@@ -200,32 +200,38 @@ xynolog stop
   images release, 2G, info) and says where; from then on the file is what
   runs, and one that does not hold refuses the start, with its line, before
   anything is stopped or started. A start warns when it names an older images
-  release than the launcher's.
+  release than the launcher's. A KB's repository holds none.
 - **A machine runs any number of workers**, each with a name, a key, a
   container (`xynolog-worker-<name>`), a port and an account of its own at
   every KB it serves. `local` is every KB's own: it does the jobs of the set of
   models the stack starts on, with the engines its Inference document gives
-  them (`spec.engines.jobs`). Every other Inference document of a KB defines a
-  worker of its name, and `spec.workers` in the machine's `workers.yaml` those
-  this machine provides, with one set of engines at every KB (`xynolog worker
-  add <name> --inference <provider>`, `xynolog worker remove`). `xynolog worker
-  list` says which there are, where each is on and what it does.
+  them (`spec.engines.jobs`), and it reads the KB's PDFs, which needs no model
+  and which no other worker does. Every other Inference document of a KB that
+  gives a job an engine defines a worker of its name, and `spec.workers` in the
+  machine's `workers.yaml` those this machine provides, with one set of engines
+  at every KB (`xynolog worker add <name> --inference <provider>`, `xynolog
+  worker remove`). `xynolog worker list` says which there are, where each is on
+  and what it does.
 - **A worker is on or off at each KB.** `local` is on; another set's worker is
   off until it is switched on; one this machine provides is switched on by a
   KB's first start when the set it starts on names the same provider, and is
   off everywhere else. `xynolog worker kb add --worker <name>` and `kb remove`
   switch one, at once where the KB's stack runs: it is given its account and
   works there, or stops and has its account locked. Switched on again, it is
-  the same account. What is said of each is kept in `shared/workers.json` in
-  the data home, beside the workers' keys.
+  the same account. A start says so when `local` is off, since nobody then
+  reads the KB's PDFs. What is said of each is kept in `shared/workers.json`
+  in the data home, beside the workers' keys.
 - **A worker's list is the KBs it serves**, and its document, naming every one,
   is `shared/worker-<name>.json` in the state home. `xynolog worker kb add
   <domain> --worker <name>` puts one someone else runs on the list of a worker
   this machine provides. A start puts its KB on the list of each worker that is
   on there, and takes off every list any other local KB whose gateway was on
-  its port, and says so. It resolves every provider key the engines of the
-  workers it runs name, and refuses when one is missing, naming what names it;
-  each worker is handed its own. A worker's record lives beside the stacks and
+  its port, and says so. What another xynolog kept there of a local KB, in a
+  form this one's workers do not take, is left out and said, until that KB's
+  next start writes it again: one entry never keeps a worker from the other
+  KBs. A start resolves every provider key the engines of the workers it runs
+  name, and refuses when one is missing, naming what names it; each worker is
+  handed its own. A worker's record lives beside the stacks and
   its port (24100 for `local`, from 24106 for the others) is never among a
   stack's claims. A start KEEPS a running worker when it runs the image and
   memory the start would, its record says this start's runtime and address, and
@@ -1025,9 +1031,8 @@ runs at the `resources.limits.memory` that document states, which `xynolog
 init` writes from one table in the launcher; Ollama and the telemetry
 containers run at that table's own
 ([Configuration](https://github.com/xynolog/docs/blob/main/operator/administration/CONFIGURATION.md#memory)).
-The gateway's capacity follows the ceiling it runs with, and the Smelter
-works on the PDFs at once its `pdfsAtOnce` states. The ceilings are visible in
-every `--dry-run` line.
+The gateway's capacity follows the ceiling it runs with. The ceilings are
+visible in every `--dry-run` line.
 
 On Apple container specifically, ceilings approximate commitments — each one
 sizes a VM whose kernel and page cache grow into it — so a live start sums
@@ -1124,7 +1129,7 @@ XDG directories on Linux, and each other system's own equivalent:
 A knowledge base's `roots/<key>/` holds one directory per store — `neo4j/`
 (graph), `qdrant/` (vectors, when it runs its own Qdrant), `nats/` (job
 queue and signals), `state/`
-(views and projections), `anchored-text/`, `gateway/` and `librarian/` (each
+(views and projections), `gateway/` and `librarian/` (each
 service's supervisor's events log) — and `logs/`, the container logs a start
 keeps before it removes the containers. Its kept secrets are files beside
 them, unless `xynolog settings secret-store` names another store. `shared/`
@@ -1164,12 +1169,6 @@ clears it. (The Neo4j subdirs are host-side mode 777: its
 entrypoint refuses to boot unless its `test -w` gate passes, and Apple
 container's virtiofs won't let it chown a mount root.)
 
-The anchored-text store (`anchored-text/`) is a projection with no image stamp,
-mounted into the Archivist alone. Each entry carries the stamp of the PDF reader and
-the OCR engine that derived it, and is served only under the stamp the Smelter
-states, so no image change clears it: an older stamp's entries stay on disk, served
-to no one, until `xynolog clean --store anchored-text`.
-
 No store is mounted by two containers: under Apple container each container is
 its own VM, and a second mounter of a host directory can read a file cut short.
 The state tree (`state/`) is the Archivist's alone, and the gateway and the
@@ -1177,7 +1176,7 @@ Librarian each mount a store of their own (`gateway/`, `librarian/`) for their
 supervisor's events log, which no image stamps.
 
 `xynolog clean` is the one way this state dies: it removes the current
-root's state directory (`--store identity-store|vectors|graph|anchored-text|messaging|state|gateway|librarian`
+root's state directory (`--store identity-store|vectors|graph|messaging|state|gateway|librarian`
 scopes to one
 store; `--dry-run` shows what would go, with sizes; `--root <path|name|key>`
 targets another root — a literal key is how you remove *orphaned* state

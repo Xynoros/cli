@@ -255,11 +255,7 @@ func identitySync(u *UI, args []string) int {
 		failAccounts(u, "Reconciling realm "+r.realm, err)
 		return 1
 	}
-	if _, err := changeWorkerState(func(s *workerState) error {
-		accounts.keepRegistered(s)
-		return nil
-	}); err != nil {
-		u.Fail("Keeping which key each worker has at this realm: %v", err)
+	if !changeKeptWorkers(u, "Keeping which key each worker has at this realm", accounts.keepRegistered) {
 		return 1
 	}
 
@@ -423,11 +419,9 @@ func grantOtherWorker(u *UI, root, config, name, where string, key []byte) (api.
 		return none, rep, false
 	}
 	if own {
-		if _, err := changeWorkerState(func(s *workerState) error {
+		if !changeKeptWorkers(u, "Keeping which key the worker "+name+" has at this realm", func(s *workerState) {
 			s.registered(r.kb.ident.domain(), name, k.thumbprint)
-			return nil
-		}); err != nil {
-			u.Fail("Keeping which key the worker %s has at this realm: %v", name, err)
+		}) {
 			return none, rep, false
 		}
 	}

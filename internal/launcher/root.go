@@ -677,11 +677,7 @@ func forgetRoot(u *UI, arg string) (forgotten, bool) {
 	// No worker asks for a knowledge base that is no longer here. What was said
 	// of each there stays, for a start that brings it back.
 	if domain := domainOf(e.Did); domain != "" && !slices.ContainsFunc(reg.Roots, func(o rootEntry) bool { return o.Did == e.Did }) {
-		if _, err := changeWorkerState(func(s *workerState) error {
-			s.leave(domain)
-			return nil
-		}); err != nil {
-			u.Fail("Taking %s off the workers' lists: %v", e.Path, err)
+		if !changeKeptWorkers(u, "Taking "+e.Path+" off the workers' lists", func(s *workerState) { s.leave(domain) }) {
 			return forgotten{}, false
 		}
 	}

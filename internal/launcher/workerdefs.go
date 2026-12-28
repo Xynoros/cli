@@ -5,11 +5,13 @@ package launcher
 // document state one:
 //
 //   - a knowledge base's Inference documents: the one its stack starts on is
-//     its `local`, and each other that gives a job an engine is a worker called
-//     by the document's name;
+//     its `local`, whatever it says, and each other that gives a job an engine
+//     is a worker called by the document's name;
 //   - this machine's worker document (spec.workers), whose workers do the same
 //     jobs with the same models at every knowledge base.
 //
+// `local` also reads the files whose text is not their bytes, such as PDFs, which
+// needs no model. So every knowledge base has it, and no other worker does that.
 // A name is one worker's. Where each is switched on is kept in workerstate.go.
 
 import (
@@ -49,14 +51,15 @@ func inferenceSource(st *stack.Stack) engineSource {
 	return engineSource{document: st.Files.Inference, at: "spec.providers", providers: st.Inference.Spec.Providers}
 }
 
-// localDefinition: the knowledge base's own worker for the set its stack
-// starts on, st's; none when that set gives no job an engine.
-func localDefinition(st *stack.Stack) []workerDefinition {
-	jobs := jobEngines(st.Inference.Spec.Engines.Jobs)
-	if len(jobs) == 0 {
-		return nil
-	}
-	return []workerDefinition{{name: localWorker, engineSource: inferenceSource(st), jobs: jobs}}
+// localDefinition: the knowledge base's own worker, for the set its stack starts
+// on, st's.
+func localDefinition(st *stack.Stack) workerDefinition {
+	return workerDefinition{name: localWorker, engineSource: inferenceSource(st), jobs: jobEngines(st.Inference.Spec.Engines.Jobs)}
+}
+
+// readsFiles: whether d reads files for their text.
+func (d workerDefinition) readsFiles() bool {
+	return d.name == localWorker
 }
 
 // definedWorkers: every worker the knowledge base at root, started on st's
@@ -64,7 +67,7 @@ func localDefinition(st *stack.Stack) []workerDefinition {
 // name, then this machine's, in its document's order. It refuses a name two
 // documents give, and a worker of this machine's that cannot do a job.
 func definedWorkers(root string, st *stack.Stack, pool workerPoolDocument) ([]workerDefinition, error) {
-	defs := localDefinition(st)
+	defs := []workerDefinition{localDefinition(st)}
 	started := st.Inference.Metadata.Name
 	sets := map[string]string{started: st.Files.Inference}
 	for _, name := range stack.InferenceNames(root) {

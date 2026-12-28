@@ -303,9 +303,6 @@ func logSources(u *UI, runtime, service, worker, repoFlag, rootFlag string) (log
 		return roleContainer(svc, key), true
 	}
 
-	// The default set is the services this stack runs: one its config gives
-	// nothing to do has no container to follow, and is refused only when
-	// asked for by name.
 	src := logSource{runtime: rt, csName: csName}
 	services := logServices
 	if service != "" {
@@ -321,7 +318,6 @@ func logSources(u *UI, runtime, service, worker, repoFlag, rootFlag string) (log
 			src.follow = append(src.follow, workers...)
 		case csName != "": // codespace: wire-level names, no per-service record
 			src.follow = append(src.follow, followed{service: svc, handle: roleContainer(svc, key)})
-		case service == "" && st != nil && st.Services[svc].Provided == providedNone:
 		default:
 			h, ok := handleFor(svc)
 			if !ok {

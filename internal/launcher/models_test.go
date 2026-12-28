@@ -70,8 +70,8 @@ func TestEngineModelsAreSortedAndDeduped(t *testing.T) {
 	// Engines of mixed providers list remote models too — these ARE the models
 	// this stack performs inference with, whoever serves them — each under the
 	// provider its engine names.
-	st.Inference.Spec.Engines.Jobs.Yield = &api.Engine{Provider: api.InferenceProviderAnthropic, Model: "claude-sonnet-4-5"}
-	got := engineModels(usedEngines(st, localDefinition(st)))
+	st.Inference.Spec.Engines.Jobs.Yield.Resource = &api.Engine{Provider: api.InferenceProviderAnthropic, Model: "claude-sonnet-4-5"}
+	got := engineModels(usedEngines(st, []workerDefinition{localDefinition(st)}))
 	want := []servedModel{
 		{Model: "claude-sonnet-4-5", Provider: "anthropic"},
 		{Model: "gemma4:26b", Provider: "ollama"},

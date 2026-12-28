@@ -299,16 +299,16 @@ func (x *planExec) preflight(images []string) {
 	}
 }
 
-// startImages: the images of Xynolog's own a start runs: each of the stack's
-// services it starts, and the workers' when one runs. A start that reads no
-// documents (plan nil) runs none of them.
+// startImages: the images of Xynolog's own a start runs: that of each of the
+// stack's services it starts, and the workers' when one runs. A start that
+// reads no documents (plan nil) runs none of them.
 func startImages(plan *launchPlan, opts startOptions) []string {
 	if plan == nil {
 		return nil
 	}
 	var images []string
 	for _, svc := range stackServices {
-		if plan.runs(svc) && opts.includes(svc) {
+		if opts.includes(svc) {
 			images = append(images, plan.Images[svc])
 		}
 	}

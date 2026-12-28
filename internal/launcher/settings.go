@@ -477,7 +477,7 @@ func loadRootStack(u *UI, kb kbRoot, name string) (*stack.Stack, bool) {
 	if !ok {
 		return nil, false
 	}
-	if _, err := derivePlan(st, issuer, vectors, kb.key(), 0, localDefinition(st)); err != nil {
+	if _, err := derivePlan(st, issuer, vectors, kb.key(), 0, []workerDefinition{localDefinition(st)}); err != nil {
 		u.Fail("%v", err)
 		return nil, false
 	}

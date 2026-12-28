@@ -50,6 +50,9 @@ type workersPlan struct {
 	machine []workerDefinition
 	// registered: the key each worker's account there was last given here.
 	registered map[string]string
+	// outdated: what is kept that no worker takes, but for what this start
+	// writes again (workerState.outdated).
+	outdated []outdatedKB
 
 	// gatewayPort: where this start places the gateway for containers. A start
 	// of one worker moves no gateway, and has none (0).
@@ -95,6 +98,7 @@ func workersAt(kb kbRoot, st *stack.Stack, pool workerPoolDocument, startedBefor
 	}
 	w := workersPlan{domain: kb.ident.domain(), asked: asked, turns: map[string]bool{}}
 	w.registered = state.KnowledgeBases[w.domain].Keys
+	w.outdated = slices.DeleteFunc(state.outdated, func(o outdatedKB) bool { return o.domain == w.domain && w.concerns(o.worker) })
 	for _, d := range defs {
 		if d.byMachine {
 			w.machine = append(w.machine, d)
@@ -207,6 +211,18 @@ func (w workersPlan) isOn(name string) bool {
 	return slices.ContainsFunc(w.on, func(d workerDefinition) bool { return d.name == name })
 }
 
+// off: what this start says of the knowledge base going without: every worker is
+// off there, or the one that reads its PDFs is. "" when neither is so.
+func (w workersPlan) off() string {
+	switch {
+	case len(w.on) == 0:
+		return "every worker is off at this knowledge base, so none does its jobs or reads its PDFs"
+	case w.concerns(localWorker) && !w.isOn(localWorker):
+		return localWorker + " is off at this knowledge base, so no worker reads its PDFs"
+	}
+	return ""
+}
+
 // keysNamed: the variables the document of the worker name will name when it
 // serves serving, each once.
 func (w workersPlan) keysNamed(name string, serving servingWorker) []namedKey {
@@ -235,11 +251,9 @@ func (w workersPlan) keysNamed(name string, serving servingWorker) []namedKey {
 		}
 	}
 	for _, kb := range serving.Local {
-		for _, e := range kb.Engines {
-			if e.ApiKeyEnv != nil {
-				add(*e.ApiKeyEnv, fmt.Sprintf("%s, which the worker %s serves too,", kb.Domain, name),
-					fmt.Sprintf("Or switch the worker off there:  xynolog worker kb remove --worker %s --root <its folder>", name))
-			}
+		for _, variable := range providerKeys(kb) {
+			add(variable, fmt.Sprintf("%s, which the worker %s serves too,", kb.Domain, name),
+				fmt.Sprintf("Or switch the worker off there:  xynolog worker kb remove --worker %s --root <its folder>", name))
 		}
 	}
 	return keys
@@ -288,11 +302,10 @@ func (w workersPlan) keepTurns() error {
 	if len(w.turns) == 0 {
 		return nil
 	}
-	_, err := changeWorkerState(func(s *workerState) error {
+	_, err := changeWorkerState(func(s *workerState) {
 		for name, on := range w.turns {
 			s.turn(w.domain, name, on)
 		}
-		return nil
 	})
 	return err
 }
@@ -307,12 +320,9 @@ func (w workersPlan) runsNone() bool {
 }
 
 // errNoWorker: the refusal of a start of workers that would run none.
-func (w workersPlan) errNoWorker(st *stack.Stack) error {
+func (w workersPlan) errNoWorker() error {
 	if w.asked.name != "" {
 		return fmt.Errorf("the worker %s is off at this knowledge base: switch it on (xynolog worker kb add --worker %s)", w.asked.name, w.asked.name)
-	}
-	if len(jobEngines(st.Inference.Spec.Engines.Jobs)) == 0 {
-		return errNoJobEngine(st.Files.Inference)
 	}
 	return fmt.Errorf("every worker is off at this knowledge base: switch one on (xynolog worker kb add --worker %s)", localWorker)
 }

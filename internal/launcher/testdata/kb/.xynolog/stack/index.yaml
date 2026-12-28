@@ -25,7 +25,6 @@ spec:
   smelter:
     image: ghcr.io/xynolog/xynolog-smelter:latest
     resources: { limits: { memory: 2G } }
-    pdfsAtOnce: 1
   weaver:
     image: ghcr.io/xynolog/xynolog-weaver:latest
     resources: { limits: { memory: 2G } }

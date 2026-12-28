@@ -29,8 +29,8 @@ func TestWorkerDocumentReachesAProviderAtTheAddressItsEntryStates(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	engines := theKB(t, workerDocumentFrom(t, b)).Engines
-	var vllm *api.WorkerEngineConfig
+	engines := modelsOf(t, theKB(t, workerDocumentFrom(t, b)))
+	var vllm *api.WorkerModelEngineConfig
 	for i := range engines {
 		if engines[i].Engine.Provider == api.InferenceProviderVllm {
 			vllm = &engines[i]
@@ -74,7 +74,7 @@ func TestWorkerDocumentNamesAProvidersKeyAndTheModelCatalogue(t *testing.T) {
 		t.Errorf("the Librarian is told its model catalogue is %q, want %s", got, modelCatalogueTarget)
 	}
 	var keyed bool
-	for _, engine := range theKB(t, doc).Engines {
+	for _, engine := range modelsOf(t, theKB(t, doc)) {
 		if engine.Engine.Provider == api.InferenceProviderOpenai {
 			keyed = engine.ApiKeyEnv != nil && *engine.ApiKeyEnv == "OPENAI_API_KEY" && engine.BaseUrl == baseURL
 		}

@@ -433,16 +433,6 @@ func (p *launchPlan) memory(role string) string {
 	return p.Roles[role].Memory
 }
 
-// runs: whether this start runs role's container, asked of the roles the
-// launcher places by fiat — Xynolog's own services and the observability tier
-// — and never of a dependency role, whose presence has more answers than two
-// (flowDepRole). The plan carries the one fiat role a config decides, the
-// worker; a role it does not carry runs whenever the walk reaches it.
-func (p *launchPlan) runs(role string) bool {
-	rp, planned := p.Roles[role]
-	return !planned || rp.Presence == presenceLauncher
-}
-
 // planPortChecks: the must-be-free ports, derived from the plan — only roles
 // the launcher actually provides claim ports, and a port a person and the
 // containers both dial claims its containers' side too (e). The order is the
@@ -462,9 +452,7 @@ func planPortChecks(plan *launchPlan, e exposure) []portNeed {
 	gateway := portNeed{plan.GatewayPort, "Gateway"}
 	checks = append(append(checks, gateway), e.containersSideNeed("gateway", gateway, plan.GatewayPort)...)
 	for _, role := range fiatRoles() {
-		if plan.runs(role) {
-			checks = append(checks, plan.portNeeds(role)...)
-		}
+		checks = append(checks, plan.portNeeds(role)...)
 	}
 	return checks
 }
@@ -485,10 +473,9 @@ func rolePortNeeds(plan *launchPlan, role string, e exposure) []portNeed {
 
 // fiatRoles: the stack's roles whose ports are the launcher's fiat, whatever
 // a config says — the Xynolog services behind the gateway. ONE list for the
-// two sites that decide it: a full start requires the ports of the ones it
-// runs free, and a stop holding no record of the stack's claims verifies
-// every one's released. The telemetry's and the worker's are shared,
-// not a stack's.
+// two sites that decide it: a full start requires their ports free, and a stop
+// holding no record of the stack's claims verifies every one's released. The
+// telemetry's and the workers' are shared, not a stack's.
 func fiatRoles() []string {
 	return []string{"smelter", "weaver", "archivist", "librarian", "dispatcher"}
 }
@@ -923,15 +910,6 @@ func derivePlan(st *stack.Stack, issuer *issuerDocument, vectors *vectorStoreDoc
 		}
 		plan.Roles["inference"] = rp
 	}
-
-	// worker — the one of Xynolog's own services the documents decide: the
-	// knowledge base has one when a worker is on there, run as this machine's
-	// document says (runWorkerAs).
-	worker := rolePlan{Role: "worker", Driver: driverXynolog, Presence: presenceAbsent}
-	if len(on) > 0 {
-		worker.Presence = presenceLauncher
-	}
-	plan.Roles["worker"] = worker
 
 	return plan, nil
 }

@@ -166,17 +166,11 @@ func flowFullStart(x executor, fc flowCtx) int {
 	// Before anything is torn down: a start whose images do not verify leaves
 	// the running stack as it was.
 	x.banner("Verifying Images")
-	var services []string
-	for _, svc := range stackServices {
-		if fc.plan.runs(svc) {
-			services = append(services, svc)
-		}
-	}
 	// The workers' is verified with them, and pulled by their own flow, only
 	// as one restarts.
-	verified := services
+	verified := stackServices
 	if len(fc.plan.Workers.runs) > 0 {
-		verified = append(slices.Clone(services), "worker")
+		verified = append(slices.Clone(stackServices), "worker")
 	}
 	if !verifyStackImages(x, fc, verified) {
 		return 1
@@ -241,7 +235,7 @@ func flowFullStart(x executor, fc flowCtx) int {
 
 	x.banner("Pulling Images")
 	pulled := false
-	for _, svc := range services {
+	for _, svc := range stackServices {
 		if locallyBuilt(fc.plan.Images[svc]) {
 			continue
 		}
@@ -505,13 +499,15 @@ func flowWorkers(x executor, fc flowCtx, addr string, otel []string) int {
 		}
 		entries[d.name] = entry
 	}
-	if len(w.on) == 0 {
-		why, at := "every worker is off at this knowledge base", "xynolog worker kb add --worker "+localWorker
-		if len(jobEngines(fc.stack.Inference.Spec.Engines.Jobs)) == 0 {
-			why, at = "no job has an engine", "give one an engine in "+jobEnginesAt(fc.plan.Inference)
-		}
-		x.say(sayLog, "workers — %s, so none serves it %s", why, x.dim("("+at+")"))
-		x.note("workers: %s, so none serves it (%s)", why, at)
+	if off := w.off(); off != "" {
+		at := "xynolog worker kb add --worker " + localWorker
+		x.say(sayLog, "workers — %s %s", off, x.dim("("+at+")"))
+		x.note("workers: %s (%s)", off, at)
+	}
+	for _, o := range w.outdated {
+		said, then := o.said()
+		x.say(sayWarn, "%s %s", said, x.dim(then))
+		x.note("%s %s", said, then)
 	}
 	if w.idle != "" {
 		x.say(sayLog, "workers — %s does nothing here: the stack starts on its set, whose jobs are %s's", w.idle, localWorker)
@@ -926,9 +922,8 @@ func flowGateway(x executor, fc flowCtx, addr, stage string, otel []string) int 
 		return 1
 	}
 	// The gateway's one state mount is its own store, for its supervisor's
-	// events log (gatewayArgs). No image stamps it. It mounts neither the
-	// Archivist's state tree nor the anchored-text store: no store is mounted
-	// by two containers.
+	// events log (gatewayArgs). No image stamps it. It does not mount the
+	// Archivist's state tree: no store is mounted by two containers.
 	extra, ok := x.stateMountsUnstamped("gateway", fc.kb)
 	if !ok {
 		return 1
@@ -960,10 +955,8 @@ func flowGateway(x executor, fc flowCtx, addr, stage string, otel []string) int 
 func flowSidecar(x executor, fc flowCtx, sc sidecarSpec, addr, stage string, otel []string) int {
 	spec := xynologDescriptor(sc.svc)
 	x.banner(startBanner(fc, sc.noun))
-	// No sidecar mounts a store: the Smelter keeps its anchored text on the
-	// Archivist's surface, and the Weaver keeps nothing. Each reads its own
-	// configuration document, staged for it, and proves itself with the
-	// root's secret for it.
+	// No sidecar mounts a store. Each reads its own configuration document,
+	// staged for it, and proves itself with the root's secret for it.
 	var args []string
 	switch sc.svc {
 	case "smelter":
@@ -1006,22 +999,16 @@ func flowSidecar(x executor, fc flowCtx, sc sidecarSpec, addr, stage string, ote
 // boot-time bus requests are answered here and must find the pumps attached.
 func flowArchivist(x executor, fc flowCtx, addr, stage string, otel []string) int {
 	x.banner(startBanner(fc, "Archivist"))
-	// The anchored-text store is the Archivist's alone and no image stamps
-	// it; the state tree it stamps, as the projection writer.
-	extra, ok := x.stateMountsUnstamped("anchored-text", fc.kb)
-	if !ok {
-		return 1
-	}
+	// It stamps the state tree, as the projection writer.
 	state, ok := x.stateMounts("state", stateStores["state"], fc.plan.Images["archivist"], fc.kb)
 	if !ok {
 		return 1
 	}
-	extra = append(extra, state...)
 	clientSecret, ok := x.serviceClientSecret(fc.kb, "archivist")
 	if !ok {
 		return 1
 	}
-	args := archivistArgs(fc.kb.key(), x.val(fc.kb.dir, "<kb-root>"), stage, x.exposure(addr), fc.plan.servicePort("archivist"), clientSecret, fc.plan.Images["archivist"], fc.plan.Memory["archivist"], fc.envFor("archivist"), otel, extra...)
+	args := archivistArgs(fc.kb.key(), x.val(fc.kb.dir, "<kb-root>"), stage, x.exposure(addr), fc.plan.servicePort("archivist"), clientSecret, fc.plan.Images["archivist"], fc.plan.Memory["archivist"], fc.envFor("archivist"), otel, state...)
 	id, ok := x.runDetached(args)
 	if !ok {
 		x.say(sayFail, "Archivist failed to start.")
@@ -1308,14 +1295,14 @@ func flowService(x executor, fc flowCtx, m groupMember) int {
 // nothingToLaunch: whether `start --service svc` is a no-op — a dependency the
 // documents hand to somebody else, or do not reference. ONE decider for the
 // flow's gate and the summary that follows it. Never one of Xynolog's own
-// services: a start of workers that would run none is refused before anything
-// runs (workersPlan.errNoWorker), not passed over.
+// services: the plan does not carry them, and a start of workers that would
+// run none is refused before anything runs (workersPlan.errNoWorker).
 func nothingToLaunch(plan *launchPlan, svc string) (rolePlan, bool) {
 	if plan == nil {
 		return rolePlan{}, false
 	}
 	rp, planned := plan.Roles[svc]
-	if !planned || rp.Driver == driverXynolog {
+	if !planned {
 		return rolePlan{}, false
 	}
 	return rp, rp.Presence == presenceExternal || rp.Presence == presenceAbsent

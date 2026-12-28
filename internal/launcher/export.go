@@ -36,8 +36,9 @@ import (
 const exportUsage = `Usage: xynolog export [options]
 
 Write a KB's durable state to a .tar.gz — the content files and the event log.
-Nothing derived: projections, jobs, anchored text and the databases all rebuild
-from the log, and they live outside the KB root anyway.
+A PDF's text is among the files, as the worker added it. Nothing derived:
+projections, jobs and the databases all rebuild from the log, and they live
+outside the KB root anyway.
 
 The archive is the KB directory itself, so it needs no Xynolog to read:
 

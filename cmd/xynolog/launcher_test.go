@@ -3482,49 +3482,11 @@ func TestStatePersistsAcrossStarts(t *testing.T) {
 	}
 }
 
-// The anchored-text store — a coordinate map per representation that costs
-// ~2.9s/page of OCR to rebuild — is mounted state, not container state.
-// Unmounted it lives in the container and dies with it on every `stop`, and
-// the Smelter's reconcile re-derives every lost map on the next start.
-//
-// The container path is a constant — the Archivist's document names it — so
-// this mount looks like every other one: KB identity on the host side only.
-func TestAnchoredTextStorePersistsAcrossStarts(t *testing.T) {
-	s := newScenario(t, "container")
-	if _, stderr, code := s.run(t, "start"); code != 0 {
-		t.Fatalf("first start: exit %d\nstderr:\n%s", code, stderr)
-	}
-	dir := stateRootFor(s.home, testKBKey)
-	if _, err := os.Stat(filepath.Join(dir, "anchored-text")); err != nil {
-		t.Fatalf("anchored-text state dir after start: %v", err)
-	}
-	mount := filepath.Join(dir, "anchored-text") + ":/anchored-text"
-	firstBoot := strings.Count(string(s.mustLog(t)), mount)
-
-	s.killServes(t)
-	if _, stderr, code := s.run(t, "start"); code != 0 {
-		t.Fatalf("second start: exit %d\nstderr:\n%s", code, stderr)
-	}
-	// The invariant is PERSISTENCE — a restart mounts the store exactly as
-	// the first boot did — so it is asserted against the first boot rather
-	// than against a hard-coded total.
-	//
-	// A literal count would encode how many containers mount it, which is
-	// TestNoStoreIsMountedByTwoContainers' question, not this one's.
-	if firstBoot == 0 {
-		t.Fatalf("anchored-text mount absent from the first boot")
-	}
-	if total := strings.Count(string(s.mustLog(t)), mount); total != firstBoot*2 {
-		t.Errorf("anchored-text mount did not survive the restart: %d on the first boot, %d across both", firstBoot, total)
-	}
-}
-
 // No store is mounted by two containers. Under Apple container each container
 // is its own VM, and a reader in one keeps a renamed file's old length, so a
 // second mounter of a host directory is a reader that can be handed a file cut
-// short. The anchored-text store and the state tree are the Archivist's
-// alone: the Smelter keeps its entries on the Archivist's surface, and the
-// Librarian reads the views on the bus.
+// short. The state tree is the Archivist's alone: the Librarian reads the views
+// on the bus.
 func TestNoStoreIsMountedByTwoContainers(t *testing.T) {
 	name := regexp.MustCompile(`--name (xynolog-\S+)`)
 	for _, rt := range []string{"container", "docker"} {
@@ -3576,74 +3538,10 @@ func TestNoStoreIsMountedByTwoContainers(t *testing.T) {
 					t.Errorf("the %s store is mounted by %d containers, want one: %s", store, len(by), strings.Join(by, ", "))
 				}
 			}
-			for _, store := range []string{"anchored-text", "state"} {
-				if by := containers(store); len(by) != 1 || by[0] != "xynolog-example.github.io-test-kb-archivist" {
-					t.Errorf("the %s store is mounted into %v, want the Archivist alone", store, by)
-				}
+			if by := containers("state"); len(by) != 1 || by[0] != "xynolog-example.github.io-test-kb-archivist" {
+				t.Errorf("the state tree is mounted into %v, want the Archivist alone", by)
 			}
 		})
-	}
-}
-
-// No image stamps the anchored-text store. Each entry carries the stamp of
-// what derived it and is served only under the stamp the Smelter states, so an
-// image change, the Smelter's or the Archivist's, clears nothing: what an
-// older stamp derived stays until `clean --store anchored-text`.
-func TestAnImageChangeClearsNothingFromTheAnchoredTextStore(t *testing.T) {
-	s := newScenario(t, "container")
-	dir := stateRootFor(s.home, testKBKey)
-	entry := filepath.Join(dir, "anchored-text", "ab", "cd", "kept.json")
-	if err := os.MkdirAll(filepath.Dir(entry), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(entry, []byte(`{"v":3,"stamp":"reader-0+engine-0","declined":"encrypted"}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	meta := `{"kbRoot":"` + inJSON(s.kb) + `","stores":{"anchored-text":{"image":"ghcr.io/xynolog/xynolog-smelter:0.0.0-old"}}}`
-	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(meta), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, stderr, code := s.run(t, "start"); code != 0 {
-		t.Fatalf("start: exit %d\nstderr:\n%s", code, stderr)
-	}
-	if _, err := os.Stat(entry); err != nil {
-		t.Errorf("an image change cleared the anchored-text store: %v", err)
-	}
-}
-
-// The anchored-text store is a projection — every entry is reproducible from
-// the resource's bytes — so `clean` may take it, and an image change clears
-// rather than refuses.
-func TestCleanTakesTheAnchoredTextStore(t *testing.T) {
-	s := newScenario(t, "container")
-	if _, stderr, code := s.run(t, "start"); code != 0 {
-		t.Fatalf("start: exit %d\nstderr:\n%s", code, stderr)
-	}
-	dir := stateRootFor(s.home, testKBKey)
-	// Sharded the way the KB's own event log is sharded, so the sweep must
-	// reach through the fan-out, not just the top directory.
-	entry := filepath.Join(dir, "anchored-text", "ab", "cd")
-	if err := os.MkdirAll(entry, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(entry, "deadbeef.json"), []byte(`{"v":1}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if _, stderr, code := s.run(t, "stop"); code != 0 {
-		t.Fatalf("stop: exit %d\nstderr:\n%s", code, stderr)
-	}
-	stdout, stderr, code := s.run(t, "clean", "--store", "anchored-text")
-	if code != 0 {
-		t.Fatalf("clean --store anchored-text: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "anchored-text")); !os.IsNotExist(err) {
-		t.Errorf("clean --store anchored-text left the tree behind: %v", err)
-	}
-	// And the other stores are untouched — a scoped clean is scoped.
-	for _, store := range []string{filepath.Join(dir, "neo4j"), filepath.Join(sharedStateFor(s.home), "qdrant"), filepath.Join(sharedStateFor(s.home), "postgres")} {
-		if _, err := os.Stat(store); err != nil {
-			t.Errorf("clean --store anchored-text took %s too: %v", store, err)
-		}
 	}
 }
 
@@ -8168,14 +8066,14 @@ func TestStartExternalGraphBoot(t *testing.T) {
 	mustContain(t, "stop argv", stopArgv, "stop fid-xynolog-example.github.io-test-kb-gateway")
 }
 
-// --- a stack without a worker ---
+// --- a knowledge base that names no engine for a job ---
 
-// noJobEngines: an Inference document, no-worker, that gives each actor an
+// noJobEngines: an Inference document, no-engine, that gives each actor an
 // engine and no job one.
 const noJobEngines = `apiVersion: xynolog.org/v1alpha1
 kind: Inference
 metadata:
-  name: no-worker
+  name: no-engine
 spec:
   providers:
     ollama: {}
@@ -8186,53 +8084,38 @@ spec:
     jobs: {}
 `
 
-// noJobEnginesAt: where a start names giving a job an engine, for that
-// document.
-var noJobEnginesAt = filepath.FromSlash(".xynolog/stack/inference/no-worker.yaml") + " spec.engines.jobs"
-
-// A worker asked for by name, when no job has an engine, is refused before
-// anything is pulled or run, naming where a job is given one: the plan names
-// no image for a worker it does not run.
-func TestStartServiceWorkerRefusesWhenNoJobHasAnEngine(t *testing.T) {
-	s := newScenario(t, "container")
-	writeDocument(t, s, "inference/no-worker.yaml", noJobEngines)
-	stdout, stderr, code := s.run(t, "start", "--service", "worker", "--config", "no-worker")
-	if code != 1 {
-		t.Fatalf("exit %d, want 1\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+// onlyReads: the worker serves the scenario's knowledge base with the engine
+// that reads PDFs, and with no model.
+func onlyReads(t *testing.T, s *scenario) {
+	t.Helper()
+	serves := documentOf(t, s, "local").KnowledgeBases
+	if got := servedBy(t, s, "local"); !slices.Equal(got, []string{"example.github.io:test-kb"}) {
+		t.Fatalf("local serves %v, want this knowledge base", got)
 	}
-	mustContain(t, "output", stdout+stderr, "no job has an engine", noJobEnginesAt)
-	mustNotContain(t, "argv", s.argv(t), "pull", "xynolog-worker")
+	engines, err := json.Marshal(serves[0].Engines)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(engines) != `[{"reads":["application/pdf"]}]` {
+		t.Errorf("the worker's engines for it are %s, want the one that reads PDFs alone", engines)
+	}
 }
 
-// An Inference document that gives no job an engine starts everything else
-// and no worker: none is pulled, staged a document, given a port or run, and
-// the start says so once, naming where a job is given one. What reads the stack
-// afterwards reads it as it is: status reports the worker as not configured
-// and the stack as healthy, logs follow the services that run, and stop sweeps
-// no worker.
-func TestStartWithoutAWorkerBoot(t *testing.T) {
+// A knowledge base whose Inference document gives no job an engine starts as
+// any other does, its worker with it: the worker reads its PDFs, which needs
+// no model, and is given no other job of it. What reads the stack afterwards
+// finds the worker running, and stop stops it.
+func TestStartOfAKnowledgeBaseThatNamesNoEngineBoot(t *testing.T) {
 	s := newScenario(t, "container")
-	writeDocument(t, s, "inference/no-worker.yaml", noJobEngines)
-	stdout, stderr, code := s.run(t, "start", "--config", "no-worker")
+	writeDocument(t, s, "inference/no-engine.yaml", noJobEngines)
+	stdout, stderr, code := s.run(t, "start", "--config", "no-engine")
 	if code != 0 {
 		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	started := s.argv(t)
-	checkGolden(t, "start-no-worker-boot.argv", started)
+	checkGolden(t, "start-no-engine-boot.argv", s.argv(t))
+	mustContain(t, "stdout", stdout, "🚀 Xynolog stack is up")
+	onlyReads(t, s)
 
-	mustContain(t, "stdout", stdout,
-		"workers — no job has an engine, so none serves it (give one an engine in "+noJobEnginesAt+")",
-		"🚀 Xynolog stack is up")
-	if n := strings.Count(stdout+stderr, noJobEnginesAt); n != 1 {
-		t.Errorf("the start names %s %d times, want once\nstdout:\n%s\nstderr:\n%s", noJobEnginesAt, n, stdout, stderr)
-	}
-	mustNotContain(t, "start argv", started, "run -d --name xynolog-worker-local", "xynolog-worker:", "24100")
-	mustContain(t, "start argv", started, "run -d --name xynolog-example.github.io-test-kb-smelter", "run -d --name xynolog-example.github.io-test-kb-weaver")
-
-	file := filepath.Join(stateHomeFor(s.home), "shared", "worker-local.json")
-	if _, err := os.Stat(file); !os.IsNotExist(err) {
-		t.Errorf("%s was written for a worker that serves nothing (stat: %v)", file, err)
-	}
 	var archivist struct {
 		Engines struct {
 			Jobs map[string]any `json:"jobs"`
@@ -8242,109 +8125,69 @@ func TestStartWithoutAWorkerBoot(t *testing.T) {
 		t.Fatalf("the staged archivist.json: %v", err)
 	}
 	if len(archivist.Engines.Jobs) != 0 {
-		t.Errorf("the Archivist's engines give jobs engines the stack runs no worker for: %v", archivist.Engines.Jobs)
+		t.Errorf("the Archivist's engines give jobs engines no document names: %v", archivist.Engines.Jobs)
 	}
 
-	rec, err := os.ReadFile(statePathFor(s.home))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc struct {
-		Stacks map[string]struct {
-			Ports    []int                      `json:"ports"`
-			Services map[string]json.RawMessage `json:"services"`
-		} `json:"stacks"`
-	}
-	if err := json.Unmarshal(rec, &doc); err != nil {
-		t.Fatalf("stack.json: %v", err)
-	}
-	local := doc.Stacks[localKey]
-	if _, recorded := local.Services["worker"]; recorded {
-		t.Errorf("the stack records a worker as its own:\n%s", rec)
-	}
-	for _, port := range local.Ports {
-		if port == 24100 {
-			t.Errorf("the stack claims the port of a worker it does not run:\n%s", rec)
-		}
-	}
-
-	// Naming one stack makes status's exit its health: a stack that runs no
-	// worker, no job having an engine, is not short of one.
 	before := s.argv(t)
-	stdout, stderr, code = s.run(t, "status", "--root", s.kb)
-	if code != 0 {
-		t.Errorf("status --root: exit %d for a stack that runs everything its documents ask for\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
-	}
-	workerRows := 0
-	for _, line := range strings.Split(stdout, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), "worker") {
-			workerRows++
-			mustContain(t, "the worker's status row", line, "not configured")
-		}
-	}
-	if workerRows != 1 {
-		t.Errorf("status has %d worker rows, want one:\n%s", workerRows, stdout)
-	}
-	mustNotContain(t, "status stdout", stdout, "24100")
-	mustNotContain(t, "status argv", strings.TrimPrefix(s.argv(t), before), "xynolog-worker")
-
-	before = s.argv(t)
 	stdout, stderr, code = s.run(t, "logs")
 	if code != 0 {
 		t.Fatalf("logs: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "logs stdout", stdout, "Following gateway · smelter · weaver · archivist · librarian · dispatcher —")
-	mustNotContain(t, "logs argv", strings.TrimPrefix(s.argv(t), before), "xynolog-worker")
-	// Asked for by name, the worker has nothing to follow, and says why.
-	_, stderr, code = s.run(t, "logs", "--service", "worker")
-	if code != 1 {
-		t.Errorf("logs --service worker: exit %d, want 1", code)
-	}
-	mustContain(t, "logs --service worker stderr", stderr, "No worker runs here — nothing to follow.")
+	mustContain(t, "logs argv", strings.TrimPrefix(s.argv(t), before), "logs --follow fid-xynolog-worker-local")
 
 	before = s.argv(t)
 	if _, stderr, code := s.run(t, "stop"); code != 0 {
 		t.Fatalf("stop: exit %d\n%s", code, stderr)
 	}
-	stopped := strings.TrimPrefix(s.argv(t), before)
-	mustNotContain(t, "stop argv", stopped, "xynolog-worker", "24100")
-	mustContain(t, "stop argv", stopped, "stop fid-xynolog-example.github.io-test-kb-gateway", "stop fid-xynolog-example.github.io-test-kb-smelter")
+	mustContain(t, "stop argv", strings.TrimPrefix(s.argv(t), before), "stop fid-xynolog-worker-local")
 }
 
-// The plan of that start is the start: no document, no pull, no port, no
-// container and no health wait for a worker, and one line saying why.
-func TestStartWithoutAWorkerDryRun(t *testing.T) {
+// An older launcher ran no worker for such a knowledge base, and recorded its
+// stack so. Until that stack is started again, logs follows its services, and no
+// worker. A start runs the worker, and logs follows it with the rest.
+func TestLogsOfAStackRecordedWithoutAWorker(t *testing.T) {
 	s := newScenario(t, "container")
-	writeDocument(t, s, "inference/no-worker.yaml", noJobEngines)
-	stdout, stderr, code := s.run(t, "start", "--config", "no-worker", "--dry-run")
+	writeDocument(t, s, "inference/no-engine.yaml", noJobEngines)
+	if err := os.MkdirAll(filepath.Dir(statePathFor(s.home)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	record := `{"schema":3,"stacks":{` + s.localRecord("container", `"services":{
+		"gateway":{"container":"xynolog-example.github.io-test-kb-gateway","id":"fid-xynolog-example.github.io-test-kb-gateway","provided":"launcher","startedAt":"2026-07-19T00:00:00Z"},
+		"worker":{"provided":"none","startedAt":"2026-07-19T00:00:00Z"}}`) + `}}`
+	if err := os.WriteFile(statePathFor(s.home), []byte(record), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, argv := mustRun(t, s, "logs")
+	mustContain(t, "logs argv", argv, "logs --follow fid-xynolog-example.github.io-test-kb-gateway")
+	mustNotContain(t, "logs argv", argv, "xynolog-worker")
+
+	mustRun(t, s, "start", "--config", "no-engine")
+	_, argv = mustRun(t, s, "logs")
+	mustContain(t, "logs argv after the start", argv, "logs --follow fid-xynolog-worker-local", "logs --follow fid-xynolog-example.github.io-test-kb-gateway")
+}
+
+// The plan of that start is the start: the worker's document, pull, port,
+// container and health wait are in it.
+func TestStartOfAKnowledgeBaseThatNamesNoEngineDryRun(t *testing.T) {
+	s := newScenario(t, "container")
+	writeDocument(t, s, "inference/no-engine.yaml", noJobEngines)
+	stdout, stderr, code := s.run(t, "start", "--config", "no-engine", "--dry-run")
 	if code != 0 {
 		t.Fatalf("exit %d\nstderr:\n%s", code, stderr)
 	}
-	plan := s.norm(stdout)
-	mustContain(t, "plan", plan,
-		"# workers: no job has an engine, so none serves it (give one an engine in "+noJobEnginesAt+")",
-		"# write <data-home>/shared/workers.json: the workers, none serves anything",
-		"run -d --name xynolog-example.github.io-test-kb-smelter", "wait: http://<host-addr>:24101/health (30s)")
-	if n := strings.Count(plan, noJobEnginesAt); n != 1 {
-		t.Errorf("the plan names %s %d times, want once:\n%s", noJobEnginesAt, n, plan)
-	}
-	// The preflight sweep still names xynolog-worker: it removes whatever an
-	// earlier start of another Inference document left, by name.
-	mustNotContain(t, "plan", plan, "run -d --name xynolog-worker-local", "xynolog-worker:", "worker.json", "24100")
+	mustContain(t, "plan", s.norm(stdout), "run -d --name xynolog-worker-local", "worker-local.json", "wait: http://<host-addr>:24100/health")
 }
 
-// Asked for by name, a worker with no job to do is refused, naming where a
-// job is given an engine, and nothing is run.
-func TestStartServiceWorkerIsRefusedWhenNoJobHasAnEngine(t *testing.T) {
+// Asked for by name, its worker is run too.
+func TestStartServiceWorkerOfAKnowledgeBaseThatNamesNoEngine(t *testing.T) {
 	s := newScenario(t, "container")
-	writeDocument(t, s, "inference/no-worker.yaml", noJobEngines)
-	stdout, stderr, code := s.run(t, "start", "--service", "worker", "--config", "no-worker")
-	if code != 1 {
-		t.Fatalf("exit %d, want 1\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
-	}
-	mustContain(t, "stderr", stderr, "no job has an engine", noJobEnginesAt)
-	mustNotContain(t, "stdout", stdout, "nothing to launch", "is up")
-	mustNotContain(t, "argv", s.argv(t), "run -d --name xynolog-worker-local")
+	writeDocument(t, s, "inference/no-engine.yaml", noJobEngines)
+	mustRun(t, s, "start", "--config", "no-engine")
+	sharedRunsAsRecorded(t, s, "worker-local")
+	_, argv := mustRun(t, s, "start", "--service", "worker", "--config", "no-engine")
+	mustContain(t, "argv", argv, "rm xynolog-worker-local", "run -d --name xynolog-worker-local")
+	onlyReads(t, s)
 }
 
 // voyageEmbedding: the fixture's KnowledgeIndex with Voyage making the
@@ -10215,6 +10058,26 @@ func documentOf(t *testing.T, s *scenario, name string) api.WorkerConfig {
 	return doc
 }
 
+// modelEngines: the engines kb gives its worker that are models. There is
+// always one, or a test of each checks nothing.
+func modelEngines(t *testing.T, kb api.WorkerKnowledgeBaseConfig) []api.WorkerModelEngineConfig {
+	t.Helper()
+	var out []api.WorkerModelEngineConfig
+	for _, engine := range kb.Engines {
+		member, err := engine.Member()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if model, ok := member.(api.WorkerModelEngineConfig); ok {
+			out = append(out, model)
+		}
+	}
+	if len(out) == 0 {
+		t.Fatalf("%s has no engine that is a model", kb.Domain)
+	}
+	return out
+}
+
 // servedBy: the domains of the knowledge bases the document of the worker name
 // has, in order.
 func servedBy(t *testing.T, s *scenario, name string) []string {
@@ -10280,7 +10143,7 @@ func TestAMachineRunsTwoWorkersAtOneKnowledgeBase(t *testing.T) {
 			t.Errorf("%s serves %+v, want the knowledge base as xynolog-worker-%s", name, doc.KnowledgeBases, name)
 			continue
 		}
-		for _, e := range doc.KnowledgeBases[0].Engines {
+		for _, e := range modelEngines(t, doc.KnowledgeBases[0]) {
 			if e.Engine.Provider != provider {
 				t.Errorf("%s does %v with %s, want %s", name, e.Jobs, e.Engine.Provider, provider)
 			}
@@ -10365,7 +10228,7 @@ func TestAWorkerSwitchedOffWhoseAccountCannotBeLockedFails(t *testing.T) {
 	s.extraEnv = password
 	sharedRunsAsRecorded(t, s, "postgres", "keycloak")
 	said, argv = mustRun(t, s, "start")
-	mustContain(t, "the next start", said, "xynolog-worker-local: locked, since the worker is off here", "workers — every worker is off at this knowledge base, so none serves it")
+	mustContain(t, "the next start", said, "xynolog-worker-local: locked, since the worker is off here", "workers — every worker is off at this knowledge base, so none does its jobs or reads its PDFs")
 	mustNotContain(t, "the next start", argv, "run -d --name xynolog-worker")
 	if workerAccountOf(t, s, "local")["enabled"] != false {
 		t.Error("the next start left the account of a worker that is off open")
@@ -10507,7 +10370,7 @@ func TestAWorkerServesAKnowledgeBaseSomebodyElseRuns(t *testing.T) {
 		served[0].Identity.Issuer != "https://id.other.example/realms/kb" || served[0].Identity.ClientId != "xynolog-worker-alice" {
 		t.Fatalf("cloud serves %+v, want the one knowledge base as it was added", served)
 	}
-	for _, e := range served[0].Engines {
+	for _, e := range modelEngines(t, served[0]) {
 		if e.Engine.Provider != api.InferenceProviderAnthropic {
 			t.Errorf("cloud does %v there with %s, want its own anthropic", e.Jobs, e.Engine.Provider)
 		}
@@ -10570,11 +10433,9 @@ func TestAWorkerServesTheLocalKnowledgeBaseOnEachGatewayPort(t *testing.T) {
 }
 
 // `stop --service worker` stops the workers alone, and a bare stop stops them
-// with the stack. A start that gives no job an engine takes its own knowledge
-// base off `local`'s list, and `local`, serving nothing, is stopped.
-func TestAWorkerStopsWhenItServesNothing(t *testing.T) {
+// with the stack.
+func TestStopServiceWorkerStopsTheWorkersAloneAndABareStopWithTheStack(t *testing.T) {
 	s := newScenario(t, "container")
-	writeDocument(t, s, "inference/no-worker.yaml", noJobEngines)
 
 	mustRun(t, s, "start")
 	_, argv := mustRun(t, s, "stop", "--service", "worker")
@@ -10587,12 +10448,35 @@ func TestAWorkerStopsWhenItServesNothing(t *testing.T) {
 	said, argv := mustRun(t, s, "stop")
 	mustContain(t, "a bare stop", said, "Worker local stopped")
 	mustContain(t, "a bare stop", argv, "stop fid-xynolog-worker-local")
+}
 
+// `local` is a knowledge base's reader of PDFs. Switched off, it stops, and it
+// and every start after say what the knowledge base goes without: the reading
+// alone while another worker does its jobs, else that and every job.
+func TestAStartSaysWhatGoesUndoneWhileLocalIsOff(t *testing.T) {
+	const reads, all = "workers — local is off at this knowledge base, so no worker reads its PDFs", "workers — every worker is off at this knowledge base, so none does its jobs or reads its PDFs"
+	const remedy = "(xynolog worker kb add --worker local)"
+	s := newScenario(t, "container")
+	s.extraEnv = append(s.extraEnv, "ANTHROPIC_API_KEY=test-key")
 	mustRun(t, s, "start")
-	said, argv = mustRun(t, s, "start", "--config", "no-worker")
-	mustContain(t, "a start with no engine", said, "xynolog-worker-local — serves no knowledge base; stopped", "xynolog-worker-local: locked, since the worker is off here")
-	mustContain(t, "a start with no engine", argv, "rm fid-xynolog-worker-local")
-	mustNotContain(t, "a start with no engine", argv, "run -d --name xynolog-worker")
+	mustRun(t, s, "worker", "kb", "add", "--worker", "anthropic")
+	said, argv := mustRun(t, s, "worker", "kb", "remove", "--worker", "local")
+	mustContain(t, "local switched off", said, reads, remedy, "xynolog-worker-local — serves no knowledge base; stopped")
+	mustContain(t, "local switched off", argv, "rm fid-xynolog-worker-local")
+	said, argv = mustRun(t, s, "start")
+	mustContain(t, "a start without local", said, reads, remedy)
+	mustNotContain(t, "a start without local", argv, "run -d --name xynolog-worker-local")
+
+	said, _ = mustRun(t, s, "worker", "kb", "remove", "--worker", "anthropic")
+	mustContain(t, "the last switched off", said, all, remedy)
+	said, argv = mustRun(t, s, "start")
+	mustContain(t, "a start with none", said, all, remedy)
+	mustNotContain(t, "a start with none", said, reads)
+	mustNotContain(t, "a start with none", argv, "run -d --name xynolog-worker")
+
+	mustRun(t, s, "worker", "kb", "add", "--worker", "local")
+	said, _ = mustRun(t, s, "start")
+	mustNotContain(t, "a start with local on again", said, "reads its PDFs")
 }
 
 // onItsOwnGatewayPort gives the scenario's knowledge base the gateway port
@@ -10602,7 +10486,7 @@ func onItsOwnGatewayPort(t *testing.T, s *scenario) {
 	editDocument(t, s, "knowledge-base.yaml", "    port: 4000\n    publicURL: http://localhost:4000\n", "    port: 4001\n    publicURL: http://localhost:4001\n")
 }
 
-// A knowledge base none of whose jobs has an engine is on no worker's list, and
+// A knowledge base at which every worker is off is on no worker's list, and
 // `local` goes on serving the rest; `stop --service worker` from it still stops
 // the machine's workers.
 func TestStopServiceWorkerStopsTheWorkersFromAKnowledgeBaseTheyDoNotServe(t *testing.T) {
@@ -10613,16 +10497,56 @@ func TestStopServiceWorkerStopsTheWorkersFromAKnowledgeBaseTheyDoNotServe(t *tes
 	mustRun(t, s, "start")
 
 	s.kb = first
-	writeDocument(t, s, "inference/no-worker.yaml", noJobEngines)
+	mustRun(t, s, "worker", "kb", "remove", "--worker", "local")
 	sharedRunsAsRecorded(t, s, "postgres", "keycloak", "qdrant", "worker-local")
-	said, argv := mustRun(t, s, "start", "--config", "no-worker")
-	mustContain(t, "a start with no engine", said, "workers — no job has an engine, so none serves it")
-	mustNotContain(t, "a start with no engine", argv, "stop fid-xynolog-worker-local", "run -d --name xynolog-worker")
+	_, argv := mustRun(t, s, "start")
+	mustNotContain(t, "a start with every worker off", argv, "stop fid-xynolog-worker-local", "run -d --name xynolog-worker")
 	if served := servedBy(t, s, "local"); !slices.Equal(served, []string{"example.github.io:other-kb"}) {
 		t.Errorf("the worker serves %v, want the knowledge base on its own port alone", served)
 	}
 	_, argv = mustRun(t, s, "stop", "--service", "worker")
 	mustContain(t, "stop --service worker", argv, "stop fid-xynolog-worker-local", "rm fid-xynolog-worker-local")
+}
+
+// An entry another xynolog wrote, which this one's worker does not take, stops
+// no other knowledge base: the start leaves it out, saying whose it is and what
+// puts it back, and the worker serves the start's own.
+func TestAStartLeavesOutAnEntryTheWorkerDoesNotTakeAndSaysSo(t *testing.T) {
+	s := newScenario(t, "container")
+	kept := workerStateFor(s.home)
+	if err := os.MkdirAll(filepath.Dir(kept), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	entry := `{"workers":{"local":{"port":24100,"local":[{"domain":"example.github.io:other-kb","gatewayUrl":"http://192.168.64.1:14001","identity":{"issuer":"http://192.168.64.1:8080/realms/other","clientId":"xynolog-worker-local"},` +
+		`"engines":[{"engine":{"provider":"ollama","model":"gemma4:26b"},"jobs":[{"jobType":"yield"}],"baseUrl":"http://192.168.64.1:11434"}]}],"elsewhere":null}},"knowledgeBases":null}`
+	keep := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(kept, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const said, remedy = "worker local — example.github.io:other-kb goes unserved: what its last start kept for it is in a form this xynolog does not read", "its next start writes it again"
+
+	// With what its job yields stated, the entry is one the worker takes.
+	keep(strings.Replace(entry, `{"jobType":"yield"}`, `{"jobType":"yield","params":{"yields":"resource"}}`, 1))
+	plan, _ := mustRun(t, s, "start", "--dry-run")
+	mustContain(t, "the plan", plan, "local serves example.github.io:other-kb and example.github.io:test-kb")
+	mustNotContain(t, "the plan", plan, "goes unserved")
+
+	keep(entry)
+	plan, _ = mustRun(t, s, "start", "--dry-run")
+	mustContain(t, "the plan", plan, said, remedy)
+
+	start, _ := mustRun(t, s, "start")
+	mustContain(t, "the start", start, said, remedy)
+	if served := servedBy(t, s, "local"); !slices.Equal(served, []string{"example.github.io:test-kb"}) {
+		t.Errorf("the worker serves %v, want the start's own knowledge base alone", served)
+	}
+	b, err := os.ReadFile(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustNotContain(t, "what is kept", string(b), "other-kb")
 }
 
 // A start resolves every provider key the lists of its workers name, its own
@@ -10757,7 +10681,7 @@ func TestStartServiceLibrarian(t *testing.T) {
 		"librarian.json:/etc/xynolog/librarian.json:ro",
 		filepath.Join(testKBKey, "librarian")+":/xynolog-state",
 		"--env XYNOLOG_OIDC_CLIENT_ID=xynolog-librarian")
-	for _, banned := range []string{"JWT_SECRET", "LIBRARIAN_HOST", "GATEWAY_HOST", "XDG_STATE_HOME", ":/kb", "anchored-text:", filepath.Join(testKBKey, "state") + ":"} {
+	for _, banned := range []string{"JWT_SECRET", "LIBRARIAN_HOST", "GATEWAY_HOST", "XDG_STATE_HOME", ":/kb", filepath.Join(testKBKey, "state") + ":"} {
 		if strings.Contains(log, banned) {
 			t.Errorf("the Librarian must not receive %s:\n%s", banned, log)
 		}
@@ -10774,8 +10698,8 @@ func TestStartServiceLibrarian(t *testing.T) {
 
 // The Archivist restart path: teardown + port settle + staged config + run +
 // health gate, like any sidecar — but with the record's mounts. The argv is
-// the pin: /kb read-write, its configuration document, the anchored-text
-// store it alone mounts, and NO JWT_SECRET (it signs nothing).
+// the pin: /kb read-write, its configuration document, the state tree it alone
+// mounts, and NO JWT_SECRET (it signs nothing).
 func TestStartServiceArchivist(t *testing.T) {
 	s := newScenario(t, "container")
 	stdout, stderr, code := s.run(t, "start", "--service", "archivist")
@@ -10789,7 +10713,7 @@ func TestStartServiceArchivist(t *testing.T) {
 		"--publish 192.168.64.1:24103:24103",
 		":/kb",
 		"archivist.json:/etc/xynolog/archivist.json:ro",
-		"anchored-text:/anchored-text",
+		filepath.Join(testKBKey, "state")+":/xynolog-state",
 		"--env XYNOLOG_OIDC_CLIENT_ID=xynolog-archivist")
 	if strings.Contains(log, "JWT_SECRET") {
 		t.Errorf("the Archivist must not receive JWT_SECRET — it signs nothing:\n%s", log)
@@ -11661,7 +11585,7 @@ func inferenceDocument(name, providers, engine string, overrides map[string]stri
 	for _, motivation := range []string{"linking", "highlighting", "assessing", "commenting", "tagging"} {
 		fmt.Fprintf(&b, "        %s: %s\n", motivation, at("jobs.mark."+motivation))
 	}
-	fmt.Fprintf(&b, "      yield: %s\n", at("jobs.yield"))
+	fmt.Fprintf(&b, "      yield:\n        resource: %s\n", at("jobs.yield.resource"))
 	return b.String()
 }
 

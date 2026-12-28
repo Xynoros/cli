@@ -48,13 +48,6 @@ var initBounds = struct {
 	semanticFloor   float64
 }{settleTimeoutMs: 15_000, semanticFloor: 0.6}
 
-// gigabytesForEachPdf: how much of the Smelter's memory one PDF under way is
-// given, which decides the pdfsAtOnce `xynolog init` writes. A reading, not a
-// measurement: a PDF holds its bytes, a page of a scan in pixels beside the
-// tesseract process reading it, and its text and vectors, and eight of them
-// at once overflowed the 2G one fits in.
-const gigabytesForEachPdf = 2
-
 // limits: a container's resources, with the ceiling its catalog entry gives
 // it.
 func limits(mem string) api.Resources {
@@ -110,7 +103,6 @@ func generateStack(p genParams, name string) (map[string][]byte, error) {
 	index.Spec.Librarian.Gather.SettleTimeoutMs = initBounds.settleTimeoutMs
 	index.Spec.Librarian.Search.SemanticFloor = initBounds.semanticFloor
 	index.Spec.Smelter.Image, index.Spec.Smelter.Resources = service("smelter")
-	index.Spec.Smelter.PdfsAtOnce = max(1, int(memCeilingGB(string(index.Spec.Smelter.Resources.Limits.Memory)))/gigabytesForEachPdf)
 	index.Spec.Weaver.Image, index.Spec.Weaver.Resources = service("weaver")
 
 	var inference api.Inference
@@ -205,7 +197,7 @@ func writeVettedStack(u *UI, root string, files map[string][]byte) bool {
 			if st.KnowledgeIndex.Spec.Vectors.Shared != nil {
 				vectors = &vectorStoreDocument{spec: catalogVectorStore().Spec}
 			}
-			_, err = derivePlan(st, issuer, vectors, "vet", 0, localDefinition(st))
+			_, err = derivePlan(st, issuer, vectors, "vet", 0, []workerDefinition{localDefinition(st)})
 		}
 		if err != nil {
 			u.Fail("The documents did not pass the launcher's own reading — refusing to write them: %v", err)

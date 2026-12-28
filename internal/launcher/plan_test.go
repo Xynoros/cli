@@ -25,19 +25,17 @@ import (
 )
 
 // aloneWorkers: the workers' part of a start of st when nothing else is on any
-// worker's list: its own, `local`, when a job has an engine.
+// worker's list: its own, `local`.
 func aloneWorkers(st *stack.Stack) workersPlan {
-	w := workersPlan{domain: exampleDomain, on: localDefinition(st), keyNames: map[string][]namedKey{}}
-	for _, d := range w.on {
-		w.runs = append(w.runs, d.name)
-		w.needs = append(w.needs, workerPortNeed(d.name, xynologDescriptor("worker").ports[0].port))
-		w.keyNames[d.name] = w.keysNamed(d.name, servingWorker{})
-	}
+	local := localDefinition(st)
+	w := workersPlan{domain: exampleDomain, on: []workerDefinition{local}, runs: []string{local.name},
+		needs: []portNeed{workerPortNeed(local.name, xynologDescriptor("worker").ports[0].port)}}
+	w.keyNames = map[string][]namedKey{local.name: w.keysNamed(local.name, servingWorker{})}
 	return w
 }
 
-// mustPlan derives st's plan as a start does: its worker, when it runs one,
-// run as the catalog's worker document says.
+// mustPlan derives st's plan as a start does: its worker run as the catalog's
+// worker document says.
 func mustPlan(t *testing.T, st *stack.Stack) *launchPlan {
 	t.Helper()
 	return mustPlanWith(t, st, issuerFor(t, st))
@@ -46,7 +44,7 @@ func mustPlan(t *testing.T, st *stack.Stack) *launchPlan {
 // mustPlanWith: mustPlan, on the issuer's document a test changed.
 func mustPlanWith(t *testing.T, st *stack.Stack, issuer *issuerDocument) *launchPlan {
 	t.Helper()
-	plan, err := derivePlan(st, issuer, vectorStoreFor(t, st), fixtureKB(t).key(), 0, localDefinition(st))
+	plan, err := derivePlan(st, issuer, vectorStoreFor(t, st), fixtureKB(t).key(), 0, []workerDefinition{localDefinition(st)})
 	if err != nil {
 		t.Fatalf("derivePlan: %v", err)
 	}
@@ -66,7 +64,7 @@ func mustRefuse(t *testing.T, st *stack.Stack, want ...string) {
 // mustRefuseWith: mustRefuse, on the issuer's document a test changed.
 func mustRefuseWith(t *testing.T, st *stack.Stack, issuer *issuerDocument, want ...string) {
 	t.Helper()
-	plan, err := derivePlan(st, issuer, vectorStoreFor(t, st), fixtureKB(t).key(), 0, localDefinition(st))
+	plan, err := derivePlan(st, issuer, vectorStoreFor(t, st), fixtureKB(t).key(), 0, []workerDefinition{localDefinition(st)})
 	if err == nil {
 		t.Fatalf("derivePlan accepted documents the stack cannot run: %+v", plan.Roles)
 	}
@@ -311,7 +309,7 @@ func TestAnExternalGraphsUriThatNamesNowhereToDialIsRefused(t *testing.T) {
 			st := fixtureStack(t, "anthropic")
 			asSomebodyElses(st, nil, "graph")
 			st.KnowledgeIndex.Spec.Graph.External.Uri = uri
-			_, err := derivePlan(st, issuerFor(t, st), vectorStoreFor(t, st), fixtureKB(t).key(), 0, localDefinition(st))
+			_, err := derivePlan(st, issuerFor(t, st), vectorStoreFor(t, st), fixtureKB(t).key(), 0, []workerDefinition{localDefinition(st)})
 			if err == nil {
 				t.Fatal("derivePlan accepted a graph it cannot dial")
 			}
@@ -601,67 +599,40 @@ func TestPlanPortChecksCoverEveryStackPortClaim(t *testing.T) {
 	}
 }
 
-// The worker is a role of the plan like any other the documents decide: run
-// by the launcher when the engines give a job an engine, absent when they
-// give none. An actor's engine is no job's. No knowledge base's document
-// gives it an image or memory: the shared worker document does
-// (runWorkerAs).
-func TestPlanRunsAWorkerOnlyWhenAJobHasAnEngine(t *testing.T) {
-	claude := &api.Engine{Provider: api.InferenceProviderAnthropic, Model: "claude-sonnet-4-5-20250929"}
-	for _, c := range []struct {
-		why     string
-		engines func(e *api.ArchivistEngines)
-		want    presence
-	}{
-		{"every job has an engine", func(e *api.ArchivistEngines) {}, presenceLauncher},
-		{"one job has an engine", func(e *api.ArchivistEngines) { *e = api.ArchivistEngines{}; e.Jobs.Yield = claude }, presenceLauncher},
-		{"only an actor has an engine", func(e *api.ArchivistEngines) { *e = api.ArchivistEngines{}; e.Actors.Gatherer = claude }, presenceAbsent},
-		{"nothing has an engine", func(e *api.ArchivistEngines) { *e = api.ArchivistEngines{} }, presenceAbsent},
+// The worker serves every knowledge base here, whatever its documents say, so
+// the plan of one says nothing of it: no row, no image and no memory, which
+// the shared worker document gives (runWorkerAs).
+func TestThePlanOfAKnowledgeBaseSaysNothingOfTheWorker(t *testing.T) {
+	for why, engines := range map[string]func(e *api.ArchivistEngines){
+		"every job has an engine": func(*api.ArchivistEngines) {},
+		"nothing has an engine":   func(e *api.ArchivistEngines) { *e = api.ArchivistEngines{} },
 	} {
 		st := fixtureStack(t, "anthropic")
-		c.engines(&st.Inference.Spec.Engines)
-		plan, err := derivePlan(st, issuerFor(t, st), vectorStoreFor(t, st), fixtureKB(t).key(), 0, localDefinition(st))
+		engines(&st.Inference.Spec.Engines)
+		plan, err := derivePlan(st, issuerFor(t, st), vectorStoreFor(t, st), fixtureKB(t).key(), 0, []workerDefinition{localDefinition(st)})
 		if err != nil {
-			t.Fatalf("%s: %v", c.why, err)
+			t.Fatalf("%s: %v", why, err)
 		}
-		worker, planned := plan.Roles["worker"]
-		if !planned {
-			t.Fatalf("%s: the plan carries no worker", c.why)
-		}
-		if worker.Presence != c.want {
-			t.Errorf("%s: the worker is %s, want %s", c.why, worker.Presence, c.want)
-		}
-		if _, ours := lookupDescriptor(worker.Role, worker.Driver); !ours {
-			t.Errorf("%s: the worker's row names (%q, %q), which is no descriptor", c.why, worker.Role, worker.Driver)
-		}
+		_, planned := plan.Roles["worker"]
 		_, imaged := plan.Images["worker"]
 		_, sized := plan.Memory["worker"]
-		if imaged || sized {
-			t.Errorf("%s: the knowledge base's documents give the worker an image (%v) or memory (%v)", c.why, imaged, sized)
+		if planned || imaged || sized {
+			t.Errorf("%s: the knowledge base's documents give the worker a row (%v), an image (%v) or memory (%v)", why, planned, imaged, sized)
 		}
 	}
 }
 
-// A stack claims no port of the worker's, with a worker or without: the
-// worker is shared, and its port is checked as it (re)starts
-// (flowShared), never held by a stack.
+// A stack claims no port of the worker's: the worker is shared, and its port
+// is checked as it (re)starts (flowShared), never held by a stack.
 func TestAStackClaimsNoPortOfTheWorkers(t *testing.T) {
-	withWorker := mustPlan(t, fixtureStack(t, "anthropic"))
-	st := fixtureStack(t, "anthropic")
-	st.Inference.Spec.Engines.Jobs = api.ArchivistEngines{}.Jobs
-	withoutWorker := mustPlan(t, st)
-	if !withWorker.runs("worker") || withoutWorker.runs("worker") {
-		t.Fatal("the fixtures do not differ in their worker: this test would prove nothing")
+	workers := portNumbers(stackPortNeeds("worker"))
+	if len(workers) == 0 {
+		t.Fatal("the worker has no port: this test would prove nothing")
 	}
-	for _, plan := range []*launchPlan{withWorker, withoutWorker} {
-		for _, port := range portNumbers(planPortChecks(plan, exposure{})) {
-			if slices.Contains(portNumbers(stackPortNeeds("worker")), port) {
-				t.Errorf("a stack claims %d, the worker's", port)
-			}
+	for _, port := range portNumbers(planPortChecks(mustPlan(t, fixtureStack(t, "anthropic")), exposure{})) {
+		if slices.Contains(workers, port) {
+			t.Errorf("a stack claims %d, the worker's", port)
 		}
-	}
-	if got, want := portNumbers(planPortChecks(withoutWorker, exposure{})), portNumbers(planPortChecks(withWorker, exposure{})); !slices.Equal(got, want) {
-		t.Errorf("a stack without a worker claims %v, one with %v: the same, since neither claims the worker's", got, want)
 	}
 }
 

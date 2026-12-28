@@ -203,7 +203,7 @@ spec:
 	}
 	worker := func(name string) api.WorkerPoolSpecWorkersItem {
 		inference := kb.Inference.Spec
-		return api.WorkerPoolSpecWorkersItem{Name: api.WorkerName(name), Providers: inference.Providers, Jobs: api.JobEngines{Yield: inference.Engines.Jobs.Yield}}
+		return api.WorkerPoolSpecWorkersItem{Name: api.WorkerName(name), Providers: inference.Providers, Jobs: api.JobEngines{Yield: &api.JobEnginesYield{Resource: inference.Engines.Jobs.Yield.Resource}}}
 	}
 	names := func(text []byte) []string {
 		t.Helper()
