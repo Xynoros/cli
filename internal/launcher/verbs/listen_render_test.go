@@ -75,3 +75,26 @@ func mustAll(t *testing.T, label, got string, wants ...string) {
 		}
 	}
 }
+
+// Every change of a job is announced on one channel, so each line says how the
+// job stands now, and which resource it is about.
+func TestListenSaysHowAJobStands(t *testing.T) {
+	r := newListenRenderer(map[string]string{"res-src": "Source"})
+	u := launcher.NewUI(false)
+	for _, c := range []struct {
+		name  string
+		frame xynolog.Frame
+		says  []string
+	}{
+		{"it waits", announced(yieldJob("pending", 1, ``)), []string{"job:announce", `resource="Source"`, "job=job-1", "pending"}},
+		{"it is done", yielded(``), []string{`resource="Source"`, "job=job-1", "complete"}},
+		{"the queue let go of it", xynolog.Frame{Channel: "job:announce", Payload: []byte(`{"jobId":"job-1"}`)}, []string{"job=job-1", "deleted"}},
+	} {
+		line := r.line(u, c.frame)
+		for _, want := range c.says {
+			if !strings.Contains(line, want) {
+				t.Errorf("%s: the line is %q, want it to say %q", c.name, line, want)
+			}
+		}
+	}
+}

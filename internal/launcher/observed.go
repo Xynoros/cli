@@ -121,11 +121,11 @@ func promSumInt(readout, name, kb string, want map[string]string) (int, bool) {
 // how much work has been done.
 //
 // Two honest limits, both of which the rendering names rather than hides.
-// It counts what a WORKER concluded, by how each job ended, and this reads the
-// jobs counted `completed` and `failed` only — a cancelled job is counted apart,
-// so this is work attempted, not every job that left the queue. And a counter lives with
-// its process: it starts at zero when the worker does, which is why the line
-// says since when rather than implying all time.
+// It counts what a WORKER concluded, by how each attempt ended, and this reads
+// those counted `completed` and `failed` only — one that was given back is
+// counted apart, whether its job was cancelled or waits again. And a counter
+// lives with its process: it starts at zero when the worker does, which is why
+// the line says since when rather than implying all time.
 //
 // Like every reading it requires `xynolog_kb`, which the worker — whose
 // resource names no knowledge base, since a worker may serve several — must

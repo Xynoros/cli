@@ -173,15 +173,13 @@ func checkServiceAccountClaims(svc string, claims map[string]any, audience strin
 			// looks right in the Keycloak console.
 			find(claimsWrong, "the client's hardcoded-claim mapper must name the claim `roles`",
 				"the token carries %q in the nested realm_access.roles, not in the flat `roles` claim the gateway reads", role)
-		case role == workerRole:
-			find(claimsWrong, "", "the token's `roles` lacks %q, so this worker can never claim a job", role)
 		default:
 			find(claimsWrong, "", "the token's `roles` lacks %q, so no service of this stack would take it", role)
 		}
 	}
 	for _, role := range rolesOfOthers(svc) {
 		if flatRolesContain(claims[rolesClaim], role) {
-			find(claimsWrong, "", "the token's `roles` holds %q, and an account carries only its own role", role)
+			find(claimsWrong, "", "the token's `roles` holds %q, which only a service of the stack carries", role)
 		}
 	}
 	if !audienceContains(claims["aud"], audience) {

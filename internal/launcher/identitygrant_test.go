@@ -74,8 +74,8 @@ func TestAGrantOfTheSameKeyAgainChangesNothing(t *testing.T) {
 	}
 }
 
-// A worker granted before a worker had its own role alone and a name gets both
-// when the same key is granted again.
+// A worker granted before a worker had a name and no role gets the one, and
+// loses the other, when the same key is granted again.
 func TestAGrantBringsAnOlderOneUpToDate(t *testing.T) {
 	k := anotherWorkerKey(t)
 	s := newStubAdmin(t, "xynolog", append(allAccountReps(), olderWorker(workerRep("alice", k))))
@@ -84,7 +84,7 @@ func TestAGrantBringsAnOlderOneUpToDate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("grant: %v", err)
 	}
-	if got, want := s.stamps("xynolog-worker-alice"), []string{"kind=agent", "name=xynolog-worker-alice", `roles=["xynolog-worker"]`}; !slices.Equal(got, want) {
+	if got, want := s.stamps("xynolog-worker-alice"), []string{"kind=agent", "name=xynolog-worker-alice", `roles=[]`}; !slices.Equal(got, want) {
 		t.Errorf("the granted worker's token says %v, want %v", got, want)
 	}
 	if len(rep.updated) != 1 || len(s.updated)+len(s.created) != 0 {

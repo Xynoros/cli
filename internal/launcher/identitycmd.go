@@ -30,8 +30,8 @@ sync
     the accounts of the services, of this machine's worker, and of every
     worker let in by ` + "`identity grant`" + `: a client the realm lacks is created,
     and each token comes to say what it must. A service's carries the
-    services' role, a worker's carries its own role alone and what the worker
-    is called.
+    services' role; a worker's carries no role, and says what the worker is
+    called.
 
     the key of this machine's worker, which ` + "`xynolog worker key`" + ` prints. Where
     the realm holds another, this takes the account from the worker that has it.
@@ -53,13 +53,13 @@ grant
   Admit a worker someone else runs, by its key: the public half that
   ` + "`xynolog worker key`" + ` prints on the worker's machine, as a JWK Set or
   a PEM, in <file>. It creates one client, xynolog-worker-<label>, that proves
-  itself with that key and carries a worker's role, and prints what the
-  worker's owner needs: this knowledge base's domain, its client id, and where
-  the gateway is, which names the issuer to sign in at, and the one
-  ` + "`xynolog worker kb add`" + ` line that adds this knowledge base to their
-  worker, run in a knowledge base it serves. None is secret. Granting the same key again changes nothing;
-  another key under the same label replaces the old on the same client, so the
-  worker keeps its account.
+  itself with that key, and prints what the worker's owner needs: this
+  knowledge base's domain, its client id, and where the gateway is, which names
+  the issuer to sign in at, and the one ` + "`xynolog worker kb add`" + ` line that
+  adds this knowledge base to their worker, run in a knowledge base it serves.
+  None is secret. Granting the same key again changes nothing; another key under
+  the same label replaces the old on the same client, so the worker keeps its
+  account.
 
 revoke
   Delete the client granted under <label>, and no other. The worker's next
