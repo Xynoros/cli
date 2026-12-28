@@ -554,7 +554,12 @@ func runMarkDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.Reso
 		// all the same, since nothing downstream of a `mark --delegate && ...`
 		// has annotations to work with.
 		u.Fail("Declined (%s): %s", declined.Reason, declineText(declined.Reason))
-		fmt.Fprintln(os.Stderr, "  Nothing was annotated.")
+		if annotated.Annotations == 0 {
+			fmt.Fprintln(os.Stderr, "  Nothing was annotated.")
+		} else {
+			// By an attempt before the one that declined.
+			d.sayWhatItHadMade(u, jobStanding{metadata: done.Metadata, made: done.Made})
+		}
 		return 1
 	}
 	text := markedText(motivation, annotated)
@@ -562,6 +567,9 @@ func runMarkDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.Reso
 		text += foundText(detected)
 	}
 	u.Ok("Marked %s: %s", resourceID, text)
+	if missing := missingText(detected); missing != "" {
+		u.Warn("It may be incomplete: %s.", missing)
+	}
 	return 0
 }
 
@@ -591,6 +599,19 @@ func foundText(result api.MarkJobDone) string {
 		text += ": " + strings.Join(categories, ", ")
 	}
 	return text
+}
+
+// missingText: where the job's holder said that something may have been missed;
+// "" where they said so of nothing.
+func missingText(result api.MarkJobDone) string {
+	var said []string
+	if result.UnderReportedPieces != nil {
+		said = append(said, fmt.Sprintf("in %s of the text more was counted than was found", plural(*result.UnderReportedPieces, "piece")))
+	}
+	if result.UncheckedPieces != nil {
+		said = append(said, plural(*result.UncheckedPieces, "piece")+" could not be checked")
+	}
+	return strings.Join(said, "; ")
 }
 
 // markBuildFail: a union constructor only fails on a programming error here

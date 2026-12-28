@@ -2,6 +2,7 @@ package verbs
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -37,11 +38,26 @@ func delegated(t *testing.T, fake *xynologtest.FaultyTransport, end xynolog.Fram
 	fake.QueueReply(gathering, gatheredSource)
 	fake.QueueReply(creating, yieldJob("pending", 1, ``))
 	args := append([]string{"--delegate", "res-src", "--storage-uri", "file://generated/out.md", "--title", "Derived"}, more...)
-	var code int
+	code, out, errOut := toItsEnd(t, fake, end, func() int { return Yield(args) })
+	return code, out + errOut
+}
+
+// marking is delegated for mark --delegate res-1, of highlights.
+func marking(t *testing.T, fake *xynologtest.FaultyTransport, end xynolog.Frame, more ...string) (code int, out, errOut string) {
+	t.Helper()
+	fake.QueueReply(creating, markJob("pending", 1, ``))
+	args := append([]string{"--delegate", "res-1", "--motivation", "highlighting"}, more...)
+	return toItsEnd(t, fake, end, func() int { return Mark(args) })
+}
+
+// toItsEnd runs verb, which creates job-1, and delivers the job's end once it
+// has. It gives the exit code, and what was printed to each stream.
+func toItsEnd(t *testing.T, fake *xynologtest.FaultyTransport, end xynolog.Frame, verb func() int) (code int, out, errOut string) {
+	t.Helper()
 	created, ended := false, false
-	out, errOut := harness.CaptureOutput(t, func() {
+	out, errOut = harness.CaptureOutput(t, func() {
 		done := make(chan int, 1)
-		go func() { done <- Yield(args) }()
+		go func() { done <- verb() }()
 		// The job's events are followed from before it is created, so its end is heard however soon it comes.
 		if created = within(func() bool { return len(requestsOf(fake, creating)) > 0 }); !created {
 			return
@@ -54,9 +70,9 @@ func delegated(t *testing.T, fake *xynologtest.FaultyTransport, end xynolog.Fram
 		}
 	})
 	if !created || !ended {
-		t.Fatalf("yield --delegate created its job: %v; ended with it: %v\n%s%s", created, ended, out, errOut)
+		t.Fatalf("the verb created its job: %v; ended with it: %v\n%s%s", created, ended, out, errOut)
 	}
-	return code, out + errOut
+	return code, out, errOut
 }
 
 // requestsOf is every request a verb sent on channel, in order.
@@ -153,6 +169,148 @@ func TestYieldDelegateRefusesAnEndThatMadeNoResource(t *testing.T) {
 				t.Fatalf("exit %d, claiming a resource that is not there\n%s", code, out)
 			}
 			harness.MustContainAll(t, "end", out, c.says, "What the job did:  xynolog browse res-src")
+		})
+	}
+}
+
+// How a job ended is one thing, and what is there by the record another: a
+// resource that was made is named, and the exit code is by whether it is
+// there, in either output format.
+func TestYieldDelegateGoesByWhatIsThere(t *testing.T) {
+	const made = `,"made":{"resourceId":"res-new","resourceName":"Derived"}`
+	for _, c := range []struct {
+		name, more string
+		code       int
+		says       []string
+	}{
+		{"made", `,"result":{"truncated":false,"citations":0,"citationsDropped":0}` + made, 0, []string{"Yielded file://generated/out.md → res-new Derived"}},
+		{"made, and cut off", `,"result":{"truncated":true,"citations":0,"citationsDropped":0}` + made, 0, []string{"Yielded file://generated/out.md → res-new Derived", "It is cut off: the work stopped at its length limit."}},
+		{"made, and declined all the same", `,"result":{"declined":true,"reason":"encrypted"}` + made, 0, []string{"Yielded file://generated/out.md → res-new Derived", "Declined all the same (encrypted): this PDF is password-protected"}},
+		{"declined", `,"result":{"declined":true,"reason":"encrypted"}`, 1, []string{"Declined (encrypted): this PDF is password-protected", "Nothing was written to file://generated/out.md."}},
+	} {
+		for _, format := range [][]string{nil, {"--json"}} {
+			t.Run(strings.Join(append([]string{c.name}, format...), " "), func(t *testing.T) {
+				fake, restore := withFake(t)
+				defer restore()
+				code, out := delegated(t, fake, yielded(c.more), format...)
+				if code != c.code {
+					t.Errorf("exit %d, want %d\n%s", code, c.code, out)
+				}
+				if format == nil {
+					harness.MustContainAll(t, "end", out, c.says...)
+				}
+				if whole := !strings.Contains(c.more, `"truncated":true`); whole && strings.Contains(out, "cut off") {
+					t.Errorf("a resource that is whole is said to be cut off:\n%s", out)
+				}
+				if c.code == 0 && strings.Contains(out, "Nothing was written") {
+					t.Errorf("a resource is there, and nothing is said to be written:\n%s", out)
+				}
+			})
+		}
+	}
+}
+
+// A job can fail, or be cancelled, once something was made for it. What the
+// record has is said with the end: whoever asks again would make it twice.
+func TestWhatWasMadeBeforeAJobFailedOrWasCancelledIsSaid(t *testing.T) {
+	const failed, stopped = `,"error":"model refused"`, `,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`
+	for _, c := range []struct{ status, more, says string }{
+		{"failed", failed, "Generation failed: model refused"},
+		{"cancelled", stopped, "Generation failed: The job was cancelled"},
+	} {
+		t.Run("a resource, "+c.status, func(t *testing.T) {
+			fake, restore := withFake(t)
+			defer restore()
+			end := announced(yieldJob(c.status, 3, jobHeld+jobEnded+c.more+`,"made":{"resourceId":"res-new","resourceName":"Derived"}`))
+			code, out := delegated(t, fake, end)
+			if code == 0 {
+				t.Errorf("a job that %s did not fail the command\n%s", c.status, out)
+			}
+			harness.MustContainAll(t, "end", out, c.says, "It had made a resource, which is there: res-new Derived", "What the job did:  xynolog browse res-src")
+		})
+	}
+	for _, c := range []struct {
+		status, more string
+		made         int
+		says         string
+	}{
+		{"failed", failed, 2, "It had made 2 annotations, which are there"},
+		{"cancelled", stopped, 1, "It had made 1 annotation, which is there"},
+		{"failed", failed, 0, ""},
+	} {
+		t.Run(fmt.Sprintf("%d annotations, %s", c.made, c.status), func(t *testing.T) {
+			fake, restore := withFake(t)
+			defer restore()
+			end := announced(markJob(c.status, 3, jobHeld+jobEnded+c.more+fmt.Sprintf(`,"made":{"annotations":%d}`, c.made)))
+			code, out, errOut := marking(t, fake, end)
+			if code == 0 {
+				t.Errorf("a job that %s did not fail the command\n%s%s", c.status, out, errOut)
+			}
+			harness.MustContainAll(t, "end", errOut, "Annotation failed", c.says, "What the job did:  xynolog browse res-1 --annotations")
+			if c.made == 0 && strings.Contains(errOut, "It had made") {
+				t.Errorf("nothing was made, and something is said to be:\n%s", errOut)
+			}
+		})
+	}
+}
+
+// With --json, stdout is the job and nothing else: what a verb says on the way
+// is on stderr, so that jq reads the one and a person the other.
+func TestTheJSONOfADelegatedVerbIsAllOfItsStdout(t *testing.T) {
+	analyzing := strings.Replace(jobHeld, `"progress":{}`, `"progress":{"percentage":100,"message":{"code":"analyzing"}}`, 1)
+	fake, restore := withFake(t)
+	defer restore()
+	code, out, errOut := marking(t, fake, announced(markJob("complete", 3, analyzing+jobEnded+`,"made":{"annotations":2},"result":{"found":2}`)), "--json")
+	var job struct {
+		Status string `json:"status"`
+	}
+	if err := json.Unmarshal([]byte(out), &job); err != nil || code != 0 || job.Status != "complete" {
+		t.Errorf("exit %d, and stdout is not the job, whole and alone (%v):\n%s", code, err, out)
+	}
+	harness.MustContainAll(t, "stderr", errOut, "Annotating res-1", "job-1", "Analyzing text")
+}
+
+// A mark job that declined may have annotated in an attempt before: what the
+// record has is said, and the command fails in either format.
+func TestMarkDelegateSaysWhatADeclinedJobHadMade(t *testing.T) {
+	for _, format := range [][]string{nil, {"--json"}} {
+		fake, restore := withFake(t)
+		code, out, errOut := marking(t, fake, announced(markJob("complete", 3, jobHeld+jobEnded+`,"made":{"annotations":2},"result":{"declined":true,"reason":"empty"}`)), format...)
+		restore()
+		if code == 0 {
+			t.Errorf("%v: a declined job did not fail the command\n%s%s", format, out, errOut)
+		}
+		if format == nil {
+			harness.MustContainAll(t, "end", errOut, "Declined (empty)", "It had made 2 annotations, which are there")
+			if strings.Contains(errOut, "Nothing was annotated") {
+				t.Errorf("two annotations are there, and nothing is said to be annotated:\n%s", errOut)
+			}
+		}
+	}
+}
+
+// A linking job says where it may have missed something, and the command does.
+func TestMarkDelegateSaysWhereTheWorkMayBeIncomplete(t *testing.T) {
+	for _, c := range []struct {
+		name, result string
+		says         []string
+	}{
+		{"both", `{"found":2,"underReportedPieces":2,"uncheckedPieces":1}`, []string{"It may be incomplete: in 2 pieces of the text more was counted than was found; 1 piece could not be checked."}},
+		{"under-reported", `{"found":2,"underReportedPieces":1}`, []string{"It may be incomplete: in 1 piece of the text more was counted than was found."}},
+		{"unchecked", `{"found":2,"uncheckedPieces":3}`, []string{"It may be incomplete: 3 pieces could not be checked."}},
+		{"neither", `{"found":2}`, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			fake, restore := withFake(t)
+			defer restore()
+			code, out, errOut := marking(t, fake, announced(markJob("complete", 3, jobHeld+jobEnded+`,"made":{"annotations":2},"result":`+c.result)))
+			if code != 0 {
+				t.Errorf("exit %d\n%s%s", code, out, errOut)
+			}
+			harness.MustContainAll(t, "end", out, append(c.says, "Marked res-1: created 2 highlights (2 found)")...)
+			if c.says == nil && strings.Contains(out, "incomplete") {
+				t.Errorf("work that is whole is said to be incomplete:\n%s", out)
+			}
 		})
 	}
 }

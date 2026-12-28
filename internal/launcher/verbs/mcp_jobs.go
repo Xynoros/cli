@@ -27,9 +27,9 @@ import (
 const jobCancelWithin = 10 * time.Second
 
 // followDelegation follows job until it completes, and gives its completion.
-// A job that fails, or one whose call is cancelled, is the tool's error; a
-// cancelled call cancels its job, which the queue does cooperatively: a
-// running job stops when its worker does.
+// A job that fails, or one whose call is cancelled, is the tool's error, with
+// what was made for it before; a cancelled call cancels its job, which the
+// queue does cooperatively: a running job stops when its worker does.
 func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation) (api.JobComplete, error) {
 	var done api.JobComplete
 	c := call.client()
@@ -39,6 +39,7 @@ func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation
 	notify := progressNotifier(ctx, call)
 	var jobID api.JobId
 	var told narration
+	var standing jobStanding
 	for copied, err := range job.Events(following) {
 		if err != nil {
 			var ended *xynolog.JobError
@@ -46,9 +47,9 @@ func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation
 			case ctx.Err() != nil && !jobID.IsZero():
 				return done, cancelJob(ctx, c, jobID, call.instrument())
 			case errors.As(err, &ended) && ended.Code == api.JobErrorCodeCancelled:
-				return done, &mcpRefusal{fmt.Sprintf("Job %s was cancelled.", ended.JobID)}
+				return done, endRefusal(standing, "Job %s was cancelled.", ended.JobID)
 			case errors.As(err, &ended):
-				return done, &mcpRefusal{fmt.Sprintf("Job %s failed: %s", ended.JobID, ended.Message)}
+				return done, endRefusal(standing, "Job %s failed: %s", ended.JobID, ended.Message)
 			}
 			return done, err
 		}
@@ -56,8 +57,7 @@ func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation
 		if unread != nil {
 			return done, unread
 		}
-		standing, unread := standingOf(held)
-		if unread != nil {
+		if standing, unread = standingOf(held); unread != nil {
 			return done, unread
 		}
 		if jobID.IsZero() {
@@ -83,19 +83,41 @@ func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation
 	return done, fmt.Errorf("job %s was no longer followed before it completed", jobID)
 }
 
+// endRefusal is the tool's error for a job that ended without being done: how
+// it ended, and, on a line of its own, what was made for it before.
+func endRefusal(job jobStanding, format string, a ...any) error {
+	said := fmt.Sprintf(format, a...)
+	made, err := job.hadMade()
+	if err != nil {
+		return fmt.Errorf("%s: what was made for it cannot be read: %w", said, err)
+	}
+	if made != "" {
+		said += "\n" + made
+	}
+	return &mcpRefusal{said}
+}
+
 // cancelJob cancels the job of a call that was cancelled, and says so as the
 // call's error.
 func cancelJob(ctx context.Context, c *launcher.VerbClient, jobID api.JobId, instrument *[]api.Instrument) error {
 	asked, cancelled := context.WithTimeout(context.WithoutCancel(ctx), jobCancelWithin)
 	defer cancelled()
 	reply, err := c.Job.Cancel(asked, jobID, instrument)
-	switch {
-	case err != nil:
+	if err != nil {
 		return &mcpRefusal{fmt.Sprintf("The call was cancelled; cancelling its job %s failed: %v", jobID, err)}
-	case !reply.Accepted:
-		return &mcpRefusal{fmt.Sprintf("The call was cancelled; its job %s was over already.", jobID)}
 	}
-	return &mcpRefusal{fmt.Sprintf("The call was cancelled, and its job %s was asked to stop.", jobID)}
+	held, err := reply.Job.Member()
+	if err != nil {
+		return unknownState(jobID, err)
+	}
+	standing, err := standingOf(held)
+	if err != nil {
+		return unknownState(jobID, err)
+	}
+	if !reply.Accepted {
+		return endRefusal(standing, "The call was cancelled; its job %s was over already.", jobID)
+	}
+	return endRefusal(standing, "The call was cancelled, and its job %s was asked to stop.", jobID)
 }
 
 // progressNotifier sends a call's progress as notifications, when the
@@ -159,9 +181,9 @@ func unknownJob(jobID api.JobId) error {
 
 // jobAnswer is a job, one of api.Job's members, as a tool answers it:
 // working, with its last progress; completed, with what was made for it and
-// its holder's result; or cancelled.
-// A job that failed is the tool's error, with the worker's words: a job's
-// failure is the tool's, not the protocol's.
+// its holder's result; or cancelled, with what was made for it before.
+// A job that failed is the tool's error, with its holder's words and what was
+// made for it before: a job's failure is the tool's, not the protocol's.
 func jobAnswer(jobID api.JobId, held any) (mcpAnswer, error) {
 	answer := map[string]any{"jobId": jobID}
 	switch job := held.(type) {
@@ -186,8 +208,11 @@ func jobAnswer(jobID api.JobId, held any) (mcpAnswer, error) {
 		}
 	case api.JobCancelled:
 		answer["status"] = "cancelled"
+		if job.Made != nil {
+			answer["made"] = job.Made
+		}
 	case api.JobFailed:
-		return mcpAnswer{}, &mcpRefusal{fmt.Sprintf("Job %s failed: %s", jobID, job.Error)}
+		return mcpAnswer{}, endRefusal(jobStanding{made: job.Made}, "Job %s failed: %s", jobID, job.Error)
 	default:
 		return mcpAnswer{}, unknownState(jobID, fmt.Errorf("%T", held))
 	}

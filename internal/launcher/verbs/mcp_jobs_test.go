@@ -37,7 +37,9 @@ func TestMCPJobStatusAnswersEachStateThroughTheOneMapping(t *testing.T) {
 		{"complete, with what was made for it and its result", "complete", markMade + `,"result":{"found":3}`, map[string]any{"status": "completed", "result": map[string]any{"found": 3}, "made": map[string]any{"annotations": 2}}, ""},
 		{"complete, its holder having said nothing of it", "complete", markMade, map[string]any{"status": "completed", "made": map[string]any{"annotations": 2}}, ""},
 		{"cancelled", "cancelled", jobEnded + `,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`, map[string]any{"status": "cancelled"}, ""},
+		{"cancelled, with what was made for it before", "cancelled", markMade + `,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`, map[string]any{"status": "cancelled", "made": map[string]any{"annotations": 2}}, ""},
 		{"failed, in the holder's words", "failed", jobHeld + jobEnded + `,"error":"the model refused"`, nil, "Job job-1 failed: the model refused"},
+		{"failed, with what was made for it before", "failed", markMade + `,"error":"the model refused"`, nil, "Job job-1 failed: the model refused\nIt had made 2 annotations, which are there"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cs, fake, _ := mcpFixture(t)
@@ -158,6 +160,47 @@ func TestMCPADelegationAnswersItsCompletionAndACancelledCallCancelsItsJob(t *tes
 			t.Errorf("the cancellation was not of job-1: %s", payload)
 		}
 	})
+}
+
+// A delegation whose job failed or was cancelled once something was made for it
+// says so with its error: an application that asks again would make it twice.
+func TestMCPADelegationSaysWhatItsJobHadMadeBeforeItFailedOrWasCancelled(t *testing.T) {
+	const stopped = `,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`
+	for _, c := range []struct{ status, more, says string }{
+		{"failed", `,"error":"the model refused"`, "Job job-1 failed: the model refused\nIt had made a resource, which is there: res-new Derived"},
+		{"cancelled", stopped, "Job job-1 was cancelled.\nIt had made a resource, which is there: res-new Derived"},
+	} {
+		t.Run(c.status, func(t *testing.T) {
+			cs, fake, _ := mcpFixture(t)
+			fake.QueueReply(bus.GatherRequested.Request().Channel(), gatheredSource)
+			fake.QueueReply(creating, yieldJob("pending", 1, ``))
+			answered := make(chan string, 1)
+			go func() {
+				result, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "yield_generate", Arguments: map[string]any{
+					"resourceId": "res-1", "annotationId": "ann-1", "title": "Derived", "storageUri": "file://generated/out.md"}})
+				switch {
+				case err != nil:
+					answered <- "a protocol error: " + err.Error()
+				case !result.IsError:
+					answered <- "no error: " + said(result)
+				default:
+					answered <- said(result)
+				}
+			}()
+			if !within(func() bool { return len(requestsOf(fake, creating)) > 0 }) {
+				t.Fatal("the job was never created")
+			}
+			fake.Deliver(announced(yieldJob(c.status, 3, jobHeld+jobEnded+c.more+`,"made":{"resourceId":"res-new","resourceName":"Derived"}`)))
+			select {
+			case text := <-answered:
+				if text != c.says {
+					t.Errorf("answered %q, want %q", text, c.says)
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatal("yield_generate did not answer its job's end")
+			}
+		})
+	}
 }
 
 // yield_generate's job says that it yields a resource: the caller, whose
