@@ -86,8 +86,8 @@ func TestIdentitySyncLive(t *testing.T) {
 	}
 
 	//    And for the worker, by the assertion the preflight signs: Keycloak
-	//    checks it with the key sync registered, and stamps the worker's role
-	//    and name.
+	//    checks it with the key sync registered, and stamps no role, and the
+	//    worker's name.
 	liveWorkerClaims(t, issuer, tokenEndpoint, localWorkerLabel, testWorkerKey(), audience)
 
 	// 3. Idempotent against a real realm, not just a stub — the worker's key
@@ -141,11 +141,11 @@ func TestIdentitySyncLive(t *testing.T) {
 	}
 }
 
-// A realm from before a worker had its own role alone and a name, brought up to
-// date by a start, against a REAL Keycloak: whether it takes a mapper changed
-// in place, its type included, and one added; whether the next token then says
-// exactly what it must, whichever mapper said otherwise; and whether the
-// account is the one it was, since the record names a worker by its subject.
+// A realm from before a worker had a name and no role, brought up to date by a
+// start, against a REAL Keycloak: whether it takes a mapper changed in place,
+// its type included, and one added; whether the next token then says exactly
+// what it must, whichever mapper said otherwise; and whether the account is the
+// one it was, since the record names a worker by its subject.
 func TestAStartBringsAnOlderRealmUpToDateLive(t *testing.T) {
 	base := os.Getenv("XYNOLOG_LIVE_KEYCLOAK")
 	pw := os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD")

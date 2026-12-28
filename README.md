@@ -756,12 +756,16 @@ its parameters, a `mark` job's motivation among them. Both end with what the
 job did: the resource generated, or how many annotations were created of how
 many were found, in the words of the job's last progress line (`created 3
 highlights (4 found)`; comments, assessments, references and tags likewise). A
-job the queue runs again after a failed attempt is followed through the retry.
-A decline (a resource with no text the worker could read) and a failure both
-exit non-zero, and `--json` prints the job's completion as the stack sent it.
-A completion is read as its verb's: one that names the
-other verb, or reports what the other verb's job reports, is said and exits
-non-zero. What `mark --delegate` sends for each motivation is the
+resource that was cut off at its length limit, and references that may be
+incomplete, are said to be so. A job the queue runs again after a failed attempt
+is followed through the retry. A decline (a resource with no text the worker
+could read), a failure and a job that was stopped exit non-zero, and what was
+made for the job before is said with them. A resource that is there by the
+record is no decline: `yield --delegate` names it, and exits zero. `--json`
+prints the completed job, and nothing else, to stdout: its status, what was made
+for it by the record (`made`), and what its holder said of the work (`result`).
+What a verb says on the way is on stderr. A job whose result is of another kind
+of job is said and exits non-zero. What `mark --delegate` sends for each motivation is the
 `mark.delegate` row of `protocol/specs/src/client/surface.json`, which every SDK
 runs.
 
@@ -927,11 +931,13 @@ the other clients' form. What the server does that a verb does not:
   both, and neither's resources are listed. A KB with no recorded did:web has no
   links. A tool's `kb` reaches any of them. A link to something else, such as
   the vocabulary, a person or a conversation, is refused, saying what it is to.
-- **A delegated job** (`mark_delegate`, `yield_generate`) is followed on the
-  job channels the session's stream carries, its progress sent as
-  notifications when the client gave a progress token; a cancelled call
-  cancels the job. `job_status` answers a job as an MCP task would, and a job
-  that is another person's, or that the queue no longer keeps, is unknown.
+- **A delegated job** (`mark_delegate`, `yield_generate`) is followed on
+  `job:announce`, which the session's stream carries, its progress sent as
+  notifications when the client gave a progress token; a cancelled call asks
+  for the job to be stopped. A job that failed or was stopped is answered with
+  what was made for it before. `job_status` answers a job as an MCP task would,
+  and a job that is another person's, or that the queue no longer keeps, is
+  unknown.
 - **A codespace whose forward is down is said, and nothing is started**: the
   tool answers with `xynolog status --repo <owner/name>`, which re-establishes
   a running codespace's forward. The test is the one `xynolog status` lists
