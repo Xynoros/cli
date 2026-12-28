@@ -35,8 +35,8 @@ sync
     the accounts of the services, of this machine's workers, and of every
     worker let in by ` + "`identity grant`" + `: a client the realm lacks is created,
     and each token comes to say what it must. A service's carries the
-    services' role, a worker's carries its own role alone and what the worker
-    is called. The account of a worker of this machine's holds that worker's
+    services' role; a worker's carries no role, and says what the worker is
+    called. The account of a worker of this machine's holds that worker's
     key, and is locked where the worker is off (` + "`xynolog worker list`" + `).
 
     the loopback redirect URIs that let an application take the answer to a
@@ -62,14 +62,14 @@ grant
   ` + "`xynolog worker key`" + ` prints on the worker's machine, as a JWK Set or
   a PEM, in <file>. <name> is what the worker is called here: one to forty
   lowercase letters, digits and inner hyphens. It creates one client,
-  xynolog-worker-<name>, that proves itself with that key and carries a worker's
-  role, and prints what the worker's owner needs: this knowledge base's domain,
-  its client id, and where the gateway is, which names the issuer to sign in
-  at, and the one ` + "`xynolog worker kb add`" + ` line that adds this knowledge base
-  to their worker. None is secret. Granting the same key again changes nothing;
-  another key under the same name replaces the old on the same client, so the
-  worker keeps its account. A name one of this machine's own workers has is
-  refused, unless the key is that worker's own.
+  xynolog-worker-<name>, that proves itself with that key, and prints what the
+  worker's owner needs: this knowledge base's domain, its client id, and where
+  the gateway is, which names the issuer to sign in at, and the one
+  ` + "`xynolog worker kb add`" + ` line that adds this knowledge base to their
+  worker. None is secret. Granting the same key again changes nothing; another
+  key under the same name replaces the old on the same client, so the worker
+  keeps its account. A name one of this machine's own workers has is refused,
+  unless the key is that worker's own.
 
 revoke
   Delete the client granted as <name>, and no other. The worker's next sign-in

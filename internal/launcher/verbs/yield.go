@@ -351,7 +351,7 @@ Options:
   --language <tag>     BCP-47 language for the generated content
   --task <t>           Framing: resource | answer | summary (or free text)
   --structure <s>      Shape: prose | sections | chat (or free text)
-  --json               Raw JSON completion event
+  --json               The completed job as JSON
   --repo <owner/name>  Target a codespace stack
   --root <path>        Target the stack of the knowledge base at path
   --runtime <rt>       Target a stack here
@@ -380,13 +380,6 @@ var yieldJobFlags = jobFlags{
 // yieldJobStates: the parameters of a delegated yield's job that no caller
 // gives, since the command says them: its job yields a resource.
 var yieldJobStates = map[string]any{"yields": api.GenerationJobRequestYieldsResource}
-
-// yieldJobResults: what a `yield` job reports.
-var yieldJobResults = resultMembers[api.YieldJobResult]{
-	{api.YieldJobDone{}, "the resource a yield job made"},
-	{api.AnchoredTextJobDone{}, "what became of the text a yield job made"},
-	declinedResult,
-}
 
 func runYieldDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.ResourceId, annotationID api.AnnotationId, request api.GenerationJobRequest, asJSON bool) int {
 	c := sess.Client()
@@ -438,39 +431,40 @@ func runYieldDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.Res
 	if !ok {
 		return 1
 	}
-	// A decline is read first: the job ran and produced nothing, so there is
-	// no resource to name.
-	result, err := jobResult(done.Result, yieldJobResults)
+	result, made, err := jobEnd(done)
 	if err != nil {
-		return d.resultFail(u, done.JobId, err)
+		return d.endFail(u, done, err)
 	}
-	if text, isText := result.(api.AnchoredTextJobDone); isText {
-		return d.resultFail(u, done.JobId, fmt.Errorf("what became of a text (%s), and it was asked for a resource", text.AnchoredText))
-	}
+	finished, isDone := result.(api.YieldJobDone)
 	declined, isDecline := result.(api.JobDeclined)
-	if asJSON {
-		printJSON(u, done)
-		// The exit code is a property of the outcome, not of the output
-		// format.
-		if isDecline {
-			return 1
-		}
-		return 0
+	if result != nil && !isDone && !isDecline {
+		return d.endFail(u, done, errors.New("the result of another kind of job"))
 	}
-	if isDecline {
-		// Not a failure — the job ran correctly and found nothing to work
-		// with, so this is deliberately not the job:fail wording. Non-zero
-		// all the same: the caller asked for a resource and has none, and
-		// nothing downstream of a `yield --delegate && ...` should run.
+	generated, isMade := made.(api.ResourceMade)
+	// The exit code is a property of the outcome, not of the output format: it
+	// says whether the resource that was asked for is there, by the record.
+	code := 1
+	if isMade {
+		code = 0
+	}
+	switch {
+	case asJSON:
+		printJSON(u, done)
+	case isMade:
+		u.Ok("Yielded %s → %s %s", request.StorageUri, generated.ResourceId, u.Dim(generated.ResourceName))
+		if finished.Truncated {
+			u.Warn("It is cut off: the work stopped at its length limit.")
+		}
+		if isDecline {
+			u.Warn("Declined all the same (%s): %s", declined.Reason, declineText(declined.Reason))
+		}
+	case isDecline:
+		// Not a failure: the job ran and found nothing to work with, so this
+		// is deliberately not a failure's wording.
 		u.Fail("Declined (%s): %s", declined.Reason, declineText(declined.Reason))
 		fmt.Fprintf(os.Stderr, "  Nothing was written to %s.\n", request.StorageUri)
-		return 1
+	default:
+		return d.endFail(u, done, errors.New("no resource made for it"))
 	}
-	// A generation names the resource it produced.
-	if generated, ok := result.(api.YieldJobDone); ok {
-		u.Ok("Yielded %s → %s %s", request.StorageUri, generated.ResourceId, u.Dim(generated.ResourceName))
-		return 0
-	}
-	u.Ok("Yielded %s", request.StorageUri)
-	return 0
+	return code
 }

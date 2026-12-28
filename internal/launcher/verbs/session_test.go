@@ -689,7 +689,7 @@ func TestExpiredSessionWhoseIssuerDoesNotAnswerIsKeptUntried(t *testing.T) {
 func TestDelegatedVerbSaysTheSessionEndedWhileItFollowed(t *testing.T) {
 	var refusing atomic.Bool
 	gateway := newGatewayStub(t, func(token string) bool { return token == "token-1" && !refusing.Load() })
-	gateway.replies[creating] = `{"jobId":"job-1"}`
+	gateway.replies[creating] = string(markJob("pending", 1, ``))
 	gatewayFixture(t, gateway)
 	issuer := newIssuerStub(t, http.StatusBadRequest, `{"error":"invalid_grant","error_description":"Token is not active"}`)
 	storeSession(t, issuer, time.Hour)

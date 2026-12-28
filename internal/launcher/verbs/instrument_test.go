@@ -175,18 +175,23 @@ var mcpWrites = map[string]struct {
 	args    map[string]any
 	channel bus.Channel
 	reply   string
+	// job is what the queue answers a tool that looks at the job first.
+	job json.RawMessage
 }{
-	"mark_annotation": {map[string]any{"motivation": "highlighting", "target": map[string]any{"source": "res-1"}}, "mark:create-request", `{"annotationId":"ann-1"}`},
-	"mark_delete":     {map[string]any{"resourceId": "res-1", "annotationId": "ann-1"}, "mark:delete", `{"annotationId":"ann-1"}`},
-	"mark_archive":    {map[string]any{"resourceId": "res-1"}, "mark:archive", `{}`},
-	"bind_link": {map[string]any{"resourceId": "res-1", "annotationId": "ann-1", "operations": []any{
+	"mark_annotation": {args: map[string]any{"motivation": "highlighting", "target": map[string]any{"source": "res-1"}}, channel: "mark:create-request", reply: `{"annotationId":"ann-1"}`},
+	"mark_delete":     {args: map[string]any{"resourceId": "res-1", "annotationId": "ann-1"}, channel: "mark:delete", reply: `{"annotationId":"ann-1"}`},
+	"mark_archive":    {args: map[string]any{"resourceId": "res-1"}, channel: "mark:archive", reply: `{}`},
+	"bind_link": {args: map[string]any{"resourceId": "res-1", "annotationId": "ann-1", "operations": []any{
 		map[string]any{"op": "add", "item": map[string]any{"type": "SpecificResource", "source": "res-2", "purpose": "linking"}},
-	}}, "bind:update-body", `{}`},
-	"frame_entity_types": {map[string]any{"entityTypes": []any{"Person"}}, "frame:add-entity-type", string(changed(true))},
-	"frame_tag_schema": {map[string]any{"schema": map[string]any{
+	}}, channel: "bind:update-body", reply: `{}`},
+	"frame_entity_types": {args: map[string]any{"entityTypes": []any{"Person"}}, channel: "frame:add-entity-type", reply: string(changed(true))},
+	"frame_tag_schema": {args: map[string]any{"schema": map[string]any{
 		"id": "irac", "name": "IRAC", "description": "How a case is argued", "domain": "legal",
 		"tags": []any{map[string]any{"name": "Issue", "description": "What is asked", "examples": []any{}}},
-	}}, "frame:add-tag-schema", string(changed(true))},
+	}}, channel: "frame:add-tag-schema", reply: string(changed(true))},
+	"job_cancel": {args: map[string]any{"jobId": "job-1"}, channel: "job:cancel-requested",
+		reply: `{"accepted":true,"job":` + string(markJob("cancelled", 2, jobEnded+`,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`)) + `}`,
+		job:   markJob("pending", 1, ``)},
 	// An upload goes to the gateway's route, and by no channel.
 	"yield_resource": {args: map[string]any{"name": "Notes", "file": "hello", "format": "text/markdown", "storageUri": "file://notes.md"}},
 }
@@ -215,6 +220,9 @@ func TestAToolsWriteNamesTheApplicationThatCalledIt(t *testing.T) {
 		for tool, write := range mcpWrites {
 			t.Run(tool+", "+application.name, func(t *testing.T) {
 				_, fake, gateway := mcpFixture(t)
+				if write.job != nil {
+					fake.QueueReply(bus.JobStatusRequested.Request().Channel(), write.job)
+				}
 				if write.channel != "" {
 					fake.QueueReply(write.channel, json.RawMessage(write.reply))
 				}
@@ -226,7 +234,11 @@ func TestAToolsWriteNamesTheApplicationThatCalledIt(t *testing.T) {
 				if result.IsError {
 					t.Fatalf("refused:\n%s", said(result))
 				}
-				got := append(writtenWith(t, fake), gateway.uploadedWith()...)
+				written := writtenWith(t, fake)
+				if write.job != nil {
+					written = written[1:] // the question about the job writes nothing
+				}
+				got := append(written, gateway.uploadedWith()...)
 				if !slices.Equal(got, []string{application.stated}) {
 					t.Errorf("the write states %q, want %q", got, application.stated)
 				}
@@ -252,8 +264,8 @@ func applicationsClient(given *mcp.Implementation) *mcp.Client {
 }
 
 // mcpWrites holds every tool that writes: one that calls a method whose send
-// states an instrument, as the client surface has it. A delegated job's
-// events are its worker's, and asking for one makes none.
+// states an instrument, as the client surface has it. Asking for a job states
+// none: what is written for one is its holder's.
 func TestMCPWritesAreEveryToolThatWrites(t *testing.T) {
 	for _, tool := range mcptools.Tools {
 		_, writes := mcpWrites[tool.Name]

@@ -65,7 +65,7 @@ func TestDispatcherDocumentStatesWhatThePlacementDecides(t *testing.T) {
 	if doc.LogLevel != api.LogLevelDebug || doc.LogFormat != api.LogFormatJson {
 		t.Errorf("log = %q %q, want the KnowledgeBase's level and JSON", doc.LogLevel, doc.LogFormat)
 	}
-	if clocks := dispatcherTiming; doc.Timing.TickMs != clocks.tickMs || doc.Timing.StaleRunningMs != clocks.staleRunningMs ||
+	if clocks := dispatcherTiming; doc.Timing.AskAgainMs != clocks.askAgainMs ||
 		doc.Timing.AckWaitMs != clocks.ackWaitMs || doc.Timing.RetentionMs != clocks.retentionMs ||
 		doc.Timing.RetentionSweepMs != clocks.retentionSweepMs || doc.Timing.ProgressWriteIntervalMs != clocks.progressWriteIntervalMs ||
 		doc.Timing.BootDeadlineMs != clocks.bootDeadlineMs {

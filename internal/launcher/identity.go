@@ -29,11 +29,6 @@ const (
 	// and by no worker's.
 	serviceRole = "xynolog-service"
 
-	// workerRole: the one role a worker's account carries, by which the
-	// dispatcher admits its job:claim. The role and not the client's id, so a
-	// worker somebody else runs claims by the same grant.
-	workerRole = "xynolog-worker"
-
 	// kindClaim, agentKind: the claim that marks an agent's account, and what
 	// it holds there. Every service's account and every worker's carries it;
 	// a person's never does. It is a kind, not a role: roles are capabilities,
@@ -65,7 +60,7 @@ const (
 
 // xynologRoles: every role Xynolog gives a meaning to. Protocol states them,
 // with rolesClaim, kindClaim and agentKind, in tables/principals/roles.json.
-var xynologRoles = []string{serviceRole, workerRole}
+var xynologRoles = []string{serviceRole}
 
 // splitIssuer: the host, port and path of an issuer URL, as a document states
 // one.
@@ -181,9 +176,12 @@ func serviceClientID(svc string) string { return "xynolog-" + svc }
 // xynologRoles. The ONE statement of which account holds which: the realm
 // document stamps it, a start brings an older realm to it, and the preflight
 // asks a minted token for each and for none besides.
+//
+// A worker's account has none. A job is for whoever takes it, a person or an
+// agent, so nothing in a worker's token is asked for a job.
 func accountRoles(svc string) []string {
 	if svc == "worker" {
-		return []string{workerRole}
+		return []string{}
 	}
 	return []string{serviceRole}
 }

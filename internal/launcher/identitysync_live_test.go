@@ -87,8 +87,8 @@ func TestIdentitySyncLive(t *testing.T) {
 	}
 
 	//    And for the worker, by the assertion the preflight signs: Keycloak
-	//    checks it with the key sync registered, and stamps the worker's role
-	//    and name.
+	//    checks it with the key sync registered, and stamps no role, and the
+	//    worker's name.
 	liveWorkerClaims(t, issuer, tokenEndpoint, localWorker, testWorkerKey(), audience)
 
 	// 3. Idempotent against a real realm, not just a stub — the worker's key
@@ -142,11 +142,11 @@ func TestIdentitySyncLive(t *testing.T) {
 	}
 }
 
-// A realm from before a worker had its own role alone and a name, brought up to
-// date by a start, against a REAL Keycloak: whether it takes a mapper changed
-// in place, its type included, and one added; whether the next token then says
-// exactly what it must, whichever mapper said otherwise; and whether the
-// account is the one it was, since the record names a worker by its subject.
+// A realm from before a worker had a name and no role, brought up to date by a
+// start, against a REAL Keycloak: whether it takes a mapper changed in place,
+// its type included, and one added; whether the next token then says exactly
+// what it must, whichever mapper said otherwise; and whether the account is the
+// one it was, since the record names a worker by its subject.
 func TestAStartBringsAnOlderRealmUpToDateLive(t *testing.T) {
 	base := os.Getenv("XYNOLOG_LIVE_KEYCLOAK")
 	pw := os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD")
@@ -156,10 +156,10 @@ func TestAStartBringsAnOlderRealmUpToDateLive(t *testing.T) {
 	base = strings.TrimSuffix(base, "/")
 	const realm = "xynolog-oldertest"
 	const audience = "did:web:example.test:oldertest"
-	const both = `["xynolog-service","xynolog-worker"]`
+	const services = `["xynolog-service"]`
 
 	// The realm an older launcher made: the document today's renders, its
-	// worker's token carrying both roles and no name. Beside it, workers let in
+	// worker's token carrying the services' role and no name. Beside it, workers let in
 	// by hand, whose tokens get the services' role by other ways: a mapper of
 	// another name and type, and a second mapper beside the launcher's own.
 	var doc map[string]any
@@ -188,8 +188,8 @@ func TestAStartBringsAnOlderRealmUpToDateLive(t *testing.T) {
 		return rep
 	})
 	granted("doubled", func(rep map[string]any) map[string]any {
-		second := stampedClaim{"another", rolesClaim, both, "JSON"}.rendered()
-		rep["protocolMappers"] = append(mappersOf(restamped(rep, rolesClaim, `["xynolog-worker"]`)), second)
+		second := stampedClaim{"another", rolesClaim, services, "JSON"}.rendered()
+		rep["protocolMappers"] = append(mappersOf(restamped(rep, rolesClaim, `[]`)), second)
 		return rep
 	})
 
@@ -332,8 +332,8 @@ func TestAWorkerSwitchedOffIsLockedLive(t *testing.T) {
 }
 
 // liveWorkerClaims: what Keycloak mints for the worker admitted under label,
-// holding k. Fails unless the token carries the worker's role alone and calls
-// the worker by its client's id.
+// holding k. Fails unless the token carries no role and calls the worker by
+// its client's id.
 func liveWorkerClaims(t *testing.T, issuer, tokenEndpoint, label string, k workerKey, audience string) map[string]any {
 	t.Helper()
 	claims, err := clientCredentialsClaims(tokenEndpoint, xynolog.KeyCredential{Issuer: issuer, ClientID: workerClientID(label), PrivateKey: k.signer})
@@ -343,7 +343,7 @@ func liveWorkerClaims(t *testing.T, issuer, tokenEndpoint, label string, k worke
 	if findings := checkServiceAccountClaims("worker", claims, audience); len(findings) > 0 {
 		t.Errorf("%s's token: %v", workerClientID(label), findings)
 	}
-	if roles, want := claims[rolesClaim], []any{workerRole}; !reflect.DeepEqual(roles, want) {
+	if roles, want := claims[rolesClaim], []any{}; !reflect.DeepEqual(roles, want) {
 		t.Errorf("%s's token carries the roles %v, want %v", workerClientID(label), roles, want)
 	}
 	if claims[nameClaim] != workerClientID(label) {

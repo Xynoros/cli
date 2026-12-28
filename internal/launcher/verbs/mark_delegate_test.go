@@ -166,13 +166,19 @@ func TestMarkDelegateSendsWhatTheClientSurfaceSays(t *testing.T) {
 		t.Fatal("the client surface states no cases for mark.delegate: this test would pass for the wrong reason")
 	}
 	asked := map[api.Motivation]bool{}
+	keys := map[string]bool{}
 	for _, c := range cases {
 		var args struct {
 			ResourceId api.ResourceId `json:"resourceId"`
 			Params     map[string]any `json:"params"`
+			AskedOf    *api.UserId    `json:"askedOf"`
 		}
 		if err := json.Unmarshal(c.Args, &args); err != nil {
 			t.Fatalf("%s: the case's arguments could not be read: %v", c.Args, err)
+		}
+		// The command asks whoever takes such a job, and names nobody.
+		if args.AskedOf != nil {
+			continue
 		}
 		motivation, _ := args.Params["motivation"].(string)
 		delete(args.Params, "motivation")
@@ -189,10 +195,21 @@ func TestMarkDelegateSendsWhatTheClientSurfaceSays(t *testing.T) {
 			continue
 		}
 		sent := requests[0].Payload
-		var got, want any
+		var got, want map[string]any
 		if json.Unmarshal(sent, &got) != nil || json.Unmarshal(c.Sends, &want) != nil {
 			t.Fatalf("not JSON: %s or %s", sent, c.Sends)
 		}
+		// Each ask has a key of its own, which the case can only say is fresh.
+		if fresh, ok := want["key"].(map[string]any); !ok || fresh["$fresh"] == nil {
+			t.Fatalf("%s: the case names a key: %s", c.Args, c.Sends)
+		}
+		key, _ := got["key"].(string)
+		if key == "" || keys[key] {
+			t.Errorf("%s: its key is %q, which is none or another ask's", c.Args, key)
+		}
+		keys[key] = true
+		delete(got, "key")
+		delete(want, "key")
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s\n sends %s\n want  %s", c.Args, sent, c.Sends)
 		}

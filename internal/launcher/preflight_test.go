@@ -203,8 +203,8 @@ func TestPreflightRefusesNestedRolesClaim(t *testing.T) {
 
 	findings, _ := verifyServiceAccounts(srv.URL, testAudience, testAccounts())
 
-	if len(findings) != len(accountServices()) {
-		t.Fatalf("want a finding per client, got %d: %v", len(findings), findings)
+	if len(findings) != len(secretClients) {
+		t.Fatalf("want a finding per service, got %d: %v", len(findings), findings)
 	}
 	for _, f := range findings {
 		if !strings.Contains(f.reason, "realm_access.roles") || !strings.Contains(f.reason, "`roles`") {
@@ -245,26 +245,20 @@ func TestPreflightPassesOnTheLiveShape(t *testing.T) {
 	}
 }
 
-// (e) An account carries its own role and no other. The dispatcher admits a
-// job:claim by the worker's role, so a worker without it authenticates and
-// never takes a job; and a worker with the services' role, or a service with a
-// worker's, holds what is not its own. Each is refused, and an account with
-// both faults has both said at once, so neither waits for the other's repair.
-func TestPreflightAsksEachAccountForItsOwnRoleAlone(t *testing.T) {
+// (e) A service's account carries the services' role, and a worker's does not:
+// with it, a worker could do what only a service may. Each fault is refused. A
+// role Xynolog gives no meaning to is the deployment's own business.
+func TestPreflightAsksAServiceForItsRoleAndAWorkerForNone(t *testing.T) {
 	for _, c := range []struct {
 		why   string
 		svc   string
 		roles []string
 		want  []string // what each finding's reason says, in order
 	}{
-		{"a worker with the services' role as well", "worker", []string{serviceRole, workerRole}, []string{"holds \"xynolog-service\""}},
-		{"a worker with the services' role instead of its own", "worker", []string{serviceRole}, []string{"lacks \"xynolog-worker\"", "holds \"xynolog-service\""}},
-		// Said in those words: the dispatcher would announce one job again and
-		// again, with nothing in any log saying why.
-		{"a worker with no role", "worker", []string{}, []string{"lacks \"xynolog-worker\", so this worker can never claim a job"}},
-		{"a service with a worker's role as well", "weaver", []string{serviceRole, workerRole}, []string{"holds \"xynolog-worker\""}},
+		{"a worker with the services' role", "worker", []string{serviceRole}, []string{"holds \"xynolog-service\", which only a service of the stack carries"}},
+		{"a worker with no role", "worker", []string{}, nil},
 		{"a service with no role", "weaver", []string{}, []string{"lacks \"xynolog-service\""}},
-		{"a role that is none of Xynolog's", "worker", []string{workerRole, "curator"}, nil},
+		{"a role that is none of Xynolog's", "worker", []string{"curator"}, nil},
 	} {
 		t.Run(c.why, func(t *testing.T) {
 			srv := stubIssuer(t, func(clientID string) (int, string) {
@@ -279,8 +273,6 @@ func TestPreflightAsksEachAccountForItsOwnRoleAlone(t *testing.T) {
 				t.Fatalf("findings %v, want %d", findings, len(c.want))
 			}
 			for i, f := range findings {
-				// The role is asserted on the reason, not on String(): the
-				// worker's client id carries its role's name.
 				if f.svc != c.svc || !strings.Contains(f.reason, c.want[i]) {
 					t.Errorf("finding %d is %q, want %s's saying %s", i, f, c.svc, c.want[i])
 				}

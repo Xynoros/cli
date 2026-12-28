@@ -27,7 +27,7 @@ func TestARefusalNamesTheRepairForItsCauseAtThisIssuer(t *testing.T) {
 	roleTooMany := func(clientID string) (int, string) {
 		claims := healthyClaims(clientID)
 		if clientID == workerClientID(localWorker) {
-			claims["roles"] = []string{serviceRole, workerRole}
+			claims["roles"] = []string{serviceRole}
 		}
 		return http.StatusOK, grantBody(claims)
 	}

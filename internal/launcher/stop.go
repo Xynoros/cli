@@ -87,13 +87,27 @@ func sharedHandles(rt, name string, rec *ServiceState) []string {
 	return []string{name}
 }
 
+// workerStopSeconds: how long a worker is given to end before the runtime
+// kills it, more than any runtime gives by itself. In them it lets go of what
+// it waits for, and says how each job it holds has ended (WORKER-SERVICE P3).
+const workerStopSeconds = "30"
+
+// stopCommand: what a runtime is told, to stop the container called name by
+// handle, its name or the ID its record has.
+func stopCommand(name, handle string) []string {
+	if sharedRoleOf(name) == "worker" {
+		return []string{"stop", "-t", workerStopSeconds, handle}
+	}
+	return []string{"stop", handle}
+}
+
 // stopSharedContainer stops and removes the shared container `name`
 // under each of runtimes. True when there was one to stop.
 func stopSharedContainer(runtimes []string, name string, rec *ServiceState) bool {
 	stopped := false
 	for _, rt := range runtimes {
 		for _, h := range sharedHandles(rt, name, rec) {
-			s1 := runSilent(rt, "stop", h) == nil
+			s1 := runSilent(rt, stopCommand(name, h)...) == nil
 			s2 := runSilent(rt, "rm", h) == nil
 			stopped = stopped || s1 || s2
 		}
@@ -106,7 +120,7 @@ func printSharedStop(runtimes []string, name string, ss *StackSet) {
 	fmt.Println("# stop the shared " + sharedNoun(name) + ":")
 	for _, rt := range runtimes {
 		for _, h := range sharedHandles(rt, name, ss.Shared[name]) {
-			fmt.Println(renderCmd(rt, "stop", h))
+			fmt.Println(renderCmd(rt, stopCommand(name, h)...))
 			fmt.Println(renderCmd(rt, "rm", h))
 		}
 	}
@@ -717,7 +731,7 @@ func Stop(u *UI, args []string) int {
 		}
 		for _, rt := range runtimes {
 			for _, c := range targets {
-				fmt.Println(renderCmd(rt, "stop", c))
+				fmt.Println(renderCmd(rt, stopCommand(c, c)...))
 				fmt.Println(renderCmd(rt, "rm", c))
 			}
 		}
@@ -730,7 +744,7 @@ func Stop(u *UI, args []string) int {
 		for _, rt := range strayRuntimes {
 			fmt.Println("# sweep stray Xynolog containers under " + rt + ":")
 			for _, c := range names {
-				fmt.Println(renderCmd(rt, "stop", c))
+				fmt.Println(renderCmd(rt, stopCommand(c, c)...))
 				fmt.Println(renderCmd(rt, "rm", c))
 			}
 		}
@@ -792,7 +806,7 @@ func Stop(u *UI, args []string) int {
 		// runtime's log store.
 		stopped := make(map[string]bool, len(targets))
 		for _, c := range targets {
-			stopped[c] = runSilent(rt, "stop", c) == nil
+			stopped[c] = runSilent(rt, stopCommand(c, c)...) == nil
 		}
 		if snapKey != "" {
 			if dir, n := writeLogSnapshot(rt, snapKey, targets); n > 0 {
@@ -817,7 +831,7 @@ func Stop(u *UI, args []string) int {
 	for _, rt := range strayRuntimes {
 		removed := 0
 		for _, c := range names {
-			stopped := runSilent(rt, "stop", c) == nil
+			stopped := runSilent(rt, stopCommand(c, c)...) == nil
 			rmed := runSilent(rt, "rm", c) == nil
 			if stopped || rmed {
 				removed++
@@ -835,7 +849,7 @@ func Stop(u *UI, args []string) int {
 		for _, rt := range slices.Concat(runtimes, strayRuntimes) {
 			for _, key := range scope.keys {
 				for _, c := range runInstances(rt, key) {
-					stopped := runSilent(rt, "stop", c) == nil
+					stopped := runSilent(rt, stopCommand(c, c)...) == nil
 					rmed := runSilent(rt, "rm", c) == nil
 					if stopped || rmed {
 						totalRemoved++

@@ -241,7 +241,7 @@ func (x *liveExec) stopRm(name string) bool {
 	if !x.present(x.rt)[name] {
 		return false // not there; nothing to stop, nothing to remove
 	}
-	stopped := runSilent(x.rt, "stop", name) == nil
+	stopped := runSilent(x.rt, stopCommand(name, name)...) == nil
 	rmed := runSilent(x.rt, "rm", name) == nil
 	delete(x.existing[x.rt], name)
 	return stopped || rmed
@@ -283,7 +283,7 @@ func (x *liveExec) sweepStray(names []string) bool {
 			if !here[c] {
 				continue
 			}
-			stopped := runSilent(rt, "stop", c) == nil
+			stopped := runSilent(rt, stopCommand(c, c)...) == nil
 			rmed := runSilent(rt, "rm", c) == nil
 			if stopped || rmed {
 				removed++
@@ -1302,7 +1302,11 @@ func (x *planExec) c(format string, a ...any) { fmt.Printf("# "+format+"\n", a..
 func (x *planExec) snapshotLogs(kbRoot, []string) {
 	x.c("snapshot container logs into <state-root>/logs/<timestamp>/ before removal")
 }
-func (x *planExec) stopRm(name string) bool { x.p("stop", name); x.p("rm", name); return false }
+func (x *planExec) stopRm(name string) bool {
+	x.p(stopCommand(name, name)...)
+	x.p("rm", name)
+	return false
+}
 
 // --dry-run reads no record, so the shared container is the name under
 // this runtime alone, as stopRm prints it.
@@ -1317,7 +1321,7 @@ func (x *planExec) sweepStray(names []string) bool {
 		}
 		x.c("sweep stray Xynolog containers under %s:", rt)
 		for _, c := range names {
-			fmt.Println(renderCmd(rt, "stop", c))
+			fmt.Println(renderCmd(rt, stopCommand(c, c)...))
 			fmt.Println(renderCmd(rt, "rm", c))
 		}
 	}
@@ -1579,8 +1583,11 @@ func (x *planExec) keepWorkers(change func(*workerState)) (workerState, bool) {
 // answer must carry.
 func (x *planExec) preflightIdentity(issuerBase, audience string, accounts realmAccounts, wantLifespan int, _ realmAccess) bool {
 	require := func(svc string) string {
-		return fmt.Sprintf("require flat `%s` holding %q and none of %q, `%s` %q, and `aud` containing %s",
-			rolesClaim, accountRoles(svc), rolesOfOthers(svc), kindClaim, agentKind, audience)
+		roles := fmt.Sprintf("flat `%s` holding %q", rolesClaim, accountRoles(svc))
+		if others := rolesOfOthers(svc); len(others) > 0 {
+			roles = fmt.Sprintf("`%s` holding none of %q", rolesClaim, others)
+		}
+		return fmt.Sprintf("require %s, `%s` %q, and `aud` containing %s", roles, kindClaim, agentKind, audience)
 	}
 	for _, svc := range secretClients {
 		x.c("client-credentials grant at %s as %s — %s", issuerBase, serviceClientID(svc), require(svc))

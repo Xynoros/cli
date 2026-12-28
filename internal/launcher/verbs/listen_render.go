@@ -74,6 +74,12 @@ func (r *listenRenderer) line(u *launcher.UI, frame xynolog.Frame) string {
 		ResourceID   string `json:"resourceId"`
 		AnnotationID string `json:"annotationId"`
 		JobID        string `json:"jobId"`
+		Job          *struct {
+			Status string `json:"status"`
+			Params struct {
+				ResourceID string `json:"resourceId"`
+			} `json:"params"`
+		} `json:"job"`
 		Message      string `json:"message"`
 		Name         string `json:"name"`
 		Participant  string `json:"participant"`
@@ -99,10 +105,20 @@ func (r *listenRenderer) line(u *launcher.UI, frame xynolog.Frame) string {
 			stamp, mark, who, verb, u.Dim(fmt.Sprintf("— %s watching", plural(r.watching(), "connection"))))
 	}
 
+	// Every change of a job is said on one channel, so the job's status is what
+	// tells one line from the next. Without a job, the queue has let go of it.
+	stands := ""
+	if frame.Channel == bus.JobAnnounce.Channel() {
+		stands = "deleted"
+		if p.Job != nil {
+			stands, p.ResourceID = p.Job.Status, p.Job.Params.ResourceID
+		}
+	}
+
 	var bits []string
 	for _, kv := range []struct{ k, v string }{
 		{"resource", r.resourceLabel(p.ResourceID)}, {"annotation", p.AnnotationID},
-		{"job", p.JobID}, {"name", p.Name}, {"", p.Message},
+		{"job", p.JobID}, {"", stands}, {"name", p.Name}, {"", p.Message},
 	} {
 		if kv.v == "" {
 			continue

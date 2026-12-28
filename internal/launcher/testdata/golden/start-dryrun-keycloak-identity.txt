@@ -98,14 +98,14 @@ container run -d --name xynolog-keycloak --memory 1G -p <host-addr>:8080:8080 -e
 # wait: http://<host-addr>:8080/realms/master (90s)
 # open Keycloak's admin to this machine over HTTP: container exec --env KC_CLI_PASSWORD xynolog-keycloak /opt/keycloak/bin/kcadm.sh update realms/master -s sslRequired=NONE --no-config --server http://localhost:8080 --realm master --user admin
 # ask http://<host-addr>:8080/realms/example.github.io-test-kb, and where Keycloak does not hold it, create realm "example.github.io-test-kb": POST http://<host-addr>:8080/admin/realms as admin (clients: xynolog-browser, xynolog-cli, xynolog-archivist, xynolog-dispatcher, xynolog-gateway, xynolog-librarian, xynolog-smelter, xynolog-weaver, xynolog-worker-local)
-# bring the accounts of realm "example.github.io-test-kb" up to date at http://<host-addr>:8080/admin/realms as admin: create each client it lacks, lock each of this machine's workers that is off here, and have every service's token say `roles` ["xynolog-service"], and every worker's `roles` ["xynolog-worker"] and its `name`; warn and go on where admin is refused
-# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-archivist — require flat `roles` holding ["xynolog-service"] and none of ["xynolog-worker"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
-# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-dispatcher — require flat `roles` holding ["xynolog-service"] and none of ["xynolog-worker"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
-# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-gateway — require flat `roles` holding ["xynolog-service"] and none of ["xynolog-worker"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
-# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-librarian — require flat `roles` holding ["xynolog-service"] and none of ["xynolog-worker"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
-# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-smelter — require flat `roles` holding ["xynolog-service"] and none of ["xynolog-worker"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
-# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-weaver — require flat `roles` holding ["xynolog-service"] and none of ["xynolog-worker"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
-# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-worker-local, by an assertion signed with its key (<worker-local-key-thumbprint>) — require flat `roles` holding ["xynolog-worker"] and none of ["xynolog-service"], `kind` "agent", and `aud` containing https://example.github.io/test-kb; warn without a `name`
+# bring the accounts of realm "example.github.io-test-kb" up to date at http://<host-addr>:8080/admin/realms as admin: create each client it lacks, lock each of this machine's workers that is off here, and have every service's token say `roles` ["xynolog-service"], and every worker's `roles` [] and its `name`; warn and go on where admin is refused
+# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-archivist — require flat `roles` holding ["xynolog-service"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
+# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-dispatcher — require flat `roles` holding ["xynolog-service"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
+# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-gateway — require flat `roles` holding ["xynolog-service"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
+# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-librarian — require flat `roles` holding ["xynolog-service"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
+# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-smelter — require flat `roles` holding ["xynolog-service"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
+# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-weaver — require flat `roles` holding ["xynolog-service"], `kind` "agent", and `aud` containing https://example.github.io/test-kb
+# client-credentials grant at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-worker-local, by an assertion signed with its key (<worker-local-key-thumbprint>) — require `roles` holding none of ["xynolog-service"], `kind` "agent", and `aud` containing https://example.github.io/test-kb; warn without a `name`
 # device authorization at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-cli — require the grant to be enabled for it
 # authorization request at http://<host-addr>:8080/realms/example.github.io-test-kb as xynolog-browser — warn unless it redirects to http://localhost:61234/callback and to http://127.0.0.1:61234/callback, on a port the realm does not name
 # the same request carrying NO code challenge — require it to be refused, so PKCE is enforced rather than merely offered
@@ -157,7 +157,7 @@ container run -d --name xynolog-example.github.io-test-kb-dispatcher --memory 2G
 # write <data-home>/shared/workers.json: the workers, local serves example.github.io:test-kb
 # worker local: keep xynolog-worker-local if its record says http://<host-addr>:24100/health under container with 2G, its worker-local.json is what this start writes, and it runs ghcr.io/xynolog/xynolog-worker:26.11.0@sha256:<verified>; else stop/rm it, then run it
 # else:
-container stop xynolog-worker-local
+container stop -t 30 xynolog-worker-local
 container rm xynolog-worker-local
 # require free ports: 24100
 container image pull ghcr.io/xynolog/xynolog-worker:26.11.0@sha256:<verified>

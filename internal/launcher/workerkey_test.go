@@ -95,7 +95,7 @@ func TestAKeptWorkerKeyThatIsNotRSAIsRefused(t *testing.T) {
 
 // The realm's worker client proves itself with the key, never a secret: a
 // client-jwt client holding the key itself (no JWKS URL to fetch it from), the
-// thumbprint every assertion names, and the worker's roles.
+// thumbprint every assertion names, and no role.
 func TestTheRealmRegistersTheWorkerByItsKey(t *testing.T) {
 	k := testWorkerKey()
 	var doc struct {

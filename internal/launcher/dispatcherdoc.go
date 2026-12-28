@@ -28,10 +28,9 @@ const dispatcherDocumentTarget = "/etc/xynolog/dispatcher.json"
 // is the one decider: the dispatcher defaults none of them, and a test harness
 // writes its own.
 var dispatcherTiming = struct {
-	tickMs, staleRunningMs, ackWaitMs, retentionMs, retentionSweepMs, progressWriteIntervalMs, bootDeadlineMs int
+	askAgainMs, ackWaitMs, retentionMs, retentionSweepMs, progressWriteIntervalMs, bootDeadlineMs int
 }{
-	tickMs:                  30_000,
-	staleRunningMs:          30 * 60_000,
+	askAgainMs:              30_000,
 	ackWaitMs:               30_000,
 	retentionMs:             24 * 60 * 60_000,
 	retentionSweepMs:        60 * 60_000,
@@ -70,8 +69,7 @@ func dispatcherDocument(p placement, served api.KbIdentity) ([]byte, error) {
 	}
 	doc.Port = xynologDescriptor("dispatcher").ports[0].port
 
-	doc.Timing.TickMs = dispatcherTiming.tickMs
-	doc.Timing.StaleRunningMs = dispatcherTiming.staleRunningMs
+	doc.Timing.AskAgainMs = dispatcherTiming.askAgainMs
 	doc.Timing.AckWaitMs = dispatcherTiming.ackWaitMs
 	doc.Timing.RetentionMs = dispatcherTiming.retentionMs
 	doc.Timing.RetentionSweepMs = dispatcherTiming.retentionSweepMs

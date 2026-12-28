@@ -5,11 +5,11 @@ package launcher
 // in by the public half of its key, and taking it back.
 //
 // Admitting a participant is one act, whoever it is: `xynolog useradd` admits
-// a person by an account; a grant gives a principal named by its key the
-// worker's role. The client is called what the operator calls the worker, and
-// the key is registered on it. A new key for the same name replaces the old on
-// the same client, so the principal — the client's own account, whose subject
-// the gateway names it by — stays the same.
+// a person by an account; a grant admits a worker by its key. The client is
+// called what the operator calls the worker, and the key is registered on it.
+// A new key for the same name replaces the old on the same client, so the
+// principal — the client's own account, whose subject the gateway names it by —
+// stays the same.
 //
 // What a grant registers is public. Nothing secret passes between the
 // operator and the worker's owner either way.
@@ -129,10 +129,10 @@ func readGrantedKey(b []byte) (registeredKey, error) {
 	return k, nil
 }
 
-// grantWorker gives the worker whose key is k the worker's role at realm, under
-// name: the client workerClient renders, created when absent, else brought to
-// k, unlocked, and brought to the claims the realm document states. A second
-// grant of the same key changes nothing.
+// grantWorker admits the worker whose key is k at realm, under name: the client
+// workerClient renders, created when absent, else brought to k, unlocked, and
+// brought to the claims the realm document states. A second grant of the same
+// key changes nothing.
 func grantWorker(base, realm, token, audience, name string, k registeredKey) (syncReport, error) {
 	have, err := existingClients(base, realm, token)
 	if err != nil {
