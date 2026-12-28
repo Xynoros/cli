@@ -59,7 +59,7 @@ jobs:
     name: Upstream lock and SDK bundle
     needs: nightly-due
     if: ${{ !cancelled() && (github.event_name != 'schedule' || needs.nightly-due.outputs.due == 'true') }}
-    uses: xynolog/sdk/.github/workflows/upstream.yml@7acb31ba68f4167f6cb3d052ced69624794b1cf4
+    uses: xynolog/sdk/.github/workflows/upstream.yml@98307c4f7532be04a3430930be4801892a02effb
     with:
       languages: go
       release: false

@@ -1,9 +1,9 @@
 {
   "schema": "xynolog-upstream-lock/v1",
   "sdk": {
-    "commit": "7acb31ba68f4167f6cb3d052ced69624794b1cf4"
+    "commit": "98307c4f7532be04a3430930be4801892a02effb"
   },
   "images": {
-    "commit": "2d91e29474553fc379c60bcfb1ccf22f7dbcfa2e"
+    "commit": "4b940616ea2a0a74d4128a6ada76f6c735f7dfbb"
   }
 }
