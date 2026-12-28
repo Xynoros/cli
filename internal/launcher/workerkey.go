@@ -23,9 +23,6 @@ import (
 // custodyWorkerKey: the custody name of the key of the worker name, an RSA
 // private key, PKCS#8 PEM.
 func custodyWorkerKey(name string) string {
-	if name == localWorker {
-		return "worker-key"
-	}
 	return "worker-key-" + name
 }
 

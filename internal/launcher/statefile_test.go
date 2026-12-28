@@ -49,13 +49,12 @@ func TestAbsentRecordIsACleanEmptySet(t *testing.T) {
 // simply mean "unreadable". The container may be one another version of the
 // launcher started, that no role of this one runs in, as the Browser's of
 // 26.12.1 is: its record is kept, and it is listed after every container this
-// version runs, so what stops them reaches it too. The one worker of that
-// version is a worker still, listed with them and stopped as they are.
+// version runs, so what stops them reaches it too.
 func TestARecordOfAContainerAnotherVersionStartedIsKept(t *testing.T) {
 	p := recordPath(t)
 	body := `{"schema":3,"stacks":{},"shared":{` +
 		`"xynolog-browser":{"container":"xynolog-browser","id":"bid","endpoint":"http://localhost:3000"},` +
-		`"xynolog-worker":{"container":"xynolog-worker","id":"wid"}}}`
+		`"xynolog-worker-local":{"container":"xynolog-worker-local","id":"wid"}}}`
 	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -70,7 +69,7 @@ func TestARecordOfAContainerAnotherVersionStartedIsKept(t *testing.T) {
 		t.Errorf("the containers no role runs in are %v, want xynolog-browser alone", got)
 	}
 	ours := sharedContainers(&StackSet{}, nil)
-	if got, want := sharedContainers(ss, nil), slices.Concat([]string{"xynolog-worker"}, ours, []string{"xynolog-browser"}); !slices.Equal(got, want) {
+	if got, want := sharedContainers(ss, nil), slices.Concat([]string{"xynolog-worker-local"}, ours, []string{"xynolog-browser"}); !slices.Equal(got, want) {
 		t.Errorf("the shared containers are %v, want %v", got, want)
 	}
 }

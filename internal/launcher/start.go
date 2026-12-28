@@ -353,9 +353,6 @@ func start(u *UI, opts startOptions) int {
 		if !ok {
 			return 1
 		}
-		if opts.worker.name != "" && refuseUnnamedWorker(u, LoadStackSet()) {
-			return 1
-		}
 		workers, err := workersAt(kb, st, pool, !first, opts.worker)
 		if err != nil {
 			refuseWorkers(u, err)

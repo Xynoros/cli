@@ -522,11 +522,7 @@ func stackPortNeeds(role string) []portNeed {
 
 // workerContainer: the container of the worker name.
 func workerContainer(name string) string {
-	unnamed := xynologDescriptor("worker").machineContainer()
-	if name == "" {
-		return unnamed
-	}
-	return unnamed + "-" + name
+	return xynologDescriptor("worker").machineContainer() + "-" + name
 }
 
 // workerContainers: the container of every worker ss records, by name.
@@ -544,7 +540,7 @@ func workerContainers(ss *StackSet) []string {
 // workerIn: the worker whose container name is; "" for a container that is no
 // worker's.
 func workerIn(name string) string {
-	worker, named := strings.CutPrefix(name, workerContainer("")+"-")
+	worker, named := strings.CutPrefix(name, workerContainer(""))
 	if !named {
 		return ""
 	}
@@ -554,13 +550,13 @@ func workerIn(name string) string {
 // sharedRoleOf: the role the machine's container name serves: one of
 // machineRoles, or "" when no role of this launcher runs in it.
 func sharedRoleOf(name string) string {
-	for _, d := range serviceDescriptors {
-		if d.name != "" && contains(machineRoles, d.role) && d.machineContainer() == name {
-			return d.role
-		}
-	}
 	if workerIn(name) != "" {
 		return "worker"
+	}
+	for _, d := range serviceDescriptors {
+		if d.name != "" && d.role != "worker" && contains(machineRoles, d.role) && d.machineContainer() == name {
+			return d.role
+		}
 	}
 	return ""
 }

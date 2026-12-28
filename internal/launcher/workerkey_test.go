@@ -23,6 +23,15 @@ import (
 	xynolog "github.com/xynolog/sdk/go"
 )
 
+// Every worker's key is kept under the worker's name.
+func TestEveryWorkersKeyIsKeptUnderItsName(t *testing.T) {
+	for _, name := range []string{localWorker, "cloud"} {
+		if got, want := custodyWorkerKey(name), "worker-key-"+name; got != want {
+			t.Errorf("the key of %s is kept as %s, want %s", name, got, want)
+		}
+	}
+}
+
 // A second start, of this knowledge base or another, gets the FIRST key: every
 // realm this launcher runs registers it, and a fresh one would be refused by
 // all of them. Kept once, shared, not under a root, and to its owner.
