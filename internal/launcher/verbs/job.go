@@ -40,8 +40,7 @@ type arrival struct {
 // arrivals is the frames of channels, delivered from when it is called, on
 // one channel, until ctx is done; stop lets them go. The frames that arrive
 // while nobody reads wait, in the order the stream delivered them, whatever
-// their channel: a job's progress is read before the completion that followed
-// it.
+// their channel.
 func arrivals(ctx context.Context, transport xynolog.Transport, channels []bus.Channel) (frames <-chan arrival, stop func(), err error) {
 	reading, stop := context.WithCancel(ctx)
 	listener, err := transport.Frames(reading, channels...)
@@ -93,12 +92,13 @@ type delegation struct {
 }
 
 // jobStanding: how a job stands: what every job has, whatever its status, and
-// how far it is and what became of the last attempt at it, nil where its status
-// has none.
+// how far it is, what became of the last attempt at it and what was made for
+// it, nil where its status has none.
 type jobStanding struct {
 	metadata api.JobMetadata
 	progress *api.JobStoredProgress
 	last     *api.JobLastAttempt
+	made     *api.JobMade
 }
 
 // standingOf reads held, one of api.Job's members.
@@ -109,11 +109,11 @@ func standingOf(held any) (jobStanding, error) {
 	case api.JobRunning:
 		return jobStanding{metadata: job.Metadata, progress: &job.Progress, last: job.LastAttempt}, nil
 	case api.JobComplete:
-		return jobStanding{metadata: job.Metadata, progress: &job.Progress}, nil
+		return jobStanding{metadata: job.Metadata, progress: &job.Progress, made: job.Made}, nil
 	case api.JobFailed:
-		return jobStanding{metadata: job.Metadata, progress: job.Progress}, nil
+		return jobStanding{metadata: job.Metadata, progress: job.Progress, made: job.Made}, nil
 	case api.JobCancelled:
-		return jobStanding{metadata: job.Metadata, progress: job.Progress}, nil
+		return jobStanding{metadata: job.Metadata, progress: job.Progress, made: job.Made}, nil
 	}
 	return jobStanding{}, fmt.Errorf("a job in a state this launcher does not know: %T", held)
 }
@@ -134,6 +134,35 @@ func (s jobStanding) doing() (string, error) {
 		return "", nil
 	}
 	return progressText(progress.Message), nil
+}
+
+// hadMade: what the record has of what was made for a job that did not come to
+// what was asked: "" where that is nothing. Whoever asks again makes it twice,
+// so it is said with the job's end.
+func (s jobStanding) hadMade() (string, error) {
+	if s.made == nil {
+		return "", nil
+	}
+	member, err := s.made.Member()
+	if err != nil {
+		return "", err
+	}
+	switch made := member.(type) {
+	case api.ResourceMade:
+		return fmt.Sprintf("It had made a resource, which is there: %s %s", made.ResourceId, made.ResourceName), nil
+	case api.AnnotationsMade:
+		if made.Annotations == 0 {
+			return "", nil
+		}
+		are := "are"
+		if made.Annotations == 1 {
+			are = "is"
+		}
+		return fmt.Sprintf("It had made %s, which %s there", plural(made.Annotations, "annotation"), are), nil
+	case api.AnchoredTextMade:
+		return "What it found of the resource's text is in the record", nil
+	}
+	return "", fmt.Errorf("a job made what this launcher does not know: %T", member)
 }
 
 // narration: what was said of a job so far. Each copy of the job is all of it,
@@ -169,19 +198,20 @@ func (n *narration) news(job jobStanding) ([]string, error) {
 // follow narrates job until it ends: its id as soon as the queue names it, its
 // progress, and each attempt that ended without the job being done. It gives
 // the job, complete. ok=false: the job failed or was cancelled, or could not be
-// created or followed, and that was said.
+// created or followed, and that was said, with what was made for it before. All
+// of it is on stderr: what the verb prints is the job's end.
 func follow(u *launcher.UI, c *launcher.VerbClient, d delegation, job *xynolog.Delegation) (done api.JobComplete, ok bool) {
 	var jobID api.JobId
 	var said narration
+	var standing jobStanding
 	for copied, err := range job.Events(c.Context()) {
 		if err != nil {
 			var ended *xynolog.JobError
 			switch {
 			case errors.As(err, &ended):
 				u.Fail("%s failed: %s", d.failed, ended.Message)
-				if ended.Code != api.JobErrorCodeFailed {
-					fmt.Fprintln(os.Stderr, "  What the job did:  "+d.check)
-				}
+				d.sayWhatItHadMade(u, standing)
+				fmt.Fprintln(os.Stderr, "  What the job did:  "+d.check)
 			case jobID.IsZero():
 				busFail(u, d.verb, c.Refusal(err))
 			default:
@@ -197,7 +227,6 @@ func follow(u *launcher.UI, c *launcher.VerbClient, d delegation, job *xynolog.D
 			return done, false
 		}
 		held, unread := copied.Member()
-		var standing jobStanding
 		if unread == nil {
 			standing, unread = standingOf(held)
 		}
@@ -211,11 +240,11 @@ func follow(u *launcher.UI, c *launcher.VerbClient, d delegation, job *xynolog.D
 			if d.note != "" {
 				note = d.note + "; " + note
 			}
-			u.Log("%s %s", d.doing, u.Dim("("+note+")"))
+			u.Note("%s %s", d.doing, u.Dim("("+note+")"))
 		}
 		news, unread := said.news(standing)
 		for _, line := range news {
-			u.Log("%s", u.Dim(line))
+			u.Note("%s", u.Dim(line))
 		}
 		if unread != nil {
 			u.Fail("%s: job %s's progress cannot be read: %v.", d.verb, jobID, unread)
@@ -403,6 +432,18 @@ func jobEnd(done api.JobComplete) (result, made any, err error) {
 		}
 	}
 	return result, made, nil
+}
+
+// sayWhatItHadMade says, under how the job ended, what the record has of what
+// was made for it.
+func (d delegation) sayWhatItHadMade(u *launcher.UI, job jobStanding) {
+	made, err := job.hadMade()
+	if err != nil {
+		u.Fail("%s: what was made for job %s cannot be read: %v.", d.verb, job.metadata.Id, err)
+	}
+	if made != "" {
+		fmt.Fprintln(os.Stderr, "  "+made)
+	}
 }
 
 // endFail says that a job completed with an end that is not its verb's, and

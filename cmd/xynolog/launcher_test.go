@@ -12828,6 +12828,13 @@ func TestMatchGathersThenSearches(t *testing.T) {
 	mustContain(t, "search emit", b,
 		`"channel":"match:search-requested"`, `"referenceId":"ann-1"`,
 		`"limit":5`, `"useSemanticScoring":true`, `"context"`)
+
+	// With --json, stdout is the candidates and nothing else.
+	stdout, stderr, code = s.run(t, "match", "res-1", "ann-1", "--json")
+	if code != 0 || !json.Valid([]byte(stdout)) {
+		t.Errorf("match --json: exit %d, and stdout is not one JSON value:\n%s", code, stdout)
+	}
+	mustContain(t, "stderr", stderr, "Gathering context for ann-1")
 }
 
 // An emit reports how many subscribers it reached: the verb claims no
@@ -12966,7 +12973,8 @@ func TestYieldDelegateFollowsJobToCompletion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("delegate: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stdout", stdout, "Generating", "Generating resource", "res-new", "Generated")
+	mustContain(t, "stderr", stderr, "Generating", "Generating resource")
+	mustContain(t, "stdout", stdout, "res-new", "Generated")
 	// The grounding gather names its traversal. Delegate has no flags for
 	// these, and a zero-valued struct would ask the librarian for
 	// maxResources 0 — forwarded to Qdrant as `limit: 0`, a 422 that kills
@@ -13072,7 +13080,10 @@ func TestYieldDelegateJSONSucceedsOnAGeneration(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("a completed generation under --json must exit 0, got %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "raw payload", stdout, `"resourceId":"res-new"`)
+	if !json.Valid([]byte(stdout)) {
+		t.Errorf("stdout is not one JSON value:\n%s", stdout)
+	}
+	mustContain(t, "the job", stdout, `"resourceId":"res-new"`)
 }
 
 // GenerationJobParams requires title, as it requires storageUri. Refused
@@ -13143,8 +13154,9 @@ func TestMarkDelegateFollowsTheJobItsCreationNamed(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("mark --delegate: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stdout", stdout, "job-7", "Marked res-1: created 3 highlights (4 found)")
-	mustNotContain(t, "stdout", stdout, "fake-job-1")
+	mustContain(t, "stderr", stderr, "job-7")
+	mustContain(t, "stdout", stdout, "Marked res-1: created 3 highlights (4 found)")
+	mustNotContain(t, "output", stdout+stderr, "fake-job-1")
 }
 
 // The delegated form of mark is yield --delegate's sibling: it creates a mark
@@ -13158,7 +13170,8 @@ func TestMarkDelegateFollowsJobToCompletion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("mark --delegate: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stdout", stdout, "Annotating res-1", "highlighting", "fake-job-1", "Analyzing text", "Created 3 highlights", "Marked res-1: created 3 highlights (4 found)")
+	mustContain(t, "stderr", stderr, "Annotating res-1", "highlighting", "fake-job-1", "Analyzing text", "Created 3 highlights")
+	mustContain(t, "stdout", stdout, "Marked res-1: created 3 highlights (4 found)")
 	jobType, resourceID, params := jobCreate(t, lastEmit(t, s))
 	if jobType != "mark" || resourceID != "res-1" {
 		t.Errorf("job:create asks for a %q job on %q, want a mark job on res-1", jobType, resourceID)
@@ -13178,7 +13191,8 @@ func TestMarkDelegateFollowsJobToCompletion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("mark --delegate linking: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stdout", stdout, "Created 4 references", "Marked res-1: created 4 references (5 found, 1 error)")
+	mustContain(t, "stderr", stderr, "Created 4 references")
+	mustContain(t, "stdout", stdout, "Marked res-1: created 4 references (5 found, 1 error)")
 	jobType, _, params = jobCreate(t, lastEmit(t, s))
 	if jobType != "mark" || params["motivation"] != "linking" {
 		t.Errorf("linking asks for a %q job of the motivation %v, want a mark job of linking", jobType, params["motivation"])
@@ -13193,7 +13207,8 @@ func TestMarkDelegateFollowsJobToCompletion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("mark --delegate tagging: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stdout", stdout, "Created 6 tags", "Marked res-1: created 6 tags (6 found): issue 2, rule 4")
+	mustContain(t, "stderr", stderr, "Created 6 tags")
+	mustContain(t, "stdout", stdout, "Marked res-1: created 6 tags (6 found): issue 2, rule 4")
 	jobType, _, params = jobCreate(t, lastEmit(t, s))
 	if jobType != "mark" || params["motivation"] != "tagging" || params["schemaId"] != "legal-irac" || fmt.Sprint(params["categories"]) != "[issue rule]" || params["language"] != "de" {
 		t.Errorf("tagging asks for a %q job with params %v", jobType, params)
@@ -13204,7 +13219,10 @@ func TestMarkDelegateFollowsJobToCompletion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("mark --delegate --json: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "raw completion", stdout, `"status":"complete"`, `"type":"mark"`, `"found":2`, `"annotations":2`)
+	if !json.Valid([]byte(stdout)) {
+		t.Errorf("stdout is not one JSON value:\n%s", stdout)
+	}
+	mustContain(t, "the job", stdout, `"status":"complete"`, `"type":"mark"`, `"found":2`, `"annotations":2`)
 	if _, _, params = jobCreate(t, lastEmit(t, s)); params["motivation"] != "commenting" || params["tone"] != "scholarly" {
 		t.Errorf("the commenting job's params are %v, want the motivation and the tone", params)
 	}
