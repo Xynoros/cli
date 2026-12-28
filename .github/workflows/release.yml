@@ -38,7 +38,7 @@ jobs:
     needs: [version, tag]
     permissions:
       contents: read
-    uses: xynolog/sdk/.github/workflows/upstream.yml@de385bd8781a904bb65732e03424ebdfe61a2030
+    uses: xynolog/sdk/.github/workflows/upstream.yml@d771be585e939d586e048989345c002ae83d893f
     with:
       languages: go
       release: true
