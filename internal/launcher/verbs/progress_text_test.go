@@ -41,15 +41,15 @@ func TestProgressTextCoversEveryCode(t *testing.T) {
 	}
 }
 
-// What a mark job created is worded from its motivation. One this launcher has
-// no noun for, as a newer stack's may be, prints nothing, as a code it does
-// not know does: a count with no noun says nothing.
-func TestProgressTextSaysNothingOfAMotivationWithNoNoun(t *testing.T) {
+// The count a holder ends with is of what they sent, and one that was on the
+// resource already is not made for the job. How many were is the record's to
+// say, and is said with the job's end.
+func TestProgressTextCountsNothingAsCreated(t *testing.T) {
 	var m api.JobProgressMessage
-	if err := json.Unmarshal([]byte(`{"code":"complete-created","count":2,"motivation":"bookmarking"}`), &m); err != nil {
+	if err := json.Unmarshal([]byte(`{"code":"complete-created","count":4,"motivation":"linking"}`), &m); err != nil {
 		t.Fatal(err)
 	}
-	if got := progressText(&m); got != "" {
-		t.Errorf("a motivation with no noun is worded %q", got)
+	if got := progressText(&m); got != "Finished annotating" {
+		t.Errorf("a job whose holder is done is worded %q", got)
 	}
 }

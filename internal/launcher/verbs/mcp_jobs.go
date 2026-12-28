@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"sync/atomic"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -29,13 +30,26 @@ const jobCancelWithin = 10 * time.Second
 // followDelegation follows job until it completes, and gives its completion.
 // A job that fails, or one whose call is cancelled, is the tool's error, with
 // what was made for it before; a cancelled call cancels its job, which the
-// queue does cooperatively: a running job stops when its worker does.
+// queue does cooperatively: a running job stops when its holder does. A call
+// cancelled while its job is being asked for goes on until the job is named,
+// or is not in the time a request has, since only a named job can be stopped.
 func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation) (api.JobComplete, error) {
 	var done api.JobComplete
+	if err := ctx.Err(); err != nil {
+		return done, err
+	}
 	c := call.client()
-	following, stop := context.WithCancel(ctx)
+	following, stop := context.WithCancel(context.WithoutCancel(ctx))
 	defer stop()
 	defer context.AfterFunc(c.Context(), stop)()
+	// Whichever of the two comes last, the call's cancelling or the job's
+	// naming, ends the following.
+	var named atomic.Bool
+	defer context.AfterFunc(ctx, func() {
+		if named.Load() {
+			stop()
+		}
+	})()
 	notify := progressNotifier(ctx, call)
 	var jobID api.JobId
 	var told narration
@@ -50,6 +64,8 @@ func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation
 				return done, endRefusal(standing, "Job %s was cancelled.", ended.JobID)
 			case errors.As(err, &ended):
 				return done, endRefusal(standing, "Job %s failed: %s", ended.JobID, ended.Message)
+			case jobID.IsZero() && mayBeAsked(err) != "":
+				return done, &mcpRefusal{mcpFailure(call, err) + "\n" + mayBeAsked(err)}
 			}
 			return done, err
 		}
@@ -62,6 +78,10 @@ func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation
 		}
 		if jobID.IsZero() {
 			jobID = standing.metadata.Id
+			named.Store(true)
+			if ctx.Err() != nil {
+				return done, cancelJob(ctx, c, jobID, call.instrument())
+			}
 			notify(fmt.Sprintf("Job %s created", jobID))
 		}
 		news, unread := told.news(standing)
@@ -69,7 +89,7 @@ func followDelegation(ctx context.Context, call mcpCall, job *xynolog.Delegation
 			notify(line)
 		}
 		if unread != nil {
-			return done, fmt.Errorf("job %s's progress cannot be read: %w", jobID, unread)
+			return done, fmt.Errorf("how job %s stands cannot be read: %w", jobID, unread)
 		}
 		if complete, is := held.(api.JobComplete); is {
 			return complete, nil

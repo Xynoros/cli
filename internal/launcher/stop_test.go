@@ -9,7 +9,7 @@ import (
 // the one an older launcher ran, which has no name, too.
 func TestAnyWorkerIsGivenTimeToStop(t *testing.T) {
 	for _, name := range []string{workerContainer(localWorker), workerContainer("cloud"), workerContainer("")} {
-		if got, want := stopCommand(name, "handle"), []string{"stop", "-t", workerStopSeconds, "handle"}; !slices.Equal(got, want) {
+		if got, want := stopCommand(name, "handle"), []string{"stop", "-t", "30", "handle"}; !slices.Equal(got, want) {
 			t.Errorf("%s is stopped by %q, want %q", name, got, want)
 		}
 	}

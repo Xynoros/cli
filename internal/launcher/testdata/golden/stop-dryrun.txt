@@ -8,6 +8,9 @@ podman stop -t 30 xynolog-worker-local
 podman rm xynolog-worker-local
 docker stop -t 30 xynolog-worker-local
 docker rm xynolog-worker-local
+# stop and remove each run instance under container labelled org.xynolog.run=example.github.io-test-kb
+# stop and remove each run instance under podman labelled org.xynolog.run=example.github.io-test-kb
+# stop and remove each run instance under docker labelled org.xynolog.run=example.github.io-test-kb
 # stop the stack's own:
 container stop xynolog-example.github.io-test-kb-weaver
 container rm xynolog-example.github.io-test-kb-weaver
@@ -63,9 +66,6 @@ docker stop xynolog-example.github.io-test-kb-gateway
 docker rm xynolog-example.github.io-test-kb-gateway
 docker stop xynolog-example.github.io-test-kb-nats
 docker rm xynolog-example.github.io-test-kb-nats
-# stop and remove each run instance under container labelled org.xynolog.run=example.github.io-test-kb
-# stop and remove each run instance under podman labelled org.xynolog.run=example.github.io-test-kb
-# stop and remove each run instance under docker labelled org.xynolog.run=example.github.io-test-kb
 # remove staged configs: <temp-dir>/xynolog-config.example.github.io-test-kb.*
 # remove the run dirs runs left: <temp-dir>/xynolog-run.example.github.io-test-kb.*
 # stop the shared Keycloak:

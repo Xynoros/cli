@@ -500,10 +500,9 @@ options:
 }
 
 // markNouns: what the terminal calls an annotation of each motivation, in the
-// singular. A mark job's last progress line ("Created 3 highlights") and the
-// line it ends with ("created 3 highlights (4 found)") both word the job's
-// motivation from here. TestEveryMotivationHasItsNoun holds the table to the
-// spec's motivations.
+// singular: the line a mark job ends with ("created 3 highlights (4 found)")
+// words the job's motivation from here. TestEveryMotivationHasItsNoun holds the
+// table to the spec's motivations.
 var markNouns = map[api.Motivation]string{
 	api.MotivationHighlighting: "highlight",
 	api.MotivationCommenting:   "comment",
@@ -573,8 +572,8 @@ func runMarkDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.Reso
 	return 0
 }
 
-// markedText: what was made for a mark job, in the words of its last progress
-// line: "created 4 references".
+// markedText: what was made for a mark job, by the record: "created 4
+// references".
 func markedText(motivation api.Motivation, made api.AnnotationsMade) string {
 	return "created " + plural(made.Annotations, markNouns[motivation])
 }

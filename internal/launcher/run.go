@@ -47,7 +47,7 @@ const runLabel = "org.xynolog.run"
 
 // runStopGrace: how long a term gives an instance to exit before it is sent
 // SIGKILL (ServiceSignalParams.json).
-const runStopGrace = 15 * time.Second
+const runStopGrace = stopGraceSeconds * time.Second
 
 // runPoll: how often a run asks the runtime whether its instance has started,
 // and a term whether it has exited.
@@ -773,7 +773,7 @@ conformance harness); xynolog start runs a stack.
   --publish <port>      a port published at the same number on the host
                         address (repeated)
 
-Ctrl+C sends it SIGTERM, and SIGKILL 15 seconds later; xynolog signal
+Ctrl+C sends it SIGTERM, and SIGKILL 30 seconds later; xynolog signal
 signals it from elsewhere.
 `
 
@@ -883,7 +883,7 @@ func Run(args []string) int {
 const signalUsage = `Usage: xynolog signal <instance> term|kill [--root <path>] [--runtime <name>]
 
 Signal a run's instance (xynolog run). term sends SIGTERM, and SIGKILL if it
-has not exited 15 seconds later; kill sends SIGKILL, so nothing it would
+has not exited 30 seconds later; kill sends SIGKILL, so nothing it would
 settle on the way out is settled. The run answers with the instance's exit.
 
   --root <path>     the knowledge base the run belongs to; else the one you

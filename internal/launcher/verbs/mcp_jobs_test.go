@@ -13,7 +13,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	launcher "github.com/xynolog/cli/internal/launcher"
+
+	xynolog "github.com/xynolog/sdk/go"
+	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/bus"
+	"github.com/xynolog/sdk/go/xynologtest"
 )
 
 // markJob is job-1, a mark job on res-1, as the queue has it.
@@ -202,16 +207,80 @@ func TestMCPADelegationSaysWhatItsJobHadMadeBeforeItFailedOrWasCancelled(t *test
 	}
 }
 
+// A call can be cancelled while its job is being asked for. What was asked stays
+// asked, so the answer is waited for: it names the job that is to be stopped.
+func TestMCPACallCancelledBeforeItsJobIsNamedCancelsItOnceItIs(t *testing.T) {
+	creating, cancelling := bus.JobCreate.Request().Channel(), bus.JobCancelRequested.Request().Channel()
+	gatewayFixture(t, newGatewayStub(t, func(string) bool { return true }))
+	fake := xynologtest.NewFaultyTransport(xynologtest.FaultyConfig{
+		Channels: bus.BridgedChannels,
+		// The job's creation is answered below, by hand.
+		Schedule: []xynologtest.FaultAction{xynologtest.DropReply{}, xynologtest.Deliver{}},
+	})
+	t.Cleanup(launcher.UseTransport(func(xynolog.HTTPTransportConfig) xynolog.Transport { return fake }))
+	cs := mcpClient(t)
+	fake.QueueReply(creating, markJob("pending", 1, ``))
+	fake.QueueReply(cancelling, json.RawMessage(`{"accepted":true,"job":`+string(markJob("cancelled", 2, jobEnded+`,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:01Z"}`))+`}`))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	answered := make(chan struct{})
+	go func() {
+		_, _ = cs.CallTool(ctx, &mcp.CallToolParams{Name: "mark_delegate", Arguments: map[string]any{"resourceId": "res-1", "params": map[string]any{"motivation": "highlighting"}}})
+		close(answered)
+	}()
+	if !within(func() bool { return len(requestsOf(fake, creating)) > 0 }) {
+		t.Fatal("the job was never asked for")
+	}
+	cancel()
+	<-answered
+	// The server hears of the cancelling after its client does.
+	time.Sleep(printing)
+	if len(requestsOf(fake, cancelling)) != 0 {
+		t.Fatal("a job that nobody named yet was cancelled")
+	}
+	fake.Deliver(xynolog.Frame{
+		Channel:  bus.JobCreate.Replies().Result,
+		Envelope: api.Envelope{CorrelationId: requestsOf(fake, creating)[0].CorrelationId},
+		Payload:  json.RawMessage(`{"response":` + string(markJob("pending", 1, ``)) + `}`),
+	})
+	if !within(func() bool { return len(requestsOf(fake, cancelling)) > 0 }) {
+		t.Fatal("a call cancelled while its job was asked for left the job running")
+	}
+	if payload := string(requestsOf(fake, cancelling)[0].Payload); !strings.Contains(payload, `"jobId":"job-1"`) {
+		t.Errorf("the cancellation was not of job-1: %s", payload)
+	}
+}
+
+// A job whose asking nobody answered may have been asked for all the same, and
+// who asks again is to know it.
+func TestMCPADelegationNobodyAnsweredSaysItsJobMayBeAskedFor(t *testing.T) {
+	gatewayFixture(t, newGatewayStub(t, func(string) bool { return true }))
+	t.Cleanup(launcher.UseTransport(func(xynolog.HTTPTransportConfig) xynolog.Transport { return unanswered() }))
+	result := callTool(t, mcpClient(t), "mark_delegate", map[string]any{"resourceId": "res-1", "params": map[string]any{"motivation": "highlighting"}})
+	if text := said(result); !result.IsError || !strings.Contains(text, "timed out") || !strings.Contains(text, "The job may have been asked for all the same.") {
+		t.Errorf("mark_delegate answered (error: %v):\n%s", result.IsError, text)
+	}
+}
+
 // yield_generate's job says that it yields a resource: the caller, whose
 // tool has no such argument, does not.
 func TestMCPAGenerationsJobYieldsAResource(t *testing.T) {
 	cs, fake, _ := mcpFixture(t)
+	generatedByTool(t, cs, fake, map[string]any{
+		"resourceId": "res-1", "annotationId": "ann-1", "title": "Derived", "storageUri": "file://generated/out.md"})
+	if asked := string(requestsOf(fake, creating)[0].Payload); !strings.Contains(asked, `"yields":"resource"`) {
+		t.Errorf("the job does not say what it yields:\n%s", asked)
+	}
+}
+
+// generatedByTool calls yield_generate with args, and has its job done.
+func generatedByTool(t *testing.T, cs *mcp.ClientSession, fake *xynologtest.FaultyTransport, args map[string]any) {
+	t.Helper()
 	fake.QueueReply(bus.GatherRequested.Request().Channel(), gatheredSource)
 	fake.QueueReply(creating, yieldJob("pending", 1, ``))
 	answered := make(chan string, 1)
 	go func() {
-		result, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "yield_generate", Arguments: map[string]any{
-			"resourceId": "res-1", "annotationId": "ann-1", "title": "Derived", "storageUri": "file://generated/out.md"}})
+		result, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "yield_generate", Arguments: args})
 		if err != nil {
 			answered <- err.Error()
 			return
@@ -225,9 +294,6 @@ func TestMCPAGenerationsJobYieldsAResource(t *testing.T) {
 		default:
 			t.Fatal("the job was never created")
 		}
-	}
-	if asked := string(requestsOf(fake, creating)[0].Payload); !strings.Contains(asked, `"yields":"resource"`) {
-		t.Errorf("the job does not say what it yields:\n%s", asked)
 	}
 	fake.Deliver(yielded(`,"made":{"resourceId":"res-new","resourceName":"Derived"}`))
 	select {

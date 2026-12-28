@@ -10,12 +10,15 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	launcher "github.com/xynolog/cli/internal/launcher"
 	"github.com/xynolog/cli/internal/launcher/harness"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/bus"
+	"github.com/xynolog/sdk/go/xynologtest"
 )
 
 // jobJSON is job-1 as the queue has it, asked for by the fixture's signed-in
@@ -62,20 +65,29 @@ func TestNarrationSaysEachThingOnce(t *testing.T) {
 	second := func(held string) string { return strings.Replace(held, `"attempt":1`, `"attempt":2`, 1) }
 	const failed = `,"lastAttempt":{"attempt":1,"holder":"did:web:example.org:agents:w","endedAt":"2026-10-26T00:00:01Z","error":"overloaded","failureClass":"transient"}`
 	const back = `,"lastAttempt":{"attempt":2,"holder":"did:web:example.org:agents:w","endedAt":"2026-10-26T00:00:01Z"}`
+	const stop = `,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:03Z"}`
+	const third = `did:web:example.org:users:u`
+	took := func(held, holder string) string {
+		return strings.Replace(strings.Replace(held, `"attempt":1`, `"attempt":3`, 1), "did:web:example.org:agents:w", holder, 1)
+	}
 	var said narration
 	for _, c := range []struct {
 		name, status, more string
 		want               []string
 	}{
-		{"it waits", "pending", ``, nil},
-		{"taken", "running", jobHeld + jobHeard, nil},
+		{"it waits", "pending", ``, []string{"It waits for somebody to take it, since " + clock("00:00:00")}},
+		{"it waits still", "pending", ``, nil},
+		{"taken", "running", jobHeld + jobHeard, []string{"Taken by did:web:example.org:agents:w at " + clock("00:00:01")}},
 		{"its first progress", "running", analyzing + jobHeard, []string{"Analyzing text"}},
 		{"further, doing the same", "running", further + jobHeard, nil},
-		{"the attempt failed", "pending", failed, []string{"Attempt 1 failed (overloaded); the job is to be done again"}},
-		{"taken again", "running", second(jobHeld) + jobHeard + failed, nil},
+		{"the attempt failed", "pending", failed, []string{"Attempt 1 failed (overloaded); the job waits to be done again"}},
+		{"taken again", "running", second(jobHeld) + jobHeard + failed, []string{"Taken by did:web:example.org:agents:w at " + clock("00:00:01")}},
 		{"the same work, in another attempt", "running", second(analyzing) + jobHeard + failed, []string{"Analyzing text"}},
-		{"given back", "pending", back, []string{"Attempt 2 was given back; the job is to be done again"}},
-		{"done", "complete", strings.Replace(further, `"code":"analyzing"`, `"code":"complete-created","count":3,"motivation":"highlighting"`, 1) + jobEnded + `,"made":{"annotations":3}`, []string{"Created 3 highlights"}},
+		{"given back", "pending", back, []string{"Attempt 2 was given back; the job waits to be done again"}},
+		{"taken by a person", "running", took(jobHeld, third) + jobHeard + back, []string{"Taken by " + third + " at " + clock("00:00:01")}},
+		{"asked to stop", "running", took(jobHeld, third) + jobHeard + back + stop, []string{"did:web:example.org:users:t asked for it to stop at " + clock("00:00:03")}},
+		{"asked to stop, still", "running", took(jobHeld, third) + jobHeard + back + stop, nil},
+		{"done all the same", "complete", took(strings.Replace(further, `"code":"analyzing"`, `"code":"complete-created","count":3,"motivation":"highlighting"`, 1), third) + jobEnded + `,"made":{"annotations":2}`, []string{"Finished annotating"}},
 	} {
 		standing, err := standingOf(jobOf(t, jobJSON("mark", params, c.status, 1, c.more)))
 		if err != nil {
@@ -83,6 +95,74 @@ func TestNarrationSaysEachThingOnce(t *testing.T) {
 		}
 		got, err := said.news(standing)
 		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: said %q (%v), want %q", c.name, got, err, c.want)
+		}
+	}
+}
+
+// clock is the time of an instant of 2026-10-26, given in UTC, as the terminal
+// says it: by the clock of whoever reads it.
+func clock(utc string) string {
+	at, err := time.Parse(time.RFC3339, "2026-10-26T"+utc+"Z")
+	if err != nil {
+		panic(err)
+	}
+	return at.Local().Format("2006-01-02 15:04:05")
+}
+
+// unanswered is a bus on which nobody answers a request in the time it has.
+func unanswered() *xynologtest.FaultyTransport {
+	return xynologtest.NewFaultyTransport(xynologtest.FaultyConfig{Channels: bus.BridgedChannels, MakeResponse: func(operation bus.Channel, _ json.RawMessage) (json.RawMessage, error) {
+		return nil, &xynolog.BusRequestError{Code: api.BusRequestErrorCodeTimeout, Message: fmt.Sprintf("Bus request timed out on %s", operation)}
+	}})
+}
+
+// A job whose asking nobody answered may have been asked for all the same, and
+// who asks again is to know it, and where to look first. One that was refused
+// was not.
+func TestADelegationNobodyAnsweredSaysItsJobMayBeAskedFor(t *testing.T) {
+	const mayBe = "The job may have been asked for all the same."
+	mark := []string{"--delegate", "res-1", "--motivation", "highlighting"}
+	verbFixture(t)
+	restore := launcher.UseTransport(func(xynolog.HTTPTransportConfig) xynolog.Transport { return unanswered() })
+	var code int
+	out, errOut := harness.CaptureOutput(t, func() { code = Mark(mark) })
+	restore()
+	if code != 1 || out != "" {
+		t.Errorf("exit %d, and on stdout:\n%s", code, out)
+	}
+	harness.MustContainAll(t, "stderr", errOut, "timed out", mayBe, "xynolog browse res-1 --annotations")
+
+	fake, restore := withFake(t)
+	defer restore()
+	fake.RefuseWhen(func(bus.Channel, json.RawMessage) json.RawMessage {
+		return json.RawMessage(`{"code":"not-found","message":"No such resource"}`)
+	})
+	_, errOut = harness.CaptureOutput(t, func() { code = Mark(mark) })
+	if code != 1 || strings.Contains(errOut, mayBe) {
+		t.Errorf("a job that was refused: exit %d\n%s", code, errOut)
+	}
+}
+
+// A follower that missed how a job came to be held is told by the next copy,
+// once: each says all of it.
+func TestNarrationSaysWhatItMissed(t *testing.T) {
+	const params = `{"resourceId":"res-1","motivation":"highlighting"}`
+	stopped := jobEnded + `,"cancelRequested":{"by":"did:web:example.org:users:t","at":"2026-10-26T00:00:03Z"}`
+	for _, c := range []struct {
+		name, status, more string
+		want               []string
+	}{
+		{"held", "running", strings.Replace(jobHeld, `"progress":{}`, `"progress":{"percentage":10,"message":{"code":"analyzing"}}`, 1) + jobHeard, []string{"Taken by did:web:example.org:agents:w at " + clock("00:00:01"), "Analyzing text"}},
+		{"it waits again", "pending", `,"lastAttempt":{"attempt":1,"holder":"did:web:example.org:agents:w","endedAt":"2026-10-26T00:00:01Z"}`, []string{"Attempt 1 was given back; the job waits to be done again"}},
+		{"stopped as it waited", "cancelled", stopped, []string{"did:web:example.org:users:t asked for it to stop at " + clock("00:00:03")}},
+	} {
+		standing, err := standingOf(jobOf(t, jobJSON("mark", params, c.status, 1, c.more)))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		var said narration
+		if got, err := said.news(standing); err != nil || !slices.Equal(got, c.want) {
 			t.Errorf("%s: said %q (%v), want %q", c.name, got, err, c.want)
 		}
 	}
@@ -140,8 +220,8 @@ func TestEveryMotivationHasItsNoun(t *testing.T) {
 	}
 }
 
-// What the terminal says a completed mark job did, for each motivation: the
-// words its last progress line says, each with its singular.
+// What the terminal says a completed mark job did, for each motivation, each
+// with its singular.
 func TestMarkedTextSaysWhatAMarkJobDid(t *testing.T) {
 	one, issue := 1, map[string]int{"rule": 4, "issue": 2}
 	for _, c := range []struct {
@@ -158,16 +238,6 @@ func TestMarkedTextSaysWhatAMarkJobDid(t *testing.T) {
 	} {
 		if got := markedText(c.motivation, api.AnnotationsMade{Annotations: c.made}) + foundText(c.result); got != c.want {
 			t.Errorf("%s: %q, want %q", c.motivation, got, c.want)
-		}
-		// The last line counts what the job's last progress message counted,
-		// in the words that message is given.
-		var created api.JobProgressMessage
-		if err := created.From(api.JobProgressCompleteCreated{Count: c.made, Motivation: c.motivation}); err != nil {
-			t.Fatalf("%s: not a progress message: %v", c.motivation, err)
-		}
-		progress := progressText(&created)
-		if lower := strings.ToLower(progress[:1]) + progress[1:]; !strings.HasPrefix(c.want, lower+" (") {
-			t.Errorf("%s: the progress line says %q and the last line %q", c.motivation, progress, c.want)
 		}
 	}
 }

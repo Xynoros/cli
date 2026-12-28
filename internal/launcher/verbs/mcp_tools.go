@@ -211,6 +211,9 @@ var mcpHandlers = map[string]mcpHandler{
 		StorageUri string  `json:"storageUri"`
 		Language   *string `json:"language"`
 	}) (mcpAnswer, error) {
+		if args.Language == nil {
+			args.Language = computersLanguage()
+		}
 		upload := call.client().Yield.Resource(ctx, api.PutBinaryRequest{Name: args.Name, File: api.ByteSourceOf([]byte(args.File)), Format: args.Format, StorageUri: args.StorageUri, Language: args.Language, Instrument: call.instrument()})
 		created, err := upload.Wait(ctx)
 		return mcpAnswer{structured: map[string]any{"resourceId": created.ResourceId}}, err
@@ -230,6 +233,9 @@ var mcpHandlers = map[string]mcpHandler{
 		// A generation job's parameters are what it is asked to make and the
 		// context it is made from; the context's focus names the annotation.
 		args.Yields = api.GenerationJobRequestYieldsResource
+		if args.Language == nil {
+			args.Language = computersLanguage()
+		}
 		var params api.GenerationJobParams
 		asked, err := json.Marshal(args.GenerationJobRequest)
 		if err == nil {
