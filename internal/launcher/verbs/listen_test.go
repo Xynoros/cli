@@ -47,7 +47,7 @@ var noNames = json.RawMessage(`{"resources":[],"total":0,"offset":0,"limit":200}
 // whether it reached its request for names and ended.
 type listening struct {
 	code           int
-	output         string
+	stdout, output string // output is stdout and stderr
 	reached, ended bool
 }
 
@@ -76,7 +76,7 @@ func listened(t *testing.T, fake *xynologtest.FaultyTransport, args []string, na
 		case <-time.After(5 * time.Second):
 		}
 	})
-	run.output = out + errOut
+	run.stdout, run.output = out, out+errOut
 	if !run.reached || !run.ended {
 		t.Fatalf("listen reached its request for names: %v; ended when its stream dropped: %v\n%s", run.reached, run.ended, run.output)
 	}
@@ -132,7 +132,11 @@ func TestListenToAScopeHoldsItAndPrintsWhatItCarriesRawInProcess(t *testing.T) {
 	}
 	// Raw, as scripts parse it: the channel, the payload as it came, and the scope.
 	harness.MustContainAll(t, "raw line", run.output, `"channel":"`+string(carried)+`"`, `"payload":{"resourceId":"res-7"}`, `"scope":"res-7"`)
-	// The human rendering's note never reaches the machine one.
+	// Stdout is the events and nothing else: what a person is told is on stderr.
+	if lines := strings.Split(strings.TrimSuffix(run.stdout, "\n"), "\n"); len(lines) != 1 || !json.Valid([]byte(lines[0])) {
+		t.Errorf("--json printed something besides the event:\n%s", run.stdout)
+	}
+	harness.MustContainAll(t, "stderr", run.output, "Listening to resource res-7", "The event stream closed.")
 	if strings.Contains(run.output, "Shows events RECEIVED") {
 		t.Errorf("--json printed the human rendering's note:\n%s", run.output)
 	}

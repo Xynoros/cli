@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	launcher "github.com/xynolog/cli/internal/launcher"
 
@@ -91,29 +92,49 @@ type delegation struct {
 	check       string
 }
 
-// jobStanding: how a job stands: what every job has, whatever its status, and
-// how far it is, what became of the last attempt at it and what was made for
-// it, nil where its status has none.
+// jobStanding: how a job stands: what every job has, whatever its status;
+// whether it waits for somebody to take it; and who has it or had it last, who
+// asked for it to stop, how far it is, what became of the last attempt at it
+// and what was made for it, nil where its status has none.
 type jobStanding struct {
 	metadata api.JobMetadata
+	waits    bool
+	taken    *jobTaken
+	stop     *api.JobStopRequested
 	progress *api.JobStoredProgress
 	last     *api.JobLastAttempt
 	made     *api.JobMade
+}
+
+// jobTaken: an attempt at a job: who took it, and when.
+type jobTaken struct {
+	attempt api.JobAttempt
+	by      api.UserId
+	at      string
+}
+
+// takenBefore: who had a job that ended without being done, nil when nobody
+// had: it ended as it waited.
+func takenBefore(attempt *api.JobAttempt, by *api.UserId, at *string) *jobTaken {
+	if attempt == nil || by == nil || at == nil {
+		return nil
+	}
+	return &jobTaken{*attempt, *by, *at}
 }
 
 // standingOf reads held, one of api.Job's members.
 func standingOf(held any) (jobStanding, error) {
 	switch job := held.(type) {
 	case api.JobPending:
-		return jobStanding{metadata: job.Metadata, last: job.LastAttempt}, nil
+		return jobStanding{metadata: job.Metadata, waits: true, last: job.LastAttempt}, nil
 	case api.JobRunning:
-		return jobStanding{metadata: job.Metadata, progress: &job.Progress, last: job.LastAttempt}, nil
+		return jobStanding{metadata: job.Metadata, taken: &jobTaken{job.Attempt, job.Holder, job.StartedAt}, stop: job.CancelRequested, progress: &job.Progress, last: job.LastAttempt}, nil
 	case api.JobComplete:
-		return jobStanding{metadata: job.Metadata, progress: &job.Progress, made: job.Made}, nil
+		return jobStanding{metadata: job.Metadata, taken: &jobTaken{job.Attempt, job.Holder, job.StartedAt}, stop: job.CancelRequested, progress: &job.Progress, made: job.Made}, nil
 	case api.JobFailed:
-		return jobStanding{metadata: job.Metadata, progress: job.Progress, made: job.Made}, nil
+		return jobStanding{metadata: job.Metadata, taken: takenBefore(job.Attempt, job.Holder, job.StartedAt), stop: job.CancelRequested, progress: job.Progress, made: job.Made}, nil
 	case api.JobCancelled:
-		return jobStanding{metadata: job.Metadata, progress: job.Progress, made: job.Made}, nil
+		return jobStanding{metadata: job.Metadata, taken: takenBefore(job.Attempt, job.Holder, job.StartedAt), stop: &job.CancelRequested, progress: job.Progress, made: job.Made}, nil
 	}
 	return jobStanding{}, fmt.Errorf("a job in a state this launcher does not know: %T", held)
 }
@@ -168,21 +189,49 @@ func (s jobStanding) hadMade() (string, error) {
 // narration: what was said of a job so far. Each copy of the job is all of it,
 // so most of what one holds was said at the one before.
 type narration struct {
+	waits    bool           // that it waits was said
 	attempt  api.JobAttempt // the last attempt said to be over
+	taken    api.JobAttempt // the last attempt said to be somebody's
+	stop     bool           // that it is asked to stop was said
 	progress string         // the last progress said
 }
 
 // news: what is to be said of the job now that it stands so, and was not yet:
-// an attempt that is over without the job being done, and how far it is.
+// an attempt that is over without the job being done, that it waits, who took
+// it, who asked for it to stop, and how far it is.
 func (n *narration) news(job jobStanding) ([]string, error) {
 	var said []string
 	if last := job.last; last != nil && last.Attempt > n.attempt {
-		n.attempt, n.progress = last.Attempt, ""
+		n.attempt, n.progress, n.waits = last.Attempt, "", true
 		ended := "was given back"
 		if last.Error != nil {
 			ended = fmt.Sprintf("failed (%s)", *last.Error)
 		}
-		said = append(said, fmt.Sprintf("Attempt %d %s; the job is to be done again", last.Attempt, ended))
+		said = append(said, fmt.Sprintf("Attempt %d %s; the job waits to be done again", last.Attempt, ended))
+	}
+	if job.waits && !n.waits {
+		n.waits = true
+		since, err := byTheClock(job.metadata.Created)
+		if err != nil {
+			return said, err
+		}
+		said = append(said, "It waits for somebody to take it, since "+since)
+	}
+	if taken := job.taken; taken != nil && taken.attempt > n.taken {
+		n.taken = taken.attempt
+		at, err := byTheClock(taken.at)
+		if err != nil {
+			return said, err
+		}
+		said = append(said, fmt.Sprintf("Taken by %s at %s", taken.by, at))
+	}
+	if stop := job.stop; stop != nil && !n.stop {
+		n.stop = true
+		at, err := byTheClock(stop.At)
+		if err != nil {
+			return said, err
+		}
+		said = append(said, fmt.Sprintf("%s asked for it to stop at %s", stop.By, at))
 	}
 	doing, err := job.doing()
 	if err != nil {
@@ -195,8 +244,28 @@ func (n *narration) news(job jobStanding) ([]string, error) {
 	return said, nil
 }
 
-// follow narrates job until it ends: its id as soon as the queue names it, its
-// progress, and each attempt that ended without the job being done. It gives
+// byTheClock: an instant a job states, by the clock of whoever reads it.
+func byTheClock(stated string) (string, error) {
+	at, err := time.Parse(time.RFC3339, stated)
+	if err != nil {
+		return "", err
+	}
+	return at.Local().Format("2006-01-02 15:04:05"), nil
+}
+
+// mayBeAsked: what is to be said under a failure that came before the queue
+// named the job; "" where the job was not asked for. A request that nobody
+// answered in time was sent all the same, and asking again is asking twice.
+func mayBeAsked(err error) string {
+	var failed *xynolog.BusRequestError
+	if errors.As(err, &failed) && failed.Code == api.BusRequestErrorCodeTimeout {
+		return "The job may have been asked for all the same. Asked for again, it is done twice."
+	}
+	return ""
+}
+
+// follow narrates job until it ends: its id as soon as the queue names it, and
+// what each copy of it has that is news (narration). It gives
 // the job, complete. ok=false: the job failed or was cancelled, or could not be
 // created or followed, and that was said, with what was made for it before. All
 // of it is on stderr: what the verb prints is the job's end.
@@ -214,6 +283,10 @@ func follow(u *launcher.UI, c *launcher.VerbClient, d delegation, job *xynolog.D
 				fmt.Fprintln(os.Stderr, "  What the job did:  "+d.check)
 			case jobID.IsZero():
 				busFail(u, d.verb, c.Refusal(err))
+				if asked := mayBeAsked(err); asked != "" {
+					fmt.Fprintln(os.Stderr, "  "+asked)
+					fmt.Fprintln(os.Stderr, "  What the job did:  "+d.check)
+				}
 			default:
 				refused := c.Refusal(err)
 				var rej *launcher.SessionRejected
@@ -247,7 +320,7 @@ func follow(u *launcher.UI, c *launcher.VerbClient, d delegation, job *xynolog.D
 			u.Note("%s", u.Dim(line))
 		}
 		if unread != nil {
-			u.Fail("%s: job %s's progress cannot be read: %v.", d.verb, jobID, unread)
+			u.Fail("%s: how job %s stands cannot be read: %v.", d.verb, jobID, unread)
 			return done, false
 		}
 		if complete, is := held.(api.JobComplete); is {
@@ -486,8 +559,9 @@ func declineText(reason api.JobDeclinedReason) string {
 // what is said goes by the code, and a code this launcher does not know has no
 // member of the generated union to be. An unknown or absent
 // code renders "", and the caller prints nothing for it: a new code degrades
-// legibly instead of breaking an old launcher. So does what a mark job
-// created, of a motivation markNouns has no noun for.
+// legibly instead of breaking an old launcher. "complete-created" states what
+// the holder sent, one that was there already included: how many were made is
+// the record's to say, and the job's end says it.
 func progressText(m *api.JobProgressMessage) string {
 	if m == nil {
 		return ""
@@ -497,10 +571,9 @@ func progressText(m *api.JobProgressMessage) string {
 		return ""
 	}
 	var flat struct {
-		Code       string         `json:"code"`
-		EntityType string         `json:"entityType"`
-		Count      int            `json:"count"`
-		Motivation api.Motivation `json:"motivation"`
+		Code       string `json:"code"`
+		EntityType string `json:"entityType"`
+		Count      int    `json:"count"`
 	}
 	if json.Unmarshal(raw, &flat) != nil {
 		return ""
@@ -525,11 +598,7 @@ func progressText(m *api.JobProgressMessage) string {
 	case "creating-tag-annotations":
 		return fmt.Sprintf("Creating %d tag annotations", flat.Count)
 	case "complete-created":
-		noun, named := markNouns[flat.Motivation]
-		if !named {
-			return ""
-		}
-		return "Created " + plural(flat.Count, noun)
+		return "Finished annotating"
 	default:
 		return ""
 	}

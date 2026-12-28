@@ -734,9 +734,10 @@ them drifts.
 
 Yield and mark each have a hand form and a delegated one. By hand, `xynolog
 yield --upload` registers a file and `xynolog mark <resourceId>` writes one
-annotation from a selector and a body. Delegated, the stack's worker does the
-work as a job the launcher creates and follows to its end, narrating its
-progress:
+annotation from a selector and a body. Delegated, the work is a job, which the
+stack's worker takes, or somebody else signed in to the KB. The launcher creates
+it and follows it to its end, saying since when it waits, who took it, how far
+they are, and who asked for it to stop:
 
 - `xynolog yield --delegate <resourceId> [<annotationId>] --storage-uri
   <uri> --title <text>` gathers context around the resource (or one of its
@@ -754,10 +755,9 @@ progress:
 Each creates a job described by its verb (`jobType` is `mark` or `yield`) and
 its parameters, a `mark` job's motivation among them. Both end with what the
 job did: the resource generated, or how many annotations were created of how
-many were found, in the words of the job's last progress line (`created 3
-highlights (4 found)`; comments, assessments, references and tags likewise). A
-resource that was cut off at its length limit, and references that may be
-incomplete, are said to be so. A job the queue runs again after a failed attempt
+many were found (`created 3 highlights (4 found)`; comments, assessments,
+references and tags likewise). A resource that was cut off at its length limit,
+and references that may be incomplete, are said to be so. A job the queue runs again after a failed attempt
 is followed through the retry. A decline (a resource with no text the worker
 could read), a failure and a job that was stopped exit non-zero, and what was
 made for the job before is said with them. A resource that is there by the
@@ -865,7 +865,8 @@ is genuinely fire-and-forget, and an empty room is a fact, not a failure.
 ### Watching a KB
 
 `xynolog listen` streams the KB's live events. `--json` is line-delimited
-— scripts parse it — while the default rendering is meant to be READ:
+— scripts parse it, and what else there is to say is on stderr — while the
+default rendering is meant to be READ:
 
 ```
   14:03:12 ● alice@example.com joined  — 1 connection watching
@@ -934,10 +935,10 @@ the other clients' form. What the server does that a verb does not:
 - **A delegated job** (`mark_delegate`, `yield_generate`) is followed on
   `job:announce`, which the session's stream carries, its progress sent as
   notifications when the client gave a progress token; a cancelled call asks
-  for the job to be stopped. A job that failed or was stopped is answered with
-  what was made for it before. `job_status` answers a job as an MCP task would,
-  and a job that is another person's, or that the queue no longer keeps, is
-  unknown.
+  for the job to be stopped, once the job is named. A job that failed or was
+  stopped is answered with what was made for it before. `job_status` answers a
+  job as an MCP task would, and a job that is another person's, or that the
+  queue no longer keeps, is unknown.
 - **A codespace whose forward is down is said, and nothing is started**: the
   tool answers with `xynolog status --repo <owner/name>`, which re-establishes
   a running codespace's forward. The test is the one `xynolog status` lists
