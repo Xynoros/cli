@@ -40,6 +40,8 @@ var allowedLauncherSurface = map[string]bool{
 	// The version `xynolog mcp` gives its client, and that a write made with
 	// xynolog itself states.
 	"BuildVersion": true,
+	// The language a file is stated to be in.
+	"LanguageTag": true, "SystemLanguage": true,
 	// The transport seam the tests drive.
 	"UseTransport": true,
 }

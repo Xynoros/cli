@@ -697,7 +697,9 @@ content belongs in the repo) — and commit the event files an upload adds
 under `.xynolog/`: they ARE the documents. A file in a hidden place is refused:
 one whose path from the KB root has a file or folder name that begins with
 `.`, such as `.github/page.md`. So is a file that is a resource's already,
-whether or not it has changed since. Both verbs speak to the gateway
+whether or not it has changed since. Each file is recorded with its language:
+the one `--language <tag>` names (`en`, `pt-BR`), or without it the one this
+computer is set to, which the command then tells you. Both verbs speak to the gateway
 through the Go SDK (`github.com/xynolog/sdk/go`), whose types are generated
 from the gateway's OpenAPI document, as the TypeScript SDK's are.
 Both take `--repo <owner/name>` to target a codespace stack through its
@@ -741,7 +743,8 @@ progress:
 - `xynolog yield --delegate <resourceId> [<annotationId>] --storage-uri
   <uri> --title <text>` gathers context around the resource (or one of its
   annotations) and generates a new resource from it, at a storage URI where
-  there is no file yet.
+  there is no file yet. It is written in the language `--language <tag>` names,
+  or without it in the one this computer is set to.
 - `xynolog mark --delegate <resourceId> --motivation <m>` has the worker read
   the whole resource and annotate it: `highlighting`, `commenting`,
   `assessing`, `linking` (references to the entity types `--entity-type`
@@ -921,6 +924,8 @@ the other clients' form. What the server does that a verb does not:
   made with, or `xynolog mcp` and the launcher's version for one that gives no
   name. No tool takes it as an argument. What a delegated job writes names what
   its worker used, and not the application.
+- **A resource that a tool makes has a language**: the one the call names, or
+  the one this computer is set to.
 - **A resource is named by its link**, as every client of a KB writes one:
   `xyno:did:web:example.org:my-kb/resources/<id>` for a resource of
   `did:web:example.org:my-kb`, the form Protocol's

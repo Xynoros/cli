@@ -14,6 +14,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/xynolog/sdk/go/bus"
+	"github.com/xynolog/sdk/go/xynologtest"
 )
 
 // markJob is job-1, a mark job on res-1, as the queue has it.
@@ -206,12 +207,21 @@ func TestMCPADelegationSaysWhatItsJobHadMadeBeforeItFailedOrWasCancelled(t *test
 // tool has no such argument, does not.
 func TestMCPAGenerationsJobYieldsAResource(t *testing.T) {
 	cs, fake, _ := mcpFixture(t)
+	generatedByTool(t, cs, fake, map[string]any{
+		"resourceId": "res-1", "annotationId": "ann-1", "title": "Derived", "storageUri": "file://generated/out.md"})
+	if asked := string(requestsOf(fake, creating)[0].Payload); !strings.Contains(asked, `"yields":"resource"`) {
+		t.Errorf("the job does not say what it yields:\n%s", asked)
+	}
+}
+
+// generatedByTool calls yield_generate with args, and has its job done.
+func generatedByTool(t *testing.T, cs *mcp.ClientSession, fake *xynologtest.FaultyTransport, args map[string]any) {
+	t.Helper()
 	fake.QueueReply(bus.GatherRequested.Request().Channel(), gatheredSource)
 	fake.QueueReply(creating, yieldJob("pending", 1, ``))
 	answered := make(chan string, 1)
 	go func() {
-		result, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "yield_generate", Arguments: map[string]any{
-			"resourceId": "res-1", "annotationId": "ann-1", "title": "Derived", "storageUri": "file://generated/out.md"}})
+		result, err := cs.CallTool(context.Background(), &mcp.CallToolParams{Name: "yield_generate", Arguments: args})
 		if err != nil {
 			answered <- err.Error()
 			return
@@ -225,9 +235,6 @@ func TestMCPAGenerationsJobYieldsAResource(t *testing.T) {
 		default:
 			t.Fatal("the job was never created")
 		}
-	}
-	if asked := string(requestsOf(fake, creating)[0].Payload); !strings.Contains(asked, `"yields":"resource"`) {
-		t.Errorf("the job does not say what it yields:\n%s", asked)
 	}
 	fake.Deliver(yielded(`,"made":{"resourceId":"res-new","resourceName":"Derived"}`))
 	select {

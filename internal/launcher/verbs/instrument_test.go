@@ -114,7 +114,7 @@ func TestAnUploadStatesWhatItsCallerNamed(t *testing.T) {
 					t.Errorf("yield --upload: exit %d", code)
 				}
 			})
-			if got, want := gateway.uploadedWith(), []string{naming.stated, naming.stated}; !slices.Equal(got, want) {
+			if got, want := gateway.uploadedAs("instrument"), []string{naming.stated, naming.stated}; !slices.Equal(got, want) {
 				t.Errorf("the uploads state %q, want %q\n%s%s", got, want, out, errOut)
 			}
 		})
@@ -238,7 +238,7 @@ func TestAToolsWriteNamesTheApplicationThatCalledIt(t *testing.T) {
 				if write.job != nil {
 					written = written[1:] // the question about the job writes nothing
 				}
-				got := append(written, gateway.uploadedWith()...)
+				got := append(written, gateway.uploadedAs("instrument")...)
 				if !slices.Equal(got, []string{application.stated}) {
 					t.Errorf("the write states %q, want %q", got, application.stated)
 				}
