@@ -364,7 +364,7 @@ func TestControlSignalOfAnExitedInstanceIsNotDelivered(t *testing.T) {
 	}
 }
 
-// A term an instance outlives is followed by SIGKILL 15 seconds later, and
+// A term an instance outlives is followed by SIGKILL 30 seconds later, and
 // is answered once the instance has exited (R7).
 func TestControlTermOfAnInstanceThatOutlivesItKills(t *testing.T) {
 	s := newScenario(t, "container")
@@ -376,8 +376,8 @@ func TestControlTermOfAnInstanceThatOutlivesItKills(t *testing.T) {
 	signal := c.send("service.signal", map[string]any{"target": map[string]any{"kind": "local", "root": s.kb}, "instance": "stubborn", "signal": "term"})
 	read := c.readUntil("both answers", func(m controlMessage) bool { return answerTo(signal)(m) || answerTo(run)(m) })
 	read = append(read, c.readUntil("the other answer", func(m controlMessage) bool { return answerTo(signal)(m) || answerTo(run)(m) })...)
-	if took := time.Since(began); took < 15*time.Second {
-		t.Errorf("the term was answered after %s, before its 15 seconds' grace", took)
+	if took := time.Since(began); took < 30*time.Second {
+		t.Errorf("the term was answered after %s, before its 30 seconds' grace", took)
 	}
 	container := "xynolog-" + testKBKey + "-run-stubborn"
 	log := s.argv(t)
@@ -467,7 +467,7 @@ func TestStopRemovesRunInstancesItHasNoRecordOf(t *testing.T) {
 	for _, asked := range []string{
 		"container list -a --format json",
 		"docker ps -a --filter label=org.xynolog.run=" + testKBKey + " --format {{.Names}}",
-		"container stop " + mine,
+		"container stop -t 30 " + mine,
 		"container rm " + mine,
 	} {
 		if !strings.Contains(log, asked) {
@@ -485,6 +485,36 @@ func TestStopRemovesRunInstancesItHasNoRecordOf(t *testing.T) {
 	}
 	if _, err := os.Stat(othersDir); err != nil {
 		t.Errorf("another knowledge base's run dir went with this one's stop: %v", err)
+	}
+}
+
+// An instance can be a worker that has a job of the stack it is stopped with, and
+// gives it back when it is told to stop: so it goes before what it says that to,
+// in a stop and in what a dry run says of one.
+func TestStopStopsRunInstancesBeforeTheStackTheyWorkAt(t *testing.T) {
+	s := newScenario(t, "container")
+	if _, stderr, code := s.run(t, "start"); code != 0 {
+		t.Fatalf("start: exit %d\nstderr:\n%s", code, stderr)
+	}
+	mine := "xynolog-" + testKBKey + "-run-left"
+	leaveRunContainer(t, s, mine, "running")
+	for _, c := range []struct {
+		args     []string
+		instance string
+	}{
+		{[]string{"stop", "--dry-run"}, "stop and remove each run instance under container"},
+		{[]string{"stop"}, "container stop -t 30 " + mine},
+	} {
+		before := s.argv(t)
+		stdout, stderr, code := s.run(t, c.args...)
+		if code != 0 {
+			t.Fatalf("%v: exit %d\nstderr:\n%s", c.args, code, stderr)
+		}
+		ran := stdout + strings.TrimPrefix(s.argv(t), before)
+		instance, dispatcher := strings.Index(ran, c.instance), strings.Index(ran, "container stop fid-xynolog-example.github.io-test-kb-dispatcher\n")
+		if instance < 0 || dispatcher < instance {
+			t.Errorf("%v: the run instance is not stopped before the stack's dispatcher:\n%s", c.args, ran)
+		}
 	}
 }
 

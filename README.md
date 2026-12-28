@@ -974,8 +974,9 @@ user, and has its ports published on the host address `service.host` names.
 The run sends `notifications/serviceStarted`, then each line the instance
 writes, with its stream, in `notifications/serviceOutput`. It is answered with
 the instance's exit. `service.signal` (`xynolog signal`) sends the instance
-SIGTERM and then SIGKILL 15 seconds later, or SIGKILL at once. A stop of the
-knowledge base removes every instance a launcher left behind.
+SIGTERM and then SIGKILL 30 seconds later, or SIGKILL at once. A stop of the
+knowledge base removes every instance a launcher left behind, each given the
+same 30 seconds, before it stops the stack they work with.
 
 - **The control API is Protocol's, written in
   `protocol/definitions/tables/control/` and
