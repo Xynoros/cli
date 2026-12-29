@@ -244,7 +244,10 @@ func TestTheServiceCatalogNamesWhatTheDescriptorsRun(t *testing.T) {
 		if d.name == "" {
 			continue
 		}
-		if contains(machineRoles, d.role) {
+		switch {
+		case d.role == "worker":
+			shared = append(shared, workerContainer("<name>"))
+		case contains(machineRoles, d.role):
 			shared = append(shared, d.machineContainer())
 		}
 		if !sharedRole(d.role) {

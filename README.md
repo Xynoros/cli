@@ -864,7 +864,7 @@ after `--`, which ends the options: every word after it is an id, a flag's name
 included.
 
 ```bash
-xynolog bind --json -- <resourceId> -BA3nvXTk3ybl1Qmp_3zZ <targetResourceId>
+xynolog bind -- <resourceId> -BA3nvXTk3ybl1Qmp_3zZ <targetResourceId>
 ```
 
 Before `--`, a word that begins with `-` and is none of the verb's options is
@@ -1260,6 +1260,10 @@ intended, adjudicate deliberately (the goldens are the spec), then refresh
 them with `go test -run <Test> ./cmd/xynolog -update-goldens`. The goldens are written on
 Linux, with placeholders for every host path; a run on macOS or Windows
 compares against them as that system runs.
+
+The tests whose names end in `Live` hold the launcher to a real Keycloak, and
+are skipped where none is named. `bash scripts/test-keycloak-live.sh` starts the
+Keycloak the launcher runs, in a container of its own, and runs them, as CI does.
 
 What of the libraries the scenarios reach is measured by the launcher they
 run, not by the test binary: `go test ./cmd/xynolog -launcher-coverdir=<dir>` builds that
