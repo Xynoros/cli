@@ -31,9 +31,11 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
-const exportUsage = `Usage: xynolog export [options]
+var exportUsage = `Usage: xynolog export [options]
 
 Write a KB's durable state to a .tar.gz — the content files and the event log.
 A PDF's text is among the files, as the worker added it. Nothing derived:
@@ -43,7 +45,7 @@ outside the KB root anyway.
 The archive is the KB directory itself, so it needs no Xynolog to read:
 
   tar -xzf kb.tar.gz   # a working KB directory
-  find .xynolog -name '*.jsonl' -exec cat {} +   # the history, one event a line
+  find ` + servicetables.ArchivistLayout.Folder + ` -name '*.jsonl' -exec cat {} +   # the history, one event a line
 
 Options:
   --root <path|name>    KB to export (default: the root containing the cwd)
@@ -57,13 +59,14 @@ Options:
 Needs no running stack: both directions are file operations.
 `
 
-// exportMarker is written to .xynolog/export.json inside the archive so a file
-// found on a drive years later can say what it is.
+// exportMarker is written inside the archive so a file found on a drive years
+// later can say what it is.
 //
 // ADVISORY ONLY. Nothing reads it back for correctness — the moment a restore
 // depends on it, it is a format contract by the back door, the very thing
-// having no archive format rules out. It rides inside .xynolog/ rather than
-// at the archive root so it cannot collide with a KB's own content.
+// having no archive format rules out. It rides in the knowledge base's
+// own folder rather than at the archive root so it cannot collide with a KB's
+// own content.
 type exportMarker struct {
 	KB         string `json:"kb,omitempty"`
 	Did        string `json:"did,omitempty"`
@@ -435,7 +438,7 @@ func writeArchive(root, out string, id *kbIdentity, withGit bool) (count int, to
 	}
 	blob, _ := json.MarshalIndent(m, "", "  ")
 	if err := tw.WriteHeader(&tar.Header{
-		Name: ".xynolog/export.json", Mode: 0o644,
+		Name: servicetables.ArchivistLayout.Folder + "/export.json", Mode: 0o644,
 		Size: int64(len(blob)), ModTime: time.Now(), Typeflag: tar.TypeReg,
 	}); err != nil {
 		return 0, 0, nil, err

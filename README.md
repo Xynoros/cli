@@ -68,10 +68,11 @@ What init does:
   post-fork action applies), or a prompt that says plainly this is the
   identity stamped into the committed event log.
 - **Documents built, not copied**: `--inference anthropic|ollama --model <id>
-  --embedding ollama:<model>` writes the stack's documents into
-  `.xynolog/stack/` from the launcher's own knowledge — the images and memory
-  of its catalog, and an Inference document that gives both actors and every
-  job one engine, the model chosen (per-job refinement is your edit, under
+  --embedding ollama:<model>` writes the stack's documents into the knowledge
+  base's [own folder](https://github.com/xynolog/docs/blob/main/operator/PROJECT-LAYOUT.md)
+  from the launcher's own knowledge — the images and memory of its catalog, and
+  an Inference document that gives both actors and every job one engine, the
+  model chosen (per-job refinement is your edit, under
   `spec.engines.jobs.mark.<motivation>` and `spec.engines.jobs.yield`).
   NOTHING is mastered anywhere.
 - **Choices validated live**: with a key, Anthropic models validate against
@@ -81,7 +82,7 @@ What init does:
   registry's 404, and degrade to accept-with-warning when sources are
   unreachable — unknown is not missing.
 - **Or copy from the template, explicitly**: `--from-template [url|dir]`
-  shallow-clones and copies its `.xynolog/stack/` — vetted, all-or-nothing
+  shallow-clones and copies its stack's documents — vetted, all-or-nothing
   — and `--devcontainer` copies the codespace set with the display name
   rewritten to yours, making a locally-born KB `--runtime codespace`
   eligible. Identity is NEVER copied.
@@ -131,7 +132,7 @@ xynolog stop
   other KB's stack running. It refuses a second copy of a KB that another
   clone is running, and a port another running stack claims: two clones of
   one template both commit gateway port 4000, so the second needs a port of
-  its own in its `knowledge-base.yaml`. The shared services (the worker,
+  its own in its `knowledge-base.yaml`. The shared services (the workers,
   Ollama, the telemetry) serve every KB; `stop` stops them with the last
   KB's stack. Commands act on the KB whose clone you stand in, or
   the one `--root <path>` names, and a bare one that finds several stacks
@@ -192,43 +193,66 @@ xynolog stop
   ones alone. `xynolog start --service collector|traces|metrics` always
   restarts that one; `xynolog stop` stops them with the stack, and `xynolog
   stop --service collector|traces|metrics` stops that one alone.
-- **The worker's settings belong to no KB either**: `stack/workers.yaml` in
+- **The workers' settings belong to no KB either**: `stack/workers.yaml` in
   the state home, kind `WorkerPool` (`protocol/specs/src/stack/WorkerPool.json`),
-  naming its image, its memory and its log level, read with the reader a KB's
-  documents are. The first start that runs a worker and finds none writes it
-  from the launcher's catalog (`xynolog-worker` at the images release, 2G,
-  info) and says where; from then on the file is what runs, and one that does
-  not hold refuses the start, with its line, before anything is stopped or
-  started. A start warns when it names an older images release than the
-  launcher's. A KB's repository holds none: its Inference document's
-  `spec.engines.jobs` says which jobs a worker does with a model, and with
-  which. A worker reads every KB's PDFs, which needs no model.
-- **One worker serves a list of KBs** (`xynolog-worker`). A
-  KB's start puts it on the list, as that start places it; `xynolog worker
-  kb add`, run inside a KB on the list, adds a KB someone else runs, offered
-  that one's engines. The list is kept in `shared/worker-knowledge-bases.json`
-  in the data home, beside the worker's key, and the worker's document,
-  naming every KB on it, in `shared/worker.json` in the state home. Until
-  each local KB has a gateway port of its own, a start takes off the list
-  any other local KB whose gateway was on its port, and says so; a KB added
-  from one taken off goes unserved, and is said, until that one's next
-  start. What another xynolog wrote there of a local KB, in a form this
-  one's worker does not take, is left out and said, until that KB's next
-  start writes it again: one entry never keeps the worker from the other
-  KBs. A start resolves every provider key the list's engines name, and
-  refuses when one is missing, naming the KB that names it. The worker's
-  record lives beside the stacks and its port is never among a stack's
-  claims. A start KEEPS a running worker when it runs the image and memory
-  the start would, its record says this start's runtime and address, and
-  its document is what this start would write; it is restarted otherwise.
-  `xynolog start --service worker`
-  always restarts it; `xynolog stop` stops it with the stack, and `xynolog
-  stop --service worker` stops it alone.
+  naming the image, the memory and the log level each worker runs with, read
+  with the reader a KB's documents are. The first start that runs a worker and
+  finds none writes it from the launcher's catalog (`xynolog-worker` at the
+  images release, 2G, info) and says where; from then on the file is what
+  runs, and one that does not hold refuses the start, with its line, before
+  anything is stopped or started. A start warns when it names an older images
+  release than the launcher's. A KB's repository holds none.
+- **A machine runs any number of workers**, each with a name, a key, a
+  container (`xynolog-worker-<name>`), a port and an account of its own at
+  every KB it serves. `local` is every KB's own: it does the jobs of the set of
+  models the stack starts on, with the engines its Inference document gives
+  them (`spec.engines.jobs`), and it reads the KB's PDFs, which needs no model
+  and which no other worker does. Every other Inference document of a KB that
+  gives a job an engine defines a worker of its name, and `spec.workers` in the
+  machine's `workers.yaml` those this machine provides, with one set of engines
+  at every KB (`xynolog worker add <name> --inference <provider>`, `xynolog
+  worker remove`). `xynolog worker list` says which there are, where each is on
+  and what it does.
+- **A worker is on or off at each KB.** `local` is on; another set's worker is
+  off until it is switched on; one this machine provides is switched on by a
+  KB's first start when the set it starts on names the same provider, and is
+  off everywhere else. `xynolog worker kb add --worker <name>` and `kb remove`
+  switch one, at once where the KB's stack runs: it is given its account and
+  works there, or stops, gives back each job it still holds there and has its
+  account locked. One switched off while the stack is stopped has its account
+  locked by the next start, and what it held after a crash stays with it until
+  it is on there again. Switched on again, it is the same account. A start says
+  so when `local` is off, since nobody then reads the KB's PDFs. What is said of
+  each is kept in `shared/workers.json` in the data home, beside the workers'
+  keys.
+- **A worker's list is the KBs it serves**, and its document, naming every one,
+  is `shared/worker-<name>.json` in the state home. `xynolog worker kb add
+  <domain> --worker <name>` puts one someone else runs on the list of a worker
+  this machine provides. A start puts its KB on the list of each worker that is
+  on there, and takes off every list any other local KB whose gateway was on
+  its port, and says so. What another xynolog kept there of a local KB, in a
+  form this one's workers do not take, is left out and said, until that KB's
+  next start writes it again: one entry never keeps a worker from the other
+  KBs. A start resolves every provider key the engines of the workers it runs
+  name, and refuses when one is missing, naming what names it; each worker is
+  handed its own. A worker's record lives beside the stacks and
+  its port (24100 for `local`, from 24106 for the others) is never among a
+  stack's claims. A start KEEPS a running worker when it runs the image and
+  memory the start would, its record says this start's runtime and address, and
+  its document is what this start would write; it is restarted otherwise, and
+  stopped when its list is empty. `xynolog start --worker <name>` restarts one
+  and `--service worker` all that are on at the KB; `xynolog stop` stops them
+  with the last stack, and `stop --worker <name>` or `--service worker` alone.
+- **An account is known by the key it holds, not by its name.** Two machines
+  that run one KB each call its own worker `local`; a start gives an account
+  its key only where this machine gave it the last one, and refuses at one that
+  holds another's, saying what to do for either cause.
 - **`xynolog settings` lists every setting the launcher keeps**, with its
   value and where the value came from: the container `runtime`, where your
-  own secrets come from (`secret`), the worker's document (`worker`: its
-  path, image, memory and log level, changed by editing it; `xynolog settings
-  worker --path` prints the path alone, for a script), who reaches a KB running here (`network`: `local`, or `lan`, where the network
+  own secrets come from (`secret`), the workers' document (`worker`: its
+  path, image, memory and log level, and the workers this machine provides,
+  changed by editing it; `xynolog settings worker --path` prints the path
+  alone, for a script), who reaches a KB running here (`network`: `local`, or `lan`, where the network
   reaches the gateway and the issuer's realm through the launcher's own
   filtering proxy, `xynolog issuer-proxy`, a recorded detached process), and
   the default store for new KBs (`secret-store --default`) on this machine;
@@ -264,7 +288,7 @@ xynolog stop
 - **`xynolog settings secret-store` says where a KB keeps the values the launcher
   generates for it** — the token-signing key, the service accounts' secrets,
   the passwords of its own daemons. What the launcher keeps for the machine
-  (the worker's key, the shared issuer's admin and PostgreSQL passwords) is
+  (each worker's key, the shared issuer's admin and PostgreSQL passwords) is
   files under `shared/`, whichever store a KB names. `file` (the default) is
   one 0600 plain-text file per value under the KB's state dir — **not secure:
   for development only**, and every place the launcher names it says so;
@@ -404,7 +428,7 @@ xynolog stop
   not healthy. Then how many KBs are known, local file:// clones and
   codespace-hosted https:// repos alike (`xynolog roots` lists them). The
   services every knowledge base shares follow, a table for each group:
-  KNOWLEDGE WORKERS (the worker), PROVIDERS (inference and
+  KNOWLEDGE WORKERS (each worker), PROVIDERS (inference and
   embedding, with the models each KB was started with) and TELEMETRY (the
   collector, Jaeger and Prometheus). Each service is there once, naming the
   KBs it serves when the report covers several. A shared container that another
@@ -433,7 +457,8 @@ xynolog stop
   as an Anthropic `inference` or an external `graph` does.
   **Exit status:** the default report spans several stacks,
   so it exits 0 whenever status itself ran — to script health, name one
-  stack: `--root <path|name>`, `--repo <owner/name>`, or `--service <name>`.
+  stack: `--root <path|name>`, `--repo <owner/name>`, `--service <name>`, or
+  `--worker <name>`.
 - **A codespace KB's `did:web` is recorded, never inferred.** It is read from
   the clone whose origin named the repo, or — for a `--repo`-only start with
   no clone anywhere — from the codespace itself, over ssh. `status --repo
@@ -481,7 +506,7 @@ xynolog stop
   along each of that knowledge base's services that needs one of its own,
   last-started first, and says which and why ("smelter stops too: it needs
   the gateway"). So `--group index` stops the librarian, the smelter, the
-  weaver, the graph and the vectors and nothing else. The worker goes with a
+  weaver, the graph and the vectors and nothing else. The workers go with a
   knowledge base's group only when no other knowledge base's stack is
   recorded, as with a bare stop. A shared group (`issuer`,
   `knowledge-workers`, `providers`, `telemetry`) serves every knowledge base
@@ -507,8 +532,8 @@ xynolog stop
   ([where](#where-the-launcher-keeps-its-files)). `xynolog status --verbose`
   lists it under LAUNCHER PATHS. Logging is best-effort — it never blocks a
   command.
-- **The launcher derives its work from the KB's documents in
-  `.xynolog/stack/`** — the files every service's configuration is written
+- **The launcher derives its work from the documents of the KB's
+  stack** — the files every service's configuration is written
   from (see the [stack schemas](https://github.com/xynolog/protocol/tree/main/definitions/schemas/stack)), each held to its
   schema in `protocol/specs/src/stack/` before anything launches. For each daemon a
   document describes (the graph, the vectors, the broker, the issuer's
@@ -615,10 +640,10 @@ xynolog stop
   Ollama. A wrong ceiling would be worse than a missing one.
 - KB-root discovery (`XYNOLOG_ROOT` is analogous to `GIT_DIR`): the override
   is strict (invalid values error, never fall back), else the root is found
-  by walking up from cwd for `.xynolog/`. git is not
+  by walking up from cwd for the knowledge base's own folder. git is not
   part of discovery — the must-be-a-git-clone invariant applies to a full
   start and `--service archivist` (the one service that mounts `/kb`);
-  every other service needs at most the `.xynolog/` tree. `xynolog status`
+  every other service needs at most that folder. `xynolog status`
   reports the root(s) in its KNOWLEDGE BASES section.
 - The launcher remembers every root a real start used in `roots.json` (beside
   `stack.json`; entries survive stops, vanished paths are flagged not
@@ -627,7 +652,7 @@ xynolog stop
   `XYNOLOG_ROOT` and cwd discovery; the KNOWLEDGE BASES status section
   lists the registry with last-used annotations.
 - **`--config` is sticky per KB**: it names the Inference document a start
-  runs, `.xynolog/stack/inference/<name>.yaml`. `xynolog init` records the
+  runs. `xynolog init` records the
   one it wrote on the root's `roots.json` entry, a successful start with an
   explicit `--config` records the name it ran, and `xynolog settings config
   <name>` sets it; later starts without the flag use it (banner says
@@ -664,6 +689,8 @@ xynolog stop
   full `stop` forgets the record. No record (another
   machine's stack) falls back to a name sweep of every installed runtime; the record is
   belief — `status` still verifies every claim against the runtime.
+- `start`, `stop`, `status` and `logs` take `--worker <name>` to act on one
+  worker, and `--service worker` is every one.
 - `start`, `stop`, and `status` take `--service <name>` to act on one service
   (named by role: gateway, worker, smelter, weaver, archivist, librarian,
   dispatcher, identity-store, graph, vectors, inference, embedding, traces — the concrete products PostgreSQL,
@@ -694,7 +721,7 @@ session is the stored refresh token from one interactive sign-in.
 `xynolog yield --upload <file>` then registers files as KB resources.
 Files must live under the KB root (storage URIs are repo-relative; the
 content belongs in the repo) — and commit the event files an upload adds
-under `.xynolog/`: they ARE the documents. A file in a hidden place is refused:
+to the knowledge base's own folder: they ARE the documents. A file in a hidden place is refused:
 one whose path from the KB root has a file or folder name that begins with
 `.`, such as `.github/page.md`. So is a file that is a resource's already,
 whether or not it has changed since. Each file is recorded with its language:
@@ -1127,7 +1154,7 @@ them, unless `xynolog settings secret-store` names another store. `shared/`
 holds `postgres/`, the database of the issuer every knowledge base here signs
 in at, each in its own realm; `qdrant/`, the shared Qdrant's, each knowledge
 base naming it in collections of its own; and the values the launcher keeps
-for the machine: the worker's key and the issuer's passwords, always files.
+for the machine: each worker's key and the issuer's passwords, always files.
 
 This is none of the knowledge base itself, which is its root: the working tree
 you start from. `xynolog status --verbose`, run from a root, prints that root,
@@ -1137,7 +1164,7 @@ the directory its stores are in, and what each store takes on disk.
 
 Local-stack databases persist across restarts. Each local xynolog root gets
 its own directory, `roots/<key>` under the launcher's data home, keyed by the
-KB's did:web when `.xynolog/config.yaml` declares one (identity travels with the KB, so a moved
+KB's did:web when its project file declares one (identity travels with the KB, so a moved
 clone keeps its state), else by a hash of the root path. `start`
 bind-mounts each store's subdir into its container. The issuer's PostgreSQL
 is the machine's (`shared/postgres`): its rows — Keycloak's accounts and

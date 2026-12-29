@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 
 	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/cli/internal/launcher/stack"
@@ -171,7 +172,7 @@ func TestWeaverDocumentIsWhereTheImageLooks(t *testing.T) {
 	if want := "/stage/" + weaverDocumentFile + ":" + weaverDocumentTarget + ":ro"; !strings.Contains(args, want) {
 		t.Errorf("the Weaver's document is not mounted onto %s:\n%s", weaverDocumentTarget, args)
 	}
-	for _, unread := range []string{"GATEWAY_HOST", "NEO4J_HOST", "KEYCLOAK_HOST", stack.Dir} {
+	for _, unread := range []string{"GATEWAY_HOST", "NEO4J_HOST", "KEYCLOAK_HOST", servicetables.ArchivistLayout.Stack.Directory} {
 		if strings.Contains(args, unread) {
 			t.Errorf("the Weaver is handed %s, which it does not read:\n%s", unread, args)
 		}

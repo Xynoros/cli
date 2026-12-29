@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/xynolog/cli/internal/launcher/harness"
+
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // kbNamed: a knowledge base root whose project file declares domain, by the
@@ -26,12 +28,12 @@ func kbNamed(t *testing.T, domain string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(root, ".xynolog")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	path := filepath.Join(root, servicetables.ArchivistLayout.ProjectFile)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	project := "project:\n  name: kb\ngit:\n  sync: false\nsite:\n  domain: " + domain + "\n  siteName: KB\n"
-	if err := os.WriteFile(filepath.Join(dir, "config.yaml"), []byte(project), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(project), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return root

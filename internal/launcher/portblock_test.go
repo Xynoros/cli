@@ -12,6 +12,7 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // keepBlocks writes a registry of one row per path, each keeping the block
@@ -98,7 +99,7 @@ func TestAStartKeepsTheBlockItPlannedOnUnlessAnotherRootKeptIt(t *testing.T) {
 func TestABlockPlacesEveryPortTheLauncherChooses(t *testing.T) {
 	st := fixtureStack(t, "ollama-gemma")
 	ownVectors(st)
-	plan, err := derivePlan(st, issuerFor(t, st), nil, fixtureKB(t).key(), 1)
+	plan, err := derivePlan(st, issuerFor(t, st), nil, fixtureKB(t).key(), 1, []workerDefinition{localDefinition(st)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +168,7 @@ func TestNoBlockBelow101MeetsAnotherOrAMachineContainersPort(t *testing.T) {
 	placedBy := map[int]int{}
 	for block := range 101 {
 		st.KnowledgeBase.Spec.Gateway.Port = blockPort(xynologDescriptor("gateway").ports[0].port, block)
-		plan, err := derivePlan(st, issuerFor(t, st), nil, fixtureKB(t).key(), block)
+		plan, err := derivePlan(st, issuerFor(t, st), nil, fixtureKB(t).key(), block, []workerDefinition{localDefinition(st)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -192,7 +193,7 @@ func TestNoBlockBelow101MeetsAnotherOrAMachineContainersPort(t *testing.T) {
 func TestABlockLeavesTheSharedQdrantWhereItsDocumentSays(t *testing.T) {
 	st := fixtureStack(t, "ollama-gemma")
 	vectors := fixtureVectorStore(t)
-	plan, err := derivePlan(st, issuerFor(t, st), vectors, fixtureKB(t).key(), 1)
+	plan, err := derivePlan(st, issuerFor(t, st), vectors, fixtureKB(t).key(), 1, []workerDefinition{localDefinition(st)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +210,7 @@ func TestABlockLeavesTheSharedQdrantWhereItsDocumentSays(t *testing.T) {
 func TestABlockLeavesAnExternalDaemonWhereItsDocumentSays(t *testing.T) {
 	st := fixtureStack(t, "ollama-gemma")
 	st.KnowledgeIndex.Spec.Graph.External = &api.KnowledgeIndexSpecGraphExternal{Uri: "bolt://graph.example.org:7687"}
-	plan, err := derivePlan(st, issuerFor(t, st), vectorStoreFor(t, st), fixtureKB(t).key(), 1)
+	plan, err := derivePlan(st, issuerFor(t, st), vectorStoreFor(t, st), fixtureKB(t).key(), 1, []workerDefinition{localDefinition(st)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,11 +230,11 @@ func TestInitWritesAGatewayPortNoKnownRootCommits(t *testing.T) {
 	harness.Home(t)
 	committing := func(port string) string {
 		root := t.TempDir()
-		dir := filepath.Join(root, ".xynolog", "stack")
-		if err := os.MkdirAll(dir, 0o755); err != nil {
+		path := filepath.Join(root, servicetables.ArchivistLayout.Stack.KnowledgeBase)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		b, err := os.ReadFile(filepath.Join(fixtureRoot, ".xynolog", "stack", "knowledge-base.yaml"))
+		b, err := os.ReadFile(filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Stack.KnowledgeBase))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -241,7 +242,7 @@ func TestInitWritesAGatewayPortNoKnownRootCommits(t *testing.T) {
 			t.Fatal("the fixture's knowledge-base.yaml no longer commits port 4000: this test would prove nothing")
 		}
 		b = []byte(strings.Replace(string(b), "port: 4000\n", "port: "+port+"\n", 1))
-		if err := os.WriteFile(filepath.Join(dir, "knowledge-base.yaml"), b, 0o644); err != nil {
+		if err := os.WriteFile(path, b, 0o644); err != nil {
 			t.Fatal(err)
 		}
 		return root

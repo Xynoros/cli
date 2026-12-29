@@ -6,10 +6,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynolog/sdk/go/servicetexts"
 )
 
 // fixtureCopy: the launcher's fixture knowledge base, copied to a directory
@@ -18,7 +21,7 @@ func fixtureCopy(t *testing.T) string {
 	t.Helper()
 	from := filepath.Join(repository, "internal", "launcher", "testdata", "kb")
 	root := t.TempDir()
-	err := filepath.WalkDir(filepath.Join(from, Dir), func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(filepath.Join(from, servicetables.ArchivistLayout.Stack.Directory), func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -64,20 +67,20 @@ func TestLoadReadsEveryDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Inference.Metadata.Name != "anthropic" || st.Files.Inference != filepath.Join(Dir, InferenceDir, "anthropic.yaml") {
+	if st.Inference.Metadata.Name != "anthropic" || st.Files.Inference != filepath.FromSlash(servicetexts.ArchivistLayoutStackInference("anthropic")) {
 		t.Errorf("the Inference document read is %q, from %s", st.Inference.Metadata.Name, st.Files.Inference)
 	}
 }
 
 // A knowledge base without a document it needs is refused, naming the file.
 func TestLoadRefusesADocumentThatIsNotThere(t *testing.T) {
-	for _, missing := range []string{KnowledgeBaseFile, KnowledgeIndexFile} {
+	for _, missing := range []string{servicetables.ArchivistLayout.Stack.KnowledgeBase, servicetables.ArchivistLayout.Stack.KnowledgeIndex} {
 		t.Run(missing, func(t *testing.T) {
 			root := fixtureCopy(t)
-			if err := os.Remove(filepath.Join(root, Dir, missing)); err != nil {
+			if err := os.Remove(filepath.Join(root, missing)); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := Load(root, "anthropic"); !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), missing) {
+			if _, err := Load(root, "anthropic"); !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), filepath.FromSlash(missing)) {
 				t.Errorf("a knowledge base without %s loaded, or was refused without naming it: %v", missing, err)
 			}
 		})
@@ -92,12 +95,12 @@ func TestLoadRefusesANameThatDoesNotHold(t *testing.T) {
 	for _, c := range []struct {
 		why, file, old, new, refusal string
 	}{
-		{"the index names another knowledge base", KnowledgeIndexFile, "knowledgeBase: knowledge-base", "knowledgeBase: elsewhere", "index.yaml: spec.knowledgeBase names \"elsewhere\""},
-		{"the Inference document is named otherwise than its file", filepath.Join(InferenceDir, "anthropic.yaml"), "name: anthropic", "name: elsewhere", "an Inference document is named by its file"},
+		{"the index names another knowledge base", servicetables.ArchivistLayout.Stack.KnowledgeIndex, "knowledgeBase: knowledge-base", "knowledgeBase: elsewhere", "index.yaml: spec.knowledgeBase names \"elsewhere\""},
+		{"the Inference document is named otherwise than its file", servicetexts.ArchivistLayoutStackInference("anthropic"), "name: anthropic", "name: elsewhere", "an Inference document is named by its file"},
 	} {
 		t.Run(c.why, func(t *testing.T) {
 			root := fixtureCopy(t)
-			edit(t, root, filepath.Join(Dir, c.file), c.old, c.new)
+			edit(t, root, c.file, c.old, c.new)
 			if _, err := Load(root, "anthropic"); err == nil || !strings.Contains(err.Error(), c.refusal) {
 				t.Errorf("loaded, or refused other than with %q: %v", c.refusal, err)
 			}
@@ -116,12 +119,12 @@ func TestLoadRefusesAnIssuerDocumentOfItsOwn(t *testing.T) {
 	for _, names := range []string{"shared: { accessTokenLifespan: 300 }", "external: { type: oidc, url: https://issuer.example.org }"} {
 		t.Run(names, func(t *testing.T) {
 			root := fixtureCopy(t)
-			edit(t, root, filepath.Join(Dir, KnowledgeBaseFile), "shared:\n      accessTokenLifespan: 300", names)
-			if err := os.WriteFile(filepath.Join(root, Dir, IssuerFile), issuer, 0o644); err != nil {
+			edit(t, root, servicetables.ArchivistLayout.Stack.KnowledgeBase, "shared:\n      accessTokenLifespan: 300", names)
+			if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.Stack.Directory, IssuerFile), issuer, 0o644); err != nil {
 				t.Fatal(err)
 			}
 			_, err := Load(root, "anthropic")
-			if err == nil || !strings.HasPrefix(err.Error(), filepath.Join(Dir, IssuerFile)+":") || !strings.Contains(err.Error(), filepath.Join(StateHomeDir, IssuerFile)) {
+			if err == nil || !strings.HasPrefix(err.Error(), filepath.Join(servicetables.ArchivistLayout.Stack.Directory, IssuerFile)+":") || !strings.Contains(err.Error(), filepath.Join(StateHomeDir, IssuerFile)) {
 				t.Errorf("a knowledge base holding %s loaded, or was refused without naming it and the state home's: %v", IssuerFile, err)
 			}
 		})
@@ -175,6 +178,83 @@ func TestMarshalWritesADocumentThatReadsBack(t *testing.T) {
 				t.Errorf("what Marshal wrote reads back otherwise:\n%s", text)
 			}
 		})
+	}
+}
+
+// AddItem and RemoveItem change the one list they name: a worker added and
+// taken out again leaves the document as it was, a person's comments where they
+// wrote them, and one of two taken out leaves the other whole. What is not
+// there to take out, and a document with no spec, are refused.
+func TestAddItemAndRemoveItemChangeOneListAndKeepComments(t *testing.T) {
+	const written = `# the workers of this laptop
+apiVersion: xynolog.org/v1alpha1
+kind: WorkerPool
+metadata:
+  name: workers
+spec:
+  worker:
+    image: ghcr.io/xynolog/xynolog-worker:1.0.0
+    resources:
+      limits:
+        memory: 2G # what the largest PDF needs
+  logLevel: info
+`
+	kb, err := Load(fixtureCopy(t), "anthropic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := func(name string) api.WorkerPoolSpecWorkersItem {
+		inference := kb.Inference.Spec
+		return api.WorkerPoolSpecWorkersItem{Name: api.WorkerName(name), Providers: inference.Providers, Jobs: api.JobEngines{Yield: &api.JobEnginesYield{Resource: inference.Engines.Jobs.Yield.Resource}}}
+	}
+	names := func(text []byte) []string {
+		t.Helper()
+		pool, err := Parse[api.WorkerPool]("workers", "WorkerPool", text)
+		if err != nil {
+			t.Fatalf("what was written is refused: %v\n%s", err, text)
+		}
+		var names []string
+		if pool.Spec.Workers != nil {
+			for _, w := range *pool.Spec.Workers {
+				names = append(names, string(w.Name))
+			}
+		}
+		return names
+	}
+	edited := func(text []byte, err error) []byte {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, comment := range []string{"# the workers of this laptop\n", "memory: 2G # what the largest PDF needs\n"} {
+			if !strings.Contains(string(text), comment) {
+				t.Errorf("the edit lost %q:\n%s", comment, text)
+			}
+		}
+		return text
+	}
+
+	one := edited(AddItem([]byte(written), "workers", worker("cloud")))
+	two := edited(AddItem(one, "workers", worker("night")))
+	if got := names(two); !slices.Equal(got, []string{"cloud", "night"}) {
+		t.Errorf("the workers read back as %v:\n%s", got, two)
+	}
+	left := edited(RemoveItem(two, "workers", "cloud"))
+	if got := names(left); !slices.Equal(got, []string{"night"}) {
+		t.Errorf("without cloud, the workers read back as %v:\n%s", got, left)
+	}
+	if none := edited(RemoveItem(left, "workers", "night")); string(none) != written {
+		t.Errorf("with every worker taken out, the document is not as it was:\n%s", none)
+	}
+
+	if _, err := RemoveItem(two, "workers", "nobody"); err == nil {
+		t.Error("taking out a worker that is not there is not refused")
+	}
+	if _, err := RemoveItem([]byte(written), "workers", "cloud"); err == nil {
+		t.Error("taking a worker out of a document with none is not refused")
+	}
+	if _, err := AddItem([]byte("kind: WorkerPool\n"), "workers", worker("cloud")); err == nil {
+		t.Error("adding to a document with no spec is not refused")
 	}
 }
 

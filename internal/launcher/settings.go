@@ -17,6 +17,7 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetexts"
 )
 
 // setting: one setting `xynolog settings` lists.
@@ -87,7 +88,7 @@ var registryBookkeeping = map[string]bool{
 	"rootEntry.LastUsed": true, "rootEntry.LastStarted": true, "rootEntry.PortBlock": true,
 }
 
-const settingsUsage = `Usage: xynolog settings [<name> [<value> | --unset]] [--root <path|name>]
+var settingsUsage = `Usage: xynolog settings [<name> [<value> | --unset]] [--root <path|name>]
        xynolog settings worker|issuer|vectors --path
 
 Every setting the launcher keeps: its value, and where the value came from.
@@ -98,7 +99,7 @@ settings to the one you are in, or the one --root names.
   xynolog settings <name>            show one
   xynolog settings <name> <value>    set it (checked as a start would check it)
   xynolog settings <name> --unset    return it to its default
-  xynolog settings worker --path     print where the worker's document is,
+  xynolog settings worker --path     print where the workers' document is,
                                      and nothing else
   xynolog settings issuer --path     print where the issuer's document is,
                                      and nothing else
@@ -110,12 +111,13 @@ Settings:
                                    container, podman or docker
   secret          machine          Where your own secrets come from (pointers,
                                    never values): xynolog settings secret --help
-  worker          machine          The worker's document: the image, memory
-                                   and log level of the worker this machine
-                                   does knowledge bases' jobs with. Edit it;
-                                   the next start that runs a worker runs what
-                                   it says. The first command that needs it
-                                   writes it.
+  worker          machine          The workers' document: the image, memory
+                                   and log level each worker of this machine
+                                   runs with, and the workers it provides
+                                   (xynolog worker add), each with its models.
+                                   Edit it; the next start that runs a worker
+                                   runs what it says. The first command that
+                                   needs it writes it.
   issuer          machine          The issuer's document: the image, memory,
                                    port and PostgreSQL of the Keycloak this
                                    machine runs for every knowledge base that
@@ -138,8 +140,8 @@ Settings:
                                    the network reaches its gateway and its
                                    issuer too, over plain HTTP. Apple
                                    container only.
-  config          knowledge base   Which Inference document in
-                                   .xynolog/stack/inference/ a start runs
+  config          knowledge base   Which Inference document a start runs:
+                                   ` + servicetexts.ArchivistLayoutStackInference("<name>") + `
   secret-store    knowledge base   Where the values the launcher generates for
                                    the knowledge base are kept: op://<vault>,
                                    one 1Password item per knowledge base, or
@@ -200,7 +202,7 @@ func Settings(args []string) int {
 		}
 		read, known := machineDocuments[name]
 		if !known {
-			u.Fail("--path is for the worker's, the issuer's and the vector store's documents: xynolog settings worker|issuer|vectors --path")
+			u.Fail("--path is for the workers', the issuer's and the vector store's documents: xynolog settings worker|issuer|vectors --path")
 			return 1
 		}
 		path, ok := read(u.quieted(true))
@@ -459,8 +461,9 @@ func unsetRuntime(u *UI, kb kbRoot) bool { return recorded(u, setRuntimePref("")
 // loadRootStack loads kb's documents with its Inference document named
 // name, refusing as a start would.
 func loadRootStack(u *UI, kb kbRoot, name string) (*stack.Stack, bool) {
-	if _, err := os.Stat(filepath.Join(kb.dir, stack.InferencePath(name))); err != nil {
-		u.Fail("Config not found: %s", stack.InferencePath(name))
+	document := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(name))
+	if _, err := os.Stat(filepath.Join(kb.dir, document)); err != nil {
+		u.Fail("Config not found: %s", document)
 		return nil, false
 	}
 	st, err := stack.Load(kb.dir, name)
@@ -476,7 +479,7 @@ func loadRootStack(u *UI, kb kbRoot, name string) (*stack.Stack, bool) {
 	if !ok {
 		return nil, false
 	}
-	if _, err := derivePlan(st, issuer, vectors, kb.key(), 0); err != nil {
+	if _, err := derivePlan(st, issuer, vectors, kb.key(), 0, []workerDefinition{localDefinition(st)}); err != nil {
 		u.Fail("%v", err)
 		return nil, false
 	}
@@ -542,7 +545,7 @@ func editVectorStoreDocument() string {
 	return "editing its document: " + vectorStoreDocumentPath()
 }
 
-// showWorkerPoolDocument: where the worker's document is, and what it says.
+// showWorkerPoolDocument: where the workers' document is, and what it says.
 // It is shown as a start reads it, so showing one where there is none writes
 // it, from the launcher's catalog, at the path the row names.
 func showWorkerPoolDocument(u *UI, kb kbRoot) []settingLine {
@@ -550,15 +553,21 @@ func showWorkerPoolDocument(u *UI, kb kbRoot) []settingLine {
 	if err != nil {
 		return []settingLine{{workerPoolDocumentPath(), fmt.Sprintf("refused, and so is every start that runs a worker: %v", err)}}
 	}
-	return []settingLine{
-		{doc.path, "the worker's document: edit it, and the next start that runs a worker runs what it says"},
+	lines := []settingLine{
+		{doc.path, "the workers' document: edit it, and the next start that runs a worker runs what it says"},
 		{string(doc.spec.Worker.Image), "spec.worker.image"},
-		{string(doc.spec.Worker.Resources.Limits.Memory), "spec.worker.resources.limits.memory"},
+		{string(doc.spec.Worker.Resources.Limits.Memory), "spec.worker.resources.limits.memory, for each worker"},
 		{string(doc.spec.LogLevel), "spec.logLevel"},
 	}
+	if doc.spec.Workers != nil {
+		for _, w := range *doc.spec.Workers {
+			lines = append(lines, settingLine{string(w.Name), "spec.workers: " + strings.Join(jobLines(w.Jobs), "; ")})
+		}
+	}
+	return lines
 }
 
-// editWorkerPoolDocument: how the worker's document is changed.
+// editWorkerPoolDocument: how the workers' document is changed.
 func editWorkerPoolDocument() string {
 	return "editing its document: " + workerPoolDocumentPath()
 }

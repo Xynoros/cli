@@ -8,17 +8,8 @@ import (
 	"strings"
 
 	"github.com/xynolog/sdk/go/api"
-)
-
-// Dir: where a knowledge base commits its stack's documents, below its root.
-const Dir = ".xynolog/stack"
-
-// The documents' fixed names (D17), and the directory of the Inference
-// documents a machine chooses one of.
-const (
-	KnowledgeBaseFile  = "knowledge-base.yaml"
-	KnowledgeIndexFile = "index.yaml"
-	InferenceDir       = "inference"
+	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynolog/sdk/go/servicetexts"
 )
 
 // The documents that belong to no knowledge base are kept in the launcher's
@@ -47,21 +38,30 @@ type Files struct {
 	KnowledgeBase, KnowledgeIndex, Inference string
 }
 
-// InferencePath: the Inference document named name, below the root.
-func InferencePath(name string) string {
-	return filepath.Join(Dir, InferenceDir, name+".yaml")
-}
-
 // InferenceNames: the Inference documents the knowledge base at root holds,
 // by name, sorted.
 func InferenceNames(root string) []string {
-	matches, _ := filepath.Glob(filepath.Join(root, Dir, InferenceDir, "*.yaml"))
+	matches, _ := filepath.Glob(filepath.Join(root, servicetexts.ArchivistLayoutStackInference("*")))
 	names := make([]string, 0, len(matches))
 	for _, m := range matches {
-		names = append(names, strings.TrimSuffix(filepath.Base(m), ".yaml"))
+		names = append(names, strings.TrimSuffix(filepath.Base(m), filepath.Ext(m)))
 	}
 	sort.Strings(names)
 	return names
+}
+
+// LoadInference reads the Inference document named name of the knowledge base
+// at root, held to its schema and to its name, which is its file's.
+func LoadInference(root, name string) (api.Inference, error) {
+	file := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(name))
+	doc, err := Read[api.Inference](filepath.Join(root, file), "Inference")
+	if err != nil {
+		return api.Inference{}, err
+	}
+	if doc.Metadata.Name != name {
+		return api.Inference{}, fmt.Errorf("%s: metadata.name is %q, and an Inference document is named by its file, %q", file, doc.Metadata.Name, name)
+	}
+	return doc, nil
 }
 
 // Load reads the knowledge base at root: its two documents and the Inference
@@ -71,9 +71,9 @@ func InferenceNames(root string) []string {
 // is the machine's to keep.
 func Load(root, inference string) (*Stack, error) {
 	files := Files{
-		KnowledgeBase:  filepath.Join(Dir, KnowledgeBaseFile),
-		KnowledgeIndex: filepath.Join(Dir, KnowledgeIndexFile),
-		Inference:      InferencePath(inference),
+		KnowledgeBase:  filepath.FromSlash(servicetables.ArchivistLayout.Stack.KnowledgeBase),
+		KnowledgeIndex: filepath.FromSlash(servicetables.ArchivistLayout.Stack.KnowledgeIndex),
+		Inference:      filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(inference)),
 	}
 	at := func(path string) string { return filepath.Join(root, path) }
 	st := &Stack{Files: files}
@@ -84,10 +84,10 @@ func Load(root, inference string) (*Stack, error) {
 	if st.KnowledgeIndex, err = Read[api.KnowledgeIndex](at(files.KnowledgeIndex), "KnowledgeIndex"); err != nil {
 		return nil, err
 	}
-	if st.Inference, err = Read[api.Inference](at(files.Inference), "Inference"); err != nil {
+	if st.Inference, err = LoadInference(root, inference); err != nil {
 		return nil, err
 	}
-	issuer := filepath.Join(Dir, IssuerFile)
+	issuer := filepath.Join(servicetables.ArchivistLayout.Stack.Directory, IssuerFile)
 	if _, err := os.Stat(at(issuer)); err == nil {
 		return nil, fmt.Errorf("%s: the issuer the launcher runs is the machine's, described once for every knowledge base in the launcher's state home (%s), and a knowledge base names it as spec.issuer.shared — delete %s", issuer, filepath.Join(StateHomeDir, IssuerFile), issuer)
 	}
@@ -97,14 +97,11 @@ func Load(root, inference string) (*Stack, error) {
 	return st, nil
 }
 
-// namesHold: each name a document gives another names the document there.
+// namesHold: the knowledge base the index names is the one there.
 func (st *Stack) namesHold() error {
 	kb := st.KnowledgeBase.Metadata.Name
 	if got := st.KnowledgeIndex.Spec.KnowledgeBase; got != kb {
 		return fmt.Errorf("%s: spec.knowledgeBase names %q, and %s is %q", st.Files.KnowledgeIndex, got, st.Files.KnowledgeBase, kb)
-	}
-	if want := strings.TrimSuffix(filepath.Base(st.Files.Inference), ".yaml"); st.Inference.Metadata.Name != want {
-		return fmt.Errorf("%s: metadata.name is %q, and an Inference document is named by its file, %q", st.Files.Inference, st.Inference.Metadata.Name, want)
 	}
 	return nil
 }

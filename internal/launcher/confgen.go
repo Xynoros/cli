@@ -22,6 +22,8 @@ import (
 	"strings"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynolog/sdk/go/servicetexts"
 
 	"github.com/xynolog/cli"
 	"github.com/xynolog/cli/internal/launcher/stack"
@@ -59,10 +61,9 @@ func limits(mem string) api.Resources {
 const initKnowledgeBase = "knowledge-base"
 
 // generateStack: the documents `xynolog init` writes, each as YAML, by its
-// path below .xynolog/stack — the two the knowledge base shares, and the
-// Inference document named name. Its issuer and its vector store are the
-// machine's, whose documents the state home keeps (issuerdoc.go,
-// vectorsdoc.go).
+// path below the root — the two the knowledge base shares, and the Inference
+// document named name. Its issuer and its vector store are the machine's,
+// whose documents the state home keeps (issuerdoc.go, vectorsdoc.go).
 func generateStack(p genParams, name string) (map[string][]byte, error) {
 	daemon := func(role, driver string) (*api.Image, *api.Resources) {
 		d := descriptorFor(role, driver)
@@ -107,31 +108,20 @@ func generateStack(p genParams, name string) (map[string][]byte, error) {
 
 	var inference api.Inference
 	inference.ApiVersion, inference.Kind, inference.Metadata = api.StackApiVersionXynologOrgV1alpha1, api.InferenceKindInference, api.Metadata{Name: name}
-	provider := api.InferenceProvider(p.Inference)
-	switch provider {
-	case api.InferenceProviderAnthropic:
-		baseURL := p.AnthropicEndpoint
-		inference.Spec.Providers = map[api.InferenceProvider]api.Provider{
-			provider: {BaseURL: &baseURL, ApiKey: &api.SecretRef{FromEnv: "ANTHROPIC_API_KEY"}},
-		}
-	case api.InferenceProviderOllama:
-		inference.Spec.Providers = map[api.InferenceProvider]api.Provider{provider: {}}
-	default:
-		return nil, fmt.Errorf("the provider %q: init writes an Inference document for anthropic or ollama", p.Inference)
+	providers, err := oneProvider(p.Inference, p.AnthropicEndpoint)
+	if err != nil {
+		return nil, err
 	}
-	engine := func() *api.Engine {
-		return &api.Engine{Provider: provider, Model: p.Model}
-	}
-	inference.Spec.Engines.Actors.Gatherer, inference.Spec.Engines.Actors.Matcher = engine(), engine()
-	jobs := reflect.ValueOf(&inference.Spec.Engines.Jobs).Elem()
-	for _, job := range engineJobs() {
-		job.slot(jobs).Set(reflect.ValueOf(engine()))
-	}
+	inference.Spec.Providers = providers
+	engine := api.Engine{Provider: api.InferenceProvider(p.Inference), Model: p.Model}
+	gatherer, matcher := engine, engine
+	inference.Spec.Engines.Actors.Gatherer, inference.Spec.Engines.Actors.Matcher = &gatherer, &matcher
+	everyJob(&inference.Spec.Engines.Jobs, engine)
 
 	files := map[string]any{
-		stack.KnowledgeBaseFile:                         kb,
-		stack.KnowledgeIndexFile:                        index,
-		filepath.Join(stack.InferenceDir, name+".yaml"): inference,
+		servicetables.ArchivistLayout.Stack.KnowledgeBase:  kb,
+		servicetables.ArchivistLayout.Stack.KnowledgeIndex: index,
+		servicetexts.ArchivistLayoutStackInference(name):   inference,
 	}
 	out := map[string][]byte{}
 	for path, document := range files {
@@ -142,7 +132,7 @@ func generateStack(p genParams, name string) (map[string][]byte, error) {
 		out[path] = text
 	}
 	if p.ModelLight != "" {
-		at := filepath.Join(stack.InferenceDir, name+".yaml")
+		at := servicetexts.ArchivistLayoutStackInference(name)
 		out[at] = append(out[at], []byte(fmt.Sprintf(
 			"# Per-job refinement is yours to make. For example, a lighter model\n"+
 				"# for the high-volume annotation jobs: under spec.engines.jobs.mark,\n"+
@@ -152,7 +142,28 @@ func generateStack(p genParams, name string) (map[string][]byte, error) {
 	return out, nil
 }
 
-// writeVettedStack writes documents into root's .xynolog/stack — but only
+// oneProvider: the providers of a document whose every engine is of provider:
+// anthropic, reached at endpoint, or the machine's Ollama.
+func oneProvider(provider, endpoint string) (map[api.InferenceProvider]api.Provider, error) {
+	switch p := api.InferenceProvider(provider); p {
+	case api.InferenceProviderAnthropic:
+		return map[api.InferenceProvider]api.Provider{p: {BaseURL: &endpoint, ApiKey: &api.SecretRef{FromEnv: "ANTHROPIC_API_KEY"}}}, nil
+	case api.InferenceProviderOllama:
+		return map[api.InferenceProvider]api.Provider{p: {}}, nil
+	}
+	return nil, fmt.Errorf("the provider %q: the launcher writes documents for anthropic or ollama", provider)
+}
+
+// everyJob gives engine every job in jobs.
+func everyJob[J api.ArchivistEnginesJobs | api.JobEngines](jobs *J, engine api.Engine) {
+	slots := reflect.ValueOf(jobs).Elem()
+	for _, job := range engineJobs() {
+		given := engine
+		job.slot(slots).Set(reflect.ValueOf(&given))
+	}
+}
+
+// writeVettedStack writes documents, each by its path below root — but only
 // after the REAL loader and deriver accept them: they land in a temporary
 // tree, stack.Load + derivePlan judge it once for each Inference document,
 // and only success writes them in place. The same gate template copies pass
@@ -170,7 +181,7 @@ func writeVettedStack(u *UI, root string, files map[string][]byte) bool {
 	}
 	names := stack.InferenceNames(vet)
 	if len(names) == 0 {
-		u.Fail("The documents hold no Inference document (%s/<name>.yaml): a start has no models to run with.", filepath.Join(stack.Dir, stack.InferenceDir))
+		u.Fail("The documents hold no Inference document (%s): a start has no models to run with.", filepath.FromSlash(servicetexts.ArchivistLayoutStackInference("<name>")))
 		return false
 	}
 	for _, name := range names {
@@ -187,7 +198,7 @@ func writeVettedStack(u *UI, root string, files map[string][]byte) bool {
 			if st.KnowledgeIndex.Spec.Vectors.Shared != nil {
 				vectors = &vectorStoreDocument{spec: catalogVectorStore().Spec}
 			}
-			_, err = derivePlan(st, issuer, vectors, "vet", 0)
+			_, err = derivePlan(st, issuer, vectors, "vet", 0, []workerDefinition{localDefinition(st)})
 		}
 		if err != nil {
 			u.Fail("The documents did not pass the launcher's own reading — refusing to write them: %v", err)
@@ -200,21 +211,27 @@ func writeVettedStack(u *UI, root string, files map[string][]byte) bool {
 	}
 	paths := make([]string, 0, len(files))
 	for path := range files {
-		paths = append(paths, path)
+		paths = append(paths, belowStack(path))
 	}
 	sort.Strings(paths)
-	u.Ok("%s/ written: %s %s", stack.Dir, strings.Join(paths, ", "), u.Dim("(vetted by the plan deriver)"))
+	u.Ok("%s/ written: %s %s", servicetables.ArchivistLayout.Stack.Directory, strings.Join(paths, ", "), u.Dim("(vetted by the plan deriver)"))
 	return true
 }
 
-// writeStackFiles writes each document below root's .xynolog/stack. A path
-// that would leave it is refused.
+// belowStack: document, a path below the root, as one below the stack's
+// directory.
+func belowStack(document string) string {
+	return filepath.FromSlash(strings.TrimPrefix(document, servicetables.ArchivistLayout.Stack.Directory+"/"))
+}
+
+// writeStackFiles writes each document by its path below root. A path that
+// would leave the stack's directory is refused.
 func writeStackFiles(root string, files map[string][]byte) error {
-	dir := filepath.Join(root, stack.Dir)
+	dir := filepath.Join(root, servicetables.ArchivistLayout.Stack.Directory)
 	for path, text := range files {
-		target := filepath.Join(dir, path)
+		target := filepath.Join(root, path)
 		if rel, err := filepath.Rel(dir, target); err != nil || strings.HasPrefix(rel, "..") {
-			return fmt.Errorf("%q is not a path below %s", path, stack.Dir)
+			return fmt.Errorf("%q is not a path below %s", path, servicetables.ArchivistLayout.Stack.Directory)
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err

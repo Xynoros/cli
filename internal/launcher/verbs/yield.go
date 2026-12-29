@@ -19,13 +19,14 @@ import (
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/mediatypes"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
-const yieldUsage = `Usage: xynolog yield --upload <file> [--upload <file>...] [options]
+var yieldUsage = `Usage: xynolog yield --upload <file> [--upload <file>...] [options]
 
 Register local files as resources in a running stack's KB. Files must live
 under the KB root: the storage URI is repo-relative, and the content
-belongs in the repo (commit it, and the events it adds under .xynolog).
+belongs in the repo (commit it, and the events it adds under ` + servicetables.ArchivistLayout.Folder + `).
 A file in a hidden place is refused: one whose path from the KB root has a
 file or folder name that begins with ".", such as .github/page.md. So is a
 file that is a resource's already, whether or not it has changed since.

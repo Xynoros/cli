@@ -277,18 +277,19 @@ func TestTheContainersDialTheirSideOfAPortAPersonDialsToo(t *testing.T) {
 }
 
 // The end-to-end suite runs in a container, and under Apple container its
-// bridge (xynolog/images' e2e/e2e-localhost-bridge.mjs) forwards the suite's localhost
+// bridge (xynolog/images' e2e/suite/localhost_bridge.py) forwards the suite's localhost
 // ports to the bridge address. Each must go where a container dials it: the
 // containers' side of a port a person dials too, on a role a container can
-// reach at all.
+// reach at all. A sign-in needs no forwarding: the issuer the gateway names is
+// on that address already.
 func TestTheE2EBridgeForwardsWhereTheContainersDial(t *testing.T) {
-	src, err := os.ReadFile(harness.ImagesFile(t, "e2e", "e2e-localhost-bridge.mjs"))
+	src, err := os.ReadFile(harness.ImagesFile(t, "e2e", "suite", "localhost_bridge.py"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	stated := regexp.MustCompile(`const PORTS = \{([^}]*)\};`).FindSubmatch(src)
+	stated := regexp.MustCompile(`(?s)def forwarded\(gateway: int\).*?return \{([^}]*)\}`).FindSubmatch(src)
 	if stated == nil {
-		t.Fatal("e2e/e2e-localhost-bridge.mjs states no `const PORTS = { … };`")
+		t.Fatal("e2e/suite/localhost_bridge.py has no `def forwarded(gateway: int)` that returns `{ … }`")
 	}
 	got := map[int]int{}
 	for _, pair := range regexp.MustCompile(`(\d+)\s*:\s*(\d+)`).FindAllSubmatch(stated[1], -1) {
@@ -303,24 +304,19 @@ func TestTheE2EBridgeForwardsWhereTheContainersDial(t *testing.T) {
 		got[from] = to
 	}
 	plan := mustPlan(t, fixtureStack(t, "ollama-gemma"))
-	want := map[int]int{}
-	for role, port := range map[string]int{
-		"identity": plan.Roles["identity"].Port,
-		"worker":   xynologDescriptor("worker").ports[0].port,
-	} {
-		if reachOf(role, port)&reachContainers == 0 {
-			t.Errorf("the suite reaches %s at %d, which no container can dial under Apple container", role, port)
-		}
-		want[port] = appleContainer.containersPort(role, port, port)
+	worker := xynologDescriptor("worker").ports[0].port
+	if reachOf("worker", worker)&reachContainers == 0 {
+		t.Errorf("the suite reaches the worker at %d, which no container can dial under Apple container", worker)
 	}
+	want := map[int]int{worker: appleContainer.containersPort("worker", worker, worker)}
 	if !maps.Equal(got, want) {
 		t.Errorf("the e2e bridge forwards %v, want %v: each port to where a container dials it", got, want)
 	}
 	// The gateway's is the port E2E_GATEWAY_URL names: the knowledge base's
 	// own, in whichever port block it has.
-	above := regexp.MustCompile(`\[gateway\]\s*:\s*gateway\s*\+\s*(\d+)`).FindSubmatch(stated[1])
+	above := regexp.MustCompile(`gateway\s*:\s*gateway\s*\+\s*(\d+)`).FindSubmatch(stated[1])
 	if above == nil {
-		t.Fatal("e2e/e2e-localhost-bridge.mjs forwards no `[gateway]: gateway + …`")
+		t.Fatal("e2e/suite/localhost_bridge.py forwards no `gateway: gateway + …`")
 	}
 	offset, err := strconv.Atoi(string(above[1]))
 	if err != nil {

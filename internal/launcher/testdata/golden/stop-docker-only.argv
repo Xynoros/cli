@@ -1,5 +1,5 @@
-docker stop -t 30 xynolog-worker
-docker rm xynolog-worker
+docker stop -t 30 xynolog-worker-local
+docker rm xynolog-worker-local
 docker ps -a --filter label=org.xynolog.run=example.github.io-test-kb --format {{.Names}}
 docker stop xynolog-example.github.io-test-kb-weaver
 docker stop xynolog-example.github.io-test-kb-smelter

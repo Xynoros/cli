@@ -6,6 +6,7 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // fixtureRoot: the fixture knowledge base the launcher's tests read.
@@ -116,12 +117,11 @@ var catalogWorkerPoolDocument = workerPoolDocument{spec: catalogWorkerPool().Spe
 // memory. A copy of a
 // pin nothing moves is refused by lint:nats-version; this is what moves it.
 func TestTheFixtureStackNamesTheDescriptorsImages(t *testing.T) {
-	dir := filepath.Join(fixtureRoot, ".xynolog", "stack")
-	kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(dir, "knowledge-base.yaml"), "KnowledgeBase")
+	kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase")
 	if err != nil {
 		t.Fatal(err)
 	}
-	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(dir, "index.yaml"), "KnowledgeIndex")
+	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Stack.KnowledgeIndex), "KnowledgeIndex")
 	if err != nil {
 		t.Fatal(err)
 	}

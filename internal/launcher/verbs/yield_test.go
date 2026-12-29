@@ -187,6 +187,7 @@ func TestYieldDelegateGoesByWhatIsThere(t *testing.T) {
 		{"made, and cut off", `,"result":{"truncated":true,"citations":0,"citationsDropped":0}` + made, 0, []string{"Yielded file://generated/out.md → res-new Derived", "It is cut off: the work stopped at its length limit."}},
 		{"made, and declined all the same", `,"result":{"declined":true,"reason":"encrypted"}` + made, 0, []string{"Yielded file://generated/out.md → res-new Derived", "Declined all the same (encrypted): this PDF is password-protected"}},
 		{"declined", `,"result":{"declined":true,"reason":"encrypted"}`, 1, []string{"Declined (encrypted): this PDF is password-protected", "Nothing was written to file://generated/out.md."}},
+		{"declined, a scan in a language nothing reads", `,"result":{"declined":true,"reason":"language-not-taken"}`, 1, []string{"Declined (language-not-taken): this PDF is a scan in a language whose text cannot be recognized", "Nothing was written to file://generated/out.md."}},
 	} {
 		for _, format := range [][]string{nil, {"--json"}} {
 			t.Run(strings.Join(append([]string{c.name}, format...), " "), func(t *testing.T) {

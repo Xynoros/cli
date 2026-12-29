@@ -1,13 +1,13 @@
 # xynolog stop --dry-run — the exact runtime commands a real run would
 # execute, in order.
 # snapshot container logs into <state-root>/logs/<timestamp>/ before removal
-# stop the shared Worker:
-container stop -t 30 xynolog-worker
-container rm xynolog-worker
-podman stop -t 30 xynolog-worker
-podman rm xynolog-worker
-docker stop -t 30 xynolog-worker
-docker rm xynolog-worker
+# stop the shared Worker local:
+container stop -t 30 xynolog-worker-local
+container rm xynolog-worker-local
+podman stop -t 30 xynolog-worker-local
+podman rm xynolog-worker-local
+docker stop -t 30 xynolog-worker-local
+docker rm xynolog-worker-local
 # stop and remove each run instance under container labelled org.xynolog.run=example.github.io-test-kb
 # stop and remove each run instance under podman labelled org.xynolog.run=example.github.io-test-kb
 # stop and remove each run instance under docker labelled org.xynolog.run=example.github.io-test-kb

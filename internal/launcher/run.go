@@ -38,6 +38,7 @@ import (
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // runLabel: the label each run's container carries, valued with its target's
@@ -153,7 +154,7 @@ func runTarget(u *UI, root string) (kbRoot, bool) {
 }
 
 // runImage: the image the target's stack documents name for service, and the
-// memory ceiling they state: the worker's from the machine's worker document.
+// memory ceiling they state: a worker's from the machine's worker document.
 // ok=false: refused, and said.
 func runImage(u *UI, kb kbRoot, service string) (image, memory string, ok bool) {
 	if service == "worker" {
@@ -163,12 +164,12 @@ func runImage(u *UI, kb kbRoot, service string) (image, memory string, ok bool) 
 		}
 		return string(doc.spec.Worker.Image), string(doc.spec.Worker.Resources.Limits.Memory), true
 	}
-	base, err := stack.Read[api.StackKnowledgeBase](filepath.Join(kb.dir, stack.Dir, stack.KnowledgeBaseFile), "KnowledgeBase")
+	base, err := stack.Read[api.StackKnowledgeBase](filepath.Join(kb.dir, servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase")
 	if err != nil {
 		u.Fail("%v", err)
 		return "", "", false
 	}
-	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(kb.dir, stack.Dir, stack.KnowledgeIndexFile), "KnowledgeIndex")
+	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(kb.dir, servicetables.ArchivistLayout.Stack.KnowledgeIndex), "KnowledgeIndex")
 	if err != nil {
 		u.Fail("%v", err)
 		return "", "", false

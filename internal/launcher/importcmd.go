@@ -26,6 +26,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 const importUsage = `Usage: xynolog import <archive.tar.gz> [options]
@@ -112,10 +114,9 @@ func Import(args []string) int {
 		u.Fail("import failed: %v", err)
 		return 1
 	}
-	// A directory with no .xynolog/ is not a KB. Say so rather than leaving
-	// the operator to discover it at the next start.
-	if fi, statErr := os.Stat(filepath.Join(root, ".xynolog")); statErr != nil || !fi.IsDir() {
-		u.Fail("%s has no .xynolog/ — that archive is not a Xynolog KB.", root)
+	// Said here rather than left for the operator to discover at the next start.
+	if !isKnowledgeBase(root) {
+		u.Fail("%s has no %s/ — that archive is not a Xynolog KB.", root, servicetables.ArchivistLayout.Folder)
 		return 1
 	}
 

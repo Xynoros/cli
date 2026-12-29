@@ -49,7 +49,7 @@ var keyUnsafe = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
 //
 // It takes the did the caller already holds: the identity a command read when
 // it resolved its root, or a record's (stack.json's kbDid/kbRoot), where
-// re-reading .xynolog/config.yaml would answer for the wrong tree (or none,
+// re-reading its project file would answer for the wrong tree (or none,
 // for an orphan).
 func rootKey(did api.KbDid, root string) string {
 	if d, ok := strings.CutPrefix(did.String(), "did:web:"); ok && d != "" {

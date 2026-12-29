@@ -1,8 +1,9 @@
 package launcher
 
-// workerpooldoc.go — the worker's document: the image the worker runs, its
-// memory and its log level. They are shared, not any knowledge base's,
-// so the document is one of the state home's (statehomedoc.go).
+// workerpooldoc.go — the workers' document: the image each worker runs, its
+// memory and its log level, and the workers this machine provides, each with
+// its engines (workerdefs.go). They are shared, not any knowledge base's, so
+// the document is one of the state home's (statehomedoc.go).
 
 import (
 	"regexp"
@@ -15,7 +16,7 @@ import (
 	"github.com/xynolog/sdk/go/api"
 )
 
-// workerPoolDocument: the worker's document as a command read it.
+// workerPoolDocument: the workers' document as a command read it.
 type workerPoolDocument struct {
 	path string
 	spec api.WorkerPoolSpec
@@ -24,13 +25,13 @@ type workerPoolDocument struct {
 	fromCatalog bool
 }
 
-// workerPoolDocumentPath: where the worker's document is kept; "" when there
+// workerPoolDocumentPath: where the workers' document is kept; "" when there
 // is no state home.
 func workerPoolDocumentPath() string {
 	return stateHomeDocumentPath(stack.WorkerPoolFile)
 }
 
-// catalogWorkerPool: the worker's document as the launcher writes it, from
+// catalogWorkerPool: the workers' document as the launcher writes it, from
 // its catalog.
 func catalogWorkerPool() api.WorkerPool {
 	return api.WorkerPool{
@@ -47,10 +48,10 @@ func catalogWorkerPool() api.WorkerPool {
 	}
 }
 
-// loadWorkerPoolDocument: the worker's document, written from the catalog
+// loadWorkerPoolDocument: the workers' document, written from the catalog
 // first when there is none, unless preview (a dry run), which writes nothing.
 func loadWorkerPoolDocument(preview bool) (workerPoolDocument, error) {
-	read, path, fromCatalog, err := loadStateHomeDocument(stack.WorkerPoolFile, "WorkerPool", "the worker's", catalogWorkerPool(), preview)
+	read, path, fromCatalog, err := loadStateHomeDocument(stack.WorkerPoolFile, "WorkerPool", "the workers'", catalogWorkerPool(), preview)
 	return workerPoolDocument{path: path, spec: read.Spec, fromCatalog: fromCatalog}, err
 }
 
@@ -61,7 +62,7 @@ func readWorkerPoolDocument(u *UI, preview bool) (workerPoolDocument, bool) {
 	return doc, reportStateHomeDocument(u, "Worker", "the image, memory or log level", doc.path, doc.fromCatalog, preview, err)
 }
 
-// runWorkerAs: the plan's worker runs as doc says — from its image, with its
+// runWorkerAs: the plan's workers run as doc says — from its image, with its
 // memory, at its log level.
 func (p *launchPlan) runWorkerAs(doc workerPoolDocument) {
 	p.Worker = doc

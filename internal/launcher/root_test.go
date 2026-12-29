@@ -9,6 +9,7 @@ import (
 	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // A moved KB re-registers its did at the new path; the old path's row is
@@ -20,11 +21,11 @@ func TestReRegistrationDropsMovedKBCorpse(t *testing.T) {
 	harness.Home(t)
 
 	kb := filepath.Join(t.TempDir(), "family")
-	if err := os.MkdirAll(filepath.Join(kb, ".xynolog"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(kb, servicetables.ArchivistLayout.Folder), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	cfg := "project:\n  name: family\ngit:\n  sync: false\nsite:\n  domain: pingel.org\n  siteName: Family\n"
-	if err := os.WriteFile(filepath.Join(kb, ".xynolog", projectFileYAML), []byte(cfg), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(kb, servicetables.ArchivistLayout.ProjectFile), []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,7 +68,7 @@ func TestReRegistrationDropsMovedKBCorpse(t *testing.T) {
 // which runs the launcher's broker.
 func fixtureKnowledgeBase(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(fixtureRoot, stack.Dir, stack.KnowledgeBaseFile))
+	b, err := os.ReadFile(filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Stack.KnowledgeBase))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,11 +99,11 @@ func brokerDocument(t *testing.T, servers string, alsoLaunchers bool) string {
 func kbWithDocument(t *testing.T, domain, document string) string {
 	t.Helper()
 	root := kbNamed(t, domain)
-	dir := filepath.Join(root, stack.Dir)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	path := filepath.Join(root, servicetables.ArchivistLayout.Stack.KnowledgeBase)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, stack.KnowledgeBaseFile), []byte(document), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(document), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return root
@@ -138,7 +139,7 @@ func TestTheKnowledgeBaseHereThatNamesTheSameBrokerIsFound(t *testing.T) {
 			other := kbWithDocument(t, domain, brokerDocument(t, c.theirs, false))
 			launchers := kbWithDocument(t, "example.org:launchers", fixtureKnowledgeBase(t))
 			broken := kbWithDocument(t, "example.org:broken", brokerDocument(t, c.ours, true))
-			if _, err := stack.Read[api.StackKnowledgeBase](filepath.Join(broken, stack.Dir, stack.KnowledgeBaseFile), "KnowledgeBase"); err == nil {
+			if _, err := stack.Read[api.StackKnowledgeBase](filepath.Join(broken, servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase"); err == nil {
 				t.Fatal("a document naming both brokers holds: the broken root would prove nothing")
 			}
 			var reg rootsRegistry

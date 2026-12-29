@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 )
@@ -273,7 +274,7 @@ func TestLibrarianDocumentIsWhereTheImageLooks(t *testing.T) {
 	if want := "/stage/" + librarianDocumentFile + ":" + librarianDocumentTarget + ":ro"; !strings.Contains(args, want) {
 		t.Errorf("the Librarian's document is not mounted onto %s:\n%s", librarianDocumentTarget, args)
 	}
-	for _, unread := range []string{"GATEWAY_HOST", "NEO4J_HOST", "QDRANT_HOST", "OLLAMA_HOST", "KEYCLOAK_HOST", "XDG_STATE_HOME", "JWT_SECRET", stack.Dir} {
+	for _, unread := range []string{"GATEWAY_HOST", "NEO4J_HOST", "QDRANT_HOST", "OLLAMA_HOST", "KEYCLOAK_HOST", "XDG_STATE_HOME", "JWT_SECRET", servicetables.ArchivistLayout.Stack.Directory} {
 		if strings.Contains(args, unread) {
 			t.Errorf("the Librarian is handed %s, which it does not read:\n%s", unread, args)
 		}

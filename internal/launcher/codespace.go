@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // codespace.go — the `codespace` PLATFORM: a substrate the launcher must provision before
@@ -343,7 +344,7 @@ func startCodespace(u *UI, opts startOptions) int {
 }
 
 // cwdKBRoot: the KB root the working directory resolves to (XYNOLOG_ROOT,
-// else the .xynolog/ walk) — the zero kbRoot when not inside a clone. The cwd
+// else the walk up from it) — the zero kbRoot when not inside a clone. The cwd
 // is context every command may consult: standing in a clone says which stack
 // is meant. A clone whose config.yaml does not hold is refused, never read as
 // no clone; one that holds comes with its identity.
@@ -419,7 +420,7 @@ func repoFromRoot(u *UI, opts startOptions) (slug string, did api.KbDid, code in
 		return "", api.KbDid{}, 1
 	}
 	// This clone IS the repo we are about to launch, so its committed
-	// .xynolog/config.yaml carries that KB's real did:web. Captured here and
+	// project file carries that KB's real did:web. Captured here and
 	// recorded, so status never has to guess an identity from a filename.
 	did = ident.didWeb()
 	// Pushed-state honesty: locally an uncommitted config edit is live via
@@ -1036,7 +1037,7 @@ func startDetached(name string, args ...string) (int, <-chan struct{}, error) {
 }
 
 // reconcileDid keeps a codespace stack's recorded did:web honest against the
-// KB actually running there, by reading .xynolog/config.yaml over ssh.
+// KB actually running there, by reading its project file over ssh.
 //
 // It reaches out in exactly two situations, because an ssh WAKES a stopped
 // codespace — which costs money and ~20 seconds, and no reporting command may
@@ -1073,25 +1074,27 @@ func reconcileDid(u *UI, st *StackState, force bool) {
 		fmt.Fprintf(os.Stderr, "    recorded: %s\n", st.KBDid)
 		fmt.Fprintf(os.Stderr, "    running:  %s\n", remote)
 		fmt.Fprintln(os.Stderr, "    The codespace is running a different KB than when the record was made")
-		fmt.Fprintln(os.Stderr, "    (a re-created codespace, or an edited .xynolog/config.yaml). Nothing was")
+		fmt.Fprintf(os.Stderr, "    (a re-created codespace, or an edited %s). Nothing was\n", servicetables.ArchivistLayout.ProjectFile)
 		fmt.Fprintln(os.Stderr, "    changed here — delete that codespace and its record with: xynolog stop --repo "+st.Codespace.Repo+" --delete")
 	}
 }
 
-// fetchRemoteDid reads the codespace's committed identity card, its
-// .xynolog/config.yaml. Note the ABSOLUTE globbed path: `gh codespace ssh`
-// lands in /home/vscode, not the workspace, so a relative path silently fails
-// with "No such file or directory". The glob expands remotely and does not
-// depend on the workspace directory's name.
+// codespaceProjectFile: the project file of the knowledge base in a codespace.
+// Note the ABSOLUTE globbed path: `gh codespace ssh` lands in /home/vscode, not
+// the workspace, so a relative path silently fails with "No such file or
+// directory". The glob expands remotely and does not depend on the workspace
+// directory's name.
+var codespaceProjectFile = "/workspaces/*/" + servicetables.ArchivistLayout.ProjectFile
+
+// fetchRemoteDid reads the codespace's committed identity card.
 func fetchRemoteDid(u *UI, name string) (api.KbDid, bool) {
-	const path = "/workspaces/*/.xynolog/" + projectFileYAML
-	u.Log("Reading KB identity %s", u.Dim("(gh codespace ssh -c "+name+" -- cat "+path+")"))
-	out, err := capture("gh", "codespace", "ssh", "-c", name, "--", "cat", path)
+	u.Log("Reading KB identity %s", u.Dim("(gh codespace ssh -c "+name+" -- cat "+codespaceProjectFile+")"))
+	out, err := capture("gh", "codespace", "ssh", "-c", name, "--", "cat", codespaceProjectFile)
 	if err != nil {
 		u.Warn("Could not read the project file over ssh — identity left as recorded.")
 		return api.KbDid{}, false
 	}
-	identity, err := yamlKBIdentity(path, []byte(out))
+	identity, err := yamlKBIdentity(codespaceProjectFile, []byte(out))
 	if err != nil {
 		u.Warn("The codespace's project file does not hold — identity left as recorded: %v", err)
 		return api.KbDid{}, false
@@ -1122,7 +1125,7 @@ func renderCodespacePlan(opts startOptions, repo, recorded string) {
 	}
 	fmt.Println("gh codespace ports forward 4000:<kb-port> -c <codespace>   # <codespacePort>:<localPort>; detached; pid + port recorded")
 	fmt.Println("# wait: http://localhost:<kb-port>/api/health (600s)")
-	fmt.Println("gh codespace ssh -c <codespace> -- cat /workspaces/*/.xynolog/config.yaml   # KB identity, when the record lacks one")
+	fmt.Println("gh codespace ssh -c <codespace> -- cat " + codespaceProjectFile + "   # KB identity, when the record lacks one")
 }
 
 // stopCodespace: `xynolog stop` for a codespace stack. Stop halts billing

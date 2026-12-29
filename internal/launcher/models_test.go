@@ -8,8 +8,7 @@ import (
 
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/bus"
-
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 // Ollama reports an untagged model as ":latest". A config naming it without
@@ -71,7 +70,7 @@ func TestEngineModelsAreSortedAndDeduped(t *testing.T) {
 	// this stack performs inference with, whoever serves them — each under the
 	// provider its engine names.
 	st.Inference.Spec.Engines.Jobs.Yield.Resource = &api.Engine{Provider: api.InferenceProviderAnthropic, Model: "claude-sonnet-4-5"}
-	got := engineModels(st)
+	got := engineModels(usedEngines(st, []workerDefinition{localDefinition(st)}))
 	want := []servedModel{
 		{Model: "claude-sonnet-4-5", Provider: "anthropic"},
 		{Model: "gemma4:26b", Provider: "ollama"},
@@ -121,12 +120,12 @@ func TestWriteVettedStackRefusesUnstartable(t *testing.T) {
 	}
 	// A knowledge base with no KnowledgeIndex.
 	bad := generated()
-	delete(bad, stack.KnowledgeIndexFile)
+	delete(bad, servicetables.ArchivistLayout.Stack.KnowledgeIndex)
 	if writeVettedStack(u, root, bad) {
-		t.Fatalf("documents with no %s passed the vet", stack.KnowledgeIndexFile)
+		t.Fatalf("documents with no %s passed the vet", servicetables.ArchivistLayout.Stack.KnowledgeIndex)
 	}
-	if _, err := os.Stat(filepath.Join(root, stack.Dir)); !os.IsNotExist(err) {
-		t.Errorf("the refusal left %s behind: %v", stack.Dir, err)
+	if _, err := os.Stat(filepath.Join(root, servicetables.ArchivistLayout.Stack.Directory)); !os.IsNotExist(err) {
+		t.Errorf("the refusal left %s behind: %v", servicetables.ArchivistLayout.Stack.Directory, err)
 	}
 
 	// And the generator's real output passes — the same gate, both verdicts.
@@ -135,7 +134,7 @@ func TestWriteVettedStackRefusesUnstartable(t *testing.T) {
 		t.Fatal("the generator's own output failed the vet")
 	}
 	for path := range good {
-		if _, err := os.Stat(filepath.Join(root, stack.Dir, path)); err != nil {
+		if _, err := os.Stat(filepath.Join(root, path)); err != nil {
 			t.Errorf("vetted document not placed: %v", err)
 		}
 	}

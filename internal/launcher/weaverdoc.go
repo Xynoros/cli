@@ -30,7 +30,7 @@ const weaverDocumentTarget = "/etc/xynolog/weaver.json"
 
 // cursorsPath: where a follower of the record — the Weaver, the Smelter —
 // keeps its cursors, in its container's own temporary directory. ONE decider
-// for both documents. Never under the knowledge base's .xynolog (ruled
+// for both documents. Never under the knowledge base's own folder (ruled
 // 2026-10-21): a cursor is never a correctness input, so losing the file,
 // as every `xynolog start` does when it makes the container again, costs
 // time and never correctness. The service mounts no state for it.

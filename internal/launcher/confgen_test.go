@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetexts"
 
 	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/cli/internal/launcher/stack"
@@ -68,7 +69,7 @@ func TestGeneratedRefinementExampleNamesAJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(files[filepath.Join(stack.InferenceDir, "anthropic.yaml")])
+	text := string(files[servicetexts.ArchivistLayoutStackInference("anthropic")])
 	inference, err := stack.Parse[api.Inference]("anthropic.yaml", "Inference", []byte(text))
 	if err != nil {
 		t.Fatalf("the example breaks the document: %v", err)
@@ -130,7 +131,7 @@ func TestInitRecordsTheConfigItWroteAsTheRootsPreference(t *testing.T) {
 	if pref == "" {
 		t.Fatal("init recorded no config preference, so `xynolog start` falls through to its hardcoded default — which no born KB has a document for")
 	}
-	if _, err := os.Stat(filepath.Join(root, stack.InferencePath(pref))); err != nil {
+	if _, err := os.Stat(filepath.Join(root, servicetexts.ArchivistLayoutStackInference(pref))); err != nil {
 		t.Errorf("init recorded %q as this root's config, but wrote no such Inference document: %v", pref, err)
 	}
 }
@@ -169,7 +170,7 @@ func TestBareInitProducesAStartableKB(t *testing.T) {
 	if st.KnowledgeIndex.Spec.Vectors.Shared == nil {
 		t.Fatal("init wrote a knowledge base that does not name the shared vector store")
 	}
-	if _, err := derivePlan(st, &issuerDocument{spec: catalogIssuer().Spec}, &vectorStoreDocument{spec: catalogVectorStore().Spec}, fixtureKB(t).key(), 0); err != nil {
+	if _, err := derivePlan(st, &issuerDocument{spec: catalogIssuer().Spec}, &vectorStoreDocument{spec: catalogVectorStore().Spec}, fixtureKB(t).key(), 0, []workerDefinition{localDefinition(st)}); err != nil {
 		t.Fatalf("a start cannot plan the documents init wrote: %v", err)
 	}
 	providers := st.Inference.Spec.Providers

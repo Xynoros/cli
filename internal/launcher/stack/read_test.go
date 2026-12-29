@@ -12,6 +12,8 @@ import (
 	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/schematexts"
+	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynolog/sdk/go/servicetexts"
 
 	"go.yaml.in/yaml/v3"
 )
@@ -205,7 +207,7 @@ spec:
     resources: { limits: { memory: 2G } }
 `
 	index := documentOf(t, stackCase{
-		Base: "internal/launcher/testdata/kb/.xynolog/stack/index.yaml",
+		Base: "internal/launcher/testdata/kb/" + servicetables.ArchivistLayout.Stack.KnowledgeIndex,
 		Patch: map[string]any{"spec": map[string]any{"vectors": map[string]any{
 			"image":     nil,
 			"resources": nil,
@@ -240,7 +242,7 @@ spec:
 func TestARefusalDoesNotRepeatTheValueRefused(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "index.yaml")
 	document := documentOf(t, stackCase{
-		Base: "internal/launcher/testdata/kb/.xynolog/stack/index.yaml",
+		Base: "internal/launcher/testdata/kb/" + servicetables.ArchivistLayout.Stack.KnowledgeIndex,
 		Patch: map[string]any{"spec": map[string]any{"graph": map[string]any{
 			"image":     nil,
 			"resources": nil,
@@ -269,17 +271,16 @@ func TestARefusalDoesNotRepeatTheValueRefused(t *testing.T) {
 // Each document of the fixture knowledge base reads into its type, and a
 // refused one is refused with its file and kind.
 func TestTheFixtureDocumentsReadIntoTheirTypes(t *testing.T) {
-	xynolog := fixturePath("internal/launcher/testdata/kb/.xynolog")
-	stack := filepath.Join(xynolog, "stack")
+	committed := func(path string) string { return fixturePath("internal/launcher/testdata/kb/" + path) }
 
-	kb, err := Read[api.StackKnowledgeBase](filepath.Join(stack, "knowledge-base.yaml"), "KnowledgeBase")
+	kb, err := Read[api.StackKnowledgeBase](committed(servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if kb.Spec.Gateway.Port != 4000 || kb.Spec.Issuer.Shared == nil || kb.Spec.Issuer.Shared.AccessTokenLifespan != 300 || kb.Spec.Messaging.Image == nil {
 		t.Errorf("the KnowledgeBase did not read into its type: %+v", kb.Spec)
 	}
-	index, err := Read[api.KnowledgeIndex](filepath.Join(stack, "index.yaml"), "KnowledgeIndex")
+	index, err := Read[api.KnowledgeIndex](committed(servicetables.ArchivistLayout.Stack.KnowledgeIndex), "KnowledgeIndex")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +294,7 @@ func TestTheFixtureDocumentsReadIntoTheirTypes(t *testing.T) {
 	if issuer.Spec.Port != 8080 || issuer.Spec.Database.Image == nil || issuer.Spec.Database.Port == nil || *issuer.Spec.Database.Port != 5432 {
 		t.Errorf("the Issuer did not read into its type: %+v", issuer.Spec)
 	}
-	inference, err := Read[api.Inference](filepath.Join(stack, "inference", "anthropic.yaml"), "Inference")
+	inference, err := Read[api.Inference](committed(servicetexts.ArchivistLayoutStackInference("anthropic")), "Inference")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -301,7 +302,7 @@ func TestTheFixtureDocumentsReadIntoTheirTypes(t *testing.T) {
 	if !named || anthropic.ApiKey == nil || anthropic.ApiKey.FromEnv != "ANTHROPIC_API_KEY" || inference.Spec.Engines.Jobs.Yield == nil {
 		t.Errorf("the Inference did not read into its type: %+v", inference.Spec)
 	}
-	project, err := Read[api.ProjectConfig](filepath.Join(xynolog, "config.yaml"), "ProjectConfig")
+	project, err := Read[api.ProjectConfig](committed(servicetables.ArchivistLayout.ProjectFile), "ProjectConfig")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +310,7 @@ func TestTheFixtureDocumentsReadIntoTheirTypes(t *testing.T) {
 		t.Errorf("the project file did not read into its type: %+v", project)
 	}
 
-	_, err = Read[api.WorkerPool](filepath.Join(stack, "index.yaml"), "WorkerPool")
+	_, err = Read[api.WorkerPool](committed(servicetables.ArchivistLayout.Stack.KnowledgeIndex), "WorkerPool")
 	var refused *Refused
 	if !errors.As(err, &refused) || refused.Kind != "WorkerPool" || len(refused.Refusals) == 0 {
 		t.Fatalf("a KnowledgeIndex read as a WorkerPool must be refused, and was: %v", err)

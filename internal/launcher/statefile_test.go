@@ -54,7 +54,7 @@ func TestARecordOfAContainerAnotherVersionStartedIsKept(t *testing.T) {
 	p := recordPath(t)
 	body := `{"schema":3,"stacks":{},"shared":{` +
 		`"xynolog-browser":{"container":"xynolog-browser","id":"bid","endpoint":"http://localhost:3000"},` +
-		`"xynolog-worker":{"container":"xynolog-worker","id":"wid"}}}`
+		`"xynolog-worker-local":{"container":"xynolog-worker-local","id":"wid"}}}`
 	if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -68,8 +68,8 @@ func TestARecordOfAContainerAnotherVersionStartedIsKept(t *testing.T) {
 	if got := unplacedShared(ss); !slices.Equal(got, []string{"xynolog-browser"}) {
 		t.Errorf("the containers no role runs in are %v, want xynolog-browser alone", got)
 	}
-	ours := sharedContainers(&StackSet{})
-	if got, want := sharedContainers(ss), append(ours, "xynolog-browser"); !slices.Equal(got, want) {
+	ours := sharedContainers(&StackSet{}, nil)
+	if got, want := sharedContainers(ss, nil), slices.Concat([]string{"xynolog-worker-local"}, ours, []string{"xynolog-browser"}); !slices.Equal(got, want) {
 		t.Errorf("the shared containers are %v, want %v", got, want)
 	}
 }

@@ -97,7 +97,7 @@ func TestMCPAListSendsTheOffsetStated(t *testing.T) {
 // each entry of it is: an annotation or a conversation.
 func TestMCPARelationsPageIsTheOneStated(t *testing.T) {
 	cs, fake, gateway := mcpFixture(t)
-	gateway.documents["/resources/res-1/jsonld"] = `{"resource":{"@context":"https://schema.org/","@id":"res-1","name":"Cited","representations":[]},"annotations":[]}`
+	gateway.documents["/resources/res-1"] = `{"resource":{"@context":"https://schema.org/","@id":"res-1","name":"Cited","representations":[]},"annotations":[]}`
 	asked := bus.GatherReferencedByRequested.Request().Channel()
 	const referring = `[{"kind":"annotation","id":"ann-9","resourceName":"Citing","target":{"source":"res-9","selector":{"exact":"as it says"}}},` +
 		`{"kind":"conversation","conversationId":"c-1","title":"What it says"}]`

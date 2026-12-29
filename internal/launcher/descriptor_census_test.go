@@ -46,7 +46,7 @@ func TestEveryImageTheLauncherNamesIsPinnedByDigest(t *testing.T) {
 // process.
 func TestAStacksSweepCoversEveryContainerItRuns(t *testing.T) {
 	shared := map[string]string{
-		"worker":         "the shared worker: kept or replaced by flowWorker, and stopped before the last stack by stopSharedServices, from its own record, since it serves every KB on its list",
+		"worker":         "the machine's workers: each kept or replaced by flowWorker, and stopped before the last stack by stopSharedServices, from its own record, since it serves every KB on its list",
 		"identity":       "the shared Keycloak: kept or replaced by flowIssuerServer, and stopped after the last stack, from its own record, since every KB's realm is in it",
 		"identity-store": "the shared issuer's PostgreSQL: kept or replaced by flowIssuerStore, and stopped after the last stack, from its own record, since every KB's realm is kept in it",
 		"inference":      "the shared Ollama: kept or replaced in the Ollama section, where a host instance may make the container unnecessary, and stopped after the last stack, from its own record",

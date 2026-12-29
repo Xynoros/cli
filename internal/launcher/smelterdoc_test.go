@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/servicetables"
 
 	"github.com/xynolog/cli/internal/launcher/stack"
 )
@@ -221,7 +222,7 @@ func TestSmelterDocumentIsWhereTheImageLooks(t *testing.T) {
 	if want := "/stage/" + smelterDocumentFile + ":" + smelterDocumentTarget + ":ro"; !strings.Contains(args, want) {
 		t.Errorf("the Smelter's document is not mounted onto %s:\n%s", smelterDocumentTarget, args)
 	}
-	for _, unread := range []string{"GATEWAY_HOST", "QDRANT_HOST", "OLLAMA_HOST", "KEYCLOAK_HOST", stack.Dir} {
+	for _, unread := range []string{"GATEWAY_HOST", "QDRANT_HOST", "OLLAMA_HOST", "KEYCLOAK_HOST", servicetables.ArchivistLayout.Stack.Directory} {
 		if strings.Contains(args, unread) {
 			t.Errorf("the Smelter is handed %s, which it does not read:\n%s", unread, args)
 		}

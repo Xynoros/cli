@@ -73,7 +73,7 @@ type StackState struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 	Runtime   string    `json:"runtime"`
 	KBRoot    string    `json:"kbRoot,omitempty"`
-	KBDid     api.KbDid `json:"kbDid,omitzero"` // did:web from .xynolog/config.yaml
+	KBDid     api.KbDid `json:"kbDid,omitzero"` // did:web from the project file
 	Config    string    `json:"config,omitempty"`
 	HostAddr  string    `json:"hostAddr,omitempty"`
 	// LanAddr: this Mac's address on the network, when the stack was started
@@ -150,7 +150,7 @@ type StackSet struct {
 	Launcher  string                 `json:"launcherVersion"`
 	Stacks    map[string]*StackState `json:"stacks"`
 	// Shared: the containers the launcher runs for every knowledge base here rather than
-	// for one stack, by container name: the worker, the issuer (Keycloak and
+	// for one stack, by container name: each worker, the issuer (Keycloak and
 	// its PostgreSQL), the shared Ollama, and the telemetry (the collector,
 	// Jaeger and Prometheus). Each serves every KB here, a start keeps a
 	// current one, and only the last stack's stop or a stop of its own role

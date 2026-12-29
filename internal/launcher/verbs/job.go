@@ -529,7 +529,7 @@ func (d delegation) endFail(u *launcher.UI, done api.JobComplete, err error) int
 
 // declineText renders a decline reason as English terminal copy — the sibling
 // of progressText below, and for the same reason: the wire carries a CODE, and
-// each client owns its words. react-ui translates these five reasons into 29
+// each client owns its words. react-ui translates these reasons into 29
 // locales; a terminal is English-only by design, which is exactly why the
 // gateway must not compose the sentence for both.
 //
@@ -546,6 +546,8 @@ func declineText(reason api.JobDeclinedReason) string {
 		return "this PDF could not be read — the file may be damaged"
 	case "too-large":
 		return "this document is too large to extract text from"
+	case "language-not-taken":
+		return "this PDF is a scan in a language whose text cannot be recognized, so there was nothing to annotate"
 	case "empty":
 		return "this document has no text to annotate"
 	}

@@ -17,7 +17,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynolog/sdk/go/servicetables"
 )
 
 const defaultTemplateRepo = "https://github.com/xynolog/kb-template"
@@ -46,13 +46,13 @@ func materializeTemplate(u *UI, src, ref string) (dir string, cleanup func(), ok
 	return tmp, func() { _ = os.RemoveAll(tmp) }, true
 }
 
-// copyTemplateStack vets and copies the template's .xynolog/stack: the three
-// documents a knowledge base shares and each Inference document beside them,
-// vetted together before any is written (writeVettedStack).
+// copyTemplateStack vets and copies the template's stack: the documents a
+// knowledge base shares and each Inference document beside them, vetted
+// together before any is written (writeVettedStack).
 func copyTemplateStack(u *UI, root, tplDir string) bool {
-	src := filepath.Join(tplDir, stack.Dir)
+	src := filepath.Join(tplDir, servicetables.ArchivistLayout.Stack.Directory)
 	if _, err := os.Stat(src); err != nil {
-		u.Fail("The template has no %s: %v", stack.Dir, err)
+		u.Fail("The template has no %s: %v", servicetables.ArchivistLayout.Stack.Directory, err)
 		return false
 	}
 	files := map[string][]byte{}
@@ -68,7 +68,7 @@ func copyTemplateStack(u *UI, root, tplDir string) bool {
 		if d.IsDir() || !strings.HasSuffix(d.Name(), ".yaml") {
 			return nil
 		}
-		rel, err := filepath.Rel(src, p)
+		rel, err := filepath.Rel(tplDir, p)
 		if err != nil {
 			return err
 		}
@@ -76,7 +76,7 @@ func copyTemplateStack(u *UI, root, tplDir string) bool {
 		if err != nil {
 			return fmt.Errorf("reading template document %s: %v", rel, err)
 		}
-		files[rel] = b
+		files[filepath.ToSlash(rel)] = b
 		return nil
 	})
 	if err != nil {
@@ -84,7 +84,7 @@ func copyTemplateStack(u *UI, root, tplDir string) bool {
 		return false
 	}
 	if len(files) == 0 {
-		u.Fail("The template carried no documents in %s.", stack.Dir)
+		u.Fail("The template carried no documents in %s.", servicetables.ArchivistLayout.Stack.Directory)
 		return false
 	}
 	return writeVettedStack(u, root, files)
