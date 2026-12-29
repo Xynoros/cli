@@ -318,15 +318,6 @@ func (u *UI) EchoCmd(name string, args ...string) {
 
 // --- Subprocess helpers ---
 
-// runPassthrough runs a command with stdout shown and stderr discarded,
-// ignoring failure — the `cmd 2>/dev/null || true` shape used for
-// idempotent stop/rm.
-func runPassthrough(name string, args ...string) {
-	cmd := exec.Command(name, args...)
-	cmd.Stdout, cmd.Stderr = os.Stdout, io.Discard
-	_ = cmd.Run()
-}
-
 // runSilent runs a command with all output discarded, returning its error —
 // the probe shape (`cmd > /dev/null 2>&1`).
 func runSilent(name string, args ...string) error {

@@ -16,6 +16,26 @@ import (
 	xynolog "github.com/xynolog/sdk/go"
 )
 
+// liveKeycloak: the Keycloak a live test runs against, and its admin's
+// password. scripts/test-keycloak-live.sh, which CI runs, starts one and runs
+// the tests whose names end in Live, so a live test named otherwise is refused:
+// nothing would run it.
+func liveKeycloak(t *testing.T) (base, password string) {
+	t.Helper()
+	if !strings.HasSuffix(t.Name(), "Live") {
+		t.Fatalf("%s asks for a real Keycloak, so its name must end in Live, by which scripts/test-keycloak-live.sh finds it", t.Name())
+	}
+	base = strings.TrimSuffix(os.Getenv("XYNOLOG_LIVE_KEYCLOAK"), "/")
+	if base == "" {
+		t.Skip("XYNOLOG_LIVE_KEYCLOAK names no Keycloak; scripts/test-keycloak-live.sh starts one and runs this")
+	}
+	password = os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD")
+	if password == "" {
+		t.Fatalf("XYNOLOG_LIVE_KEYCLOAK names %s, and KC_BOOTSTRAP_ADMIN_PASSWORD is not set", base)
+	}
+	return base, password
+}
+
 // Live reconciliation against a REAL Keycloak, in a throwaway realm.
 //
 // The stub tests pin the launcher's reading; this one pins Keycloak's. What a
@@ -28,24 +48,9 @@ import (
 // `realm_access.roles` fails every service-to-service call while the realm
 // looks correct in the console.
 //
-// It is skipped unless XYNOLOG_LIVE_KEYCLOAK names a Keycloak's base URL. Run
-// it, with the other live tests, against one started for them from the image
-// the launcher runs (internal/launcher/scripts/keycloak-image.sh), with an
-// admin password of its own:
-//
-//	docker run --rm --name live-keycloak -p 18080:8080 -e KC_BOOTSTRAP_ADMIN_USERNAME=admin \
-//	  -e KC_BOOTSTRAP_ADMIN_PASSWORD=throwaway "$(internal/launcher/scripts/keycloak-image.sh)" start-dev
-//	XYNOLOG_LIVE_KEYCLOAK=http://localhost:18080 KC_BOOTSTRAP_ADMIN_PASSWORD=throwaway \
-//	  go test ./internal/launcher -run 'Live$' -v
-//
 // It creates its own realm and deletes it.
 func TestIdentitySyncLive(t *testing.T) {
-	base := os.Getenv("XYNOLOG_LIVE_KEYCLOAK")
-	pw := os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD")
-	if base == "" || pw == "" {
-		t.Skip("set XYNOLOG_LIVE_KEYCLOAK and KC_BOOTSTRAP_ADMIN_PASSWORD to run")
-	}
-	base = strings.TrimSuffix(base, "/")
+	base, pw := liveKeycloak(t)
 	const realm = "xynolog-synctest"
 	const audience = "did:web:example.test:synctest"
 
@@ -148,12 +153,7 @@ func TestIdentitySyncLive(t *testing.T) {
 // what it must, whichever mapper said otherwise; and whether the account is the
 // one it was, since the record names a worker by its subject.
 func TestAStartBringsAnOlderRealmUpToDateLive(t *testing.T) {
-	base := os.Getenv("XYNOLOG_LIVE_KEYCLOAK")
-	pw := os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD")
-	if base == "" || pw == "" {
-		t.Skip("set XYNOLOG_LIVE_KEYCLOAK and KC_BOOTSTRAP_ADMIN_PASSWORD to run")
-	}
-	base = strings.TrimSuffix(base, "/")
+	base, pw := liveKeycloak(t)
 	const realm = "xynolog-oldertest"
 	const audience = "did:web:example.test:oldertest"
 	const services = `["xynolog-service"]`
@@ -248,12 +248,7 @@ func TestAStartBringsAnOlderRealmUpToDateLive(t *testing.T) {
 // knows its past work. Another worker's account is untouched by it, one that
 // another machine's key opens is not taken, and no worker is among the people.
 func TestAWorkerSwitchedOffIsLockedLive(t *testing.T) {
-	base := os.Getenv("XYNOLOG_LIVE_KEYCLOAK")
-	pw := os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD")
-	if base == "" || pw == "" {
-		t.Skip("set XYNOLOG_LIVE_KEYCLOAK and KC_BOOTSTRAP_ADMIN_PASSWORD to run")
-	}
-	base = strings.TrimSuffix(base, "/")
+	base, pw := liveKeycloak(t)
 	const realm = "xynolog-locktest"
 	const audience = "did:web:example.test:locktest"
 

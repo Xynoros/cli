@@ -3,9 +3,7 @@ package launcher
 import (
 	"encoding/json"
 	"net/http"
-	"os"
 	"reflect"
-	"strings"
 	"testing"
 
 	xynolog "github.com/xynolog/sdk/go"
@@ -19,16 +17,8 @@ import (
 // worker's key and the declarative user profile — and whether the realm it
 // makes is one the start's own preflight admits, and whether the clean's
 // delete removes it.
-//
-// Skipped unless XYNOLOG_LIVE_KEYCLOAK names a Keycloak; run it as
-// TestIdentitySyncLive's comment says.
 func TestStartCreatesTheRealmLive(t *testing.T) {
-	base := os.Getenv("XYNOLOG_LIVE_KEYCLOAK")
-	pw := os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD")
-	if base == "" || pw == "" {
-		t.Skip("set XYNOLOG_LIVE_KEYCLOAK and KC_BOOTSTRAP_ADMIN_PASSWORD to run")
-	}
-	base = strings.TrimSuffix(base, "/")
+	base, pw := liveKeycloak(t)
 	const realm = "example.test-realmtest"
 	const audience = "did:web:example.test:realmtest"
 

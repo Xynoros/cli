@@ -1,8 +1,9 @@
 name: CI
 
 # Every pull request, merge queue entry and push: the checks (vet for each
-# release platform, the build); internal/... on macOS, Linux and Windows; and
-# cmd/xynolog's scenarios on Linux, split by test name across three runners.
+# release platform, the build); internal/... on macOS, Linux and Windows;
+# cmd/xynolog's scenarios on Linux, split by test name across three runners; and
+# the launcher's live tests against a real Keycloak.
 # The whole suite on all three systems, with coverage, runs nightly when main
 # has moved since the last full run, or by dispatch.
 on:
@@ -158,6 +159,25 @@ jobs:
           echo "$(printf '%s\n' "$tests" | wc -l) tests; this shard runs $(printf '%s' "$mine" | tr '|' '\n' | wc -l)"
           go test -timeout 30m -run "^($mine)\$" ./cmd/xynolog
 
+  # The launcher's live tests, against the Keycloak the launcher runs
+  # (scripts/test-keycloak-live.sh). A live test that is skipped fails it.
+  keycloak:
+    name: Live Keycloak tests
+    needs: sdk
+    if: ${{ !cancelled() && needs.sdk.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          submodules: true
+      - uses: ./.github/actions/sdk-go-proxy
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: bash scripts/test-keycloak-live.sh
+
   test:
     needs: sdk
     if: ${{ !cancelled() && needs.sdk.result == 'success' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
@@ -231,7 +251,7 @@ jobs:
   gate:
     name: CI Gate
     if: always()
-    needs: [dco, labels, nightly-due, sdk, checks, unit, scenarios, test, advisories]
+    needs: [dco, labels, nightly-due, sdk, checks, unit, scenarios, keycloak, test, advisories]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1

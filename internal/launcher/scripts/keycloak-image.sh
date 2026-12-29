@@ -5,8 +5,7 @@
 #
 # A realm is verified against the Keycloak an operator gets. The launcher's
 # descriptor names that Keycloak once, so whatever starts one for a test asks
-# here: the "Launcher Tests (Go, Keycloak)" job of ci.yml, and a developer who
-# starts a container for the launcher's live tests.
+# here: scripts/test-keycloak-live.sh, which CI and a developer run.
 #
 # With no such row it prints nothing and fails, so a check that cannot name
 # its issuer stops. It is plain sh: an image with no bash can run it.

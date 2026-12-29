@@ -4,9 +4,7 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"net/http"
-	"os"
 	"slices"
-	"strings"
 	"testing"
 
 	xynolog "github.com/xynolog/sdk/go"
@@ -22,18 +20,10 @@ import (
 // which the gateway names the worker by — the same; and whether a revoke
 // refuses the next sign-in.
 //
-// Skipped unless XYNOLOG_LIVE_KEYCLOAK names a Keycloak; run it as
-// TestIdentitySyncLive's comment says.
-//
 // It creates its own realm and deletes it, so no knowledge base's realm is
 // touched.
 func TestWorkerGrantLive(t *testing.T) {
-	base := os.Getenv("XYNOLOG_LIVE_KEYCLOAK")
-	pw := os.Getenv("KC_BOOTSTRAP_ADMIN_PASSWORD")
-	if base == "" || pw == "" {
-		t.Skip("set XYNOLOG_LIVE_KEYCLOAK and KC_BOOTSTRAP_ADMIN_PASSWORD to run")
-	}
-	base = strings.TrimSuffix(base, "/")
+	base, pw := liveKeycloak(t)
 	const realm = "xynolog-granttest"
 	const audience = "did:web:example.test:granttest"
 	const label = "granttest"
