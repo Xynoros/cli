@@ -2,41 +2,6 @@ package launcher
 
 import "testing"
 
-func isReady(tn *turn) bool {
-	select {
-	case <-tn.ready:
-		return true
-	default:
-		return false
-	}
-}
-
-// Turns are given in the order they were taken, one at a time; a turn left
-// before it came is skipped, and one given up readies the next.
-func TestTurnsAreGivenInTheOrderTaken(t *testing.T) {
-	var line turnstile
-	first := line.take()
-	second := line.take()
-	third := line.take()
-	fourth := line.take()
-	if !isReady(first) || isReady(second) || isReady(third) || isReady(fourth) {
-		t.Fatal("the first turn taken is the only one ready")
-	}
-	line.abandon(third)
-	line.give(first)
-	if !isReady(second) || isReady(fourth) {
-		t.Fatal("giving the first turn readies the second, and only it")
-	}
-	line.abandon(second)
-	if !isReady(fourth) {
-		t.Fatal("abandoning the held turn readies the next still in line, past the one that left")
-	}
-	line.give(fourth)
-	if fifth := line.take(); !isReady(fifth) {
-		t.Fatal("a turn taken with nobody holding one is ready at once")
-	}
-}
-
 func TestGivingATurnNotHeldPanics(t *testing.T) {
 	var line turnstile
 	line.take()

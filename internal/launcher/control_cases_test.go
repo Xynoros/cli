@@ -13,6 +13,7 @@ import (
 	"github.com/xynoros/cli/internal/launcher/harness"
 
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynolog/sdk/go/control"
 )
 
 // lockedBuffer: a bytes.Buffer the server's goroutines write to at once.
@@ -37,10 +38,9 @@ func (l *lockedBuffer) lines() []string {
 	return strings.Split(text, "\n")
 }
 
-// codecServer: a control server whose answers go to a buffer. Its operation
-// handlers are inert: this table tests request validation and response framing,
-// not the machine state or side effects of each command.
-func codecServer(t *testing.T) (*controlServer, *lockedBuffer) {
+// codecServer: a control server of operations whose answers go to a buffer,
+// and which captures nothing that is printed.
+func codecServer(t *testing.T, operations map[string]controlHandler) (*controlServer, *lockedBuffer) {
 	t.Helper()
 	schemas, err := compileControlSchemas()
 	if err != nil {
@@ -51,45 +51,50 @@ func codecServer(t *testing.T) (*controlServer, *lockedBuffer) {
 		t.Fatal(err)
 	}
 	protocol := &lockedBuffer{}
-	return &controlServer{protocol: protocol, diag: &lockedBuffer{}, schemas: schemas, home: home,
-		inFlight: map[string]*controlRequest{}, drained: map[string]chan struct{}{}}, protocol
+	return newControlServer(protocol, &lockedBuffer{}, schemas, home, operations, func() {}), protocol
 }
 
-// validationServer: codecServer with harmless, schema-valid answers in place
-// of command handlers. Request cases assert the protocol envelope, not command
-// behavior or machine state.
-func validationServer(t *testing.T) (*controlServer, *lockedBuffer) {
-	t.Helper()
-	s, protocol := codecServer(t)
-	s.drainOutput = func() {}
-	s.handlerFor = func(method string) controlHandler {
-		return func(*controlRequest, *UI) (any, *controlFailure) {
-			switch method {
-			case "launcher.about":
-				return api.AboutResult{Development: true, ApiVersions: []string{string(api.ApiVersionControlXynologOrgV1alpha1)}, ImageRegistry: imageRegistry}, nil
-			case "identity.useradd":
-				return api.IdentityUseraddResult{Email: "person@example.com", Identity: "did:web:example.com:users:1", Created: true}, nil
-			case "identity.users.list":
-				return api.IdentityUsersListResult{Users: []api.IdentityUser{}}, nil
-			case "identity.workers.list", "identity.workers.revoke":
-				return api.IdentityWorkersListResult{Workers: []api.IdentityWorker{}}, nil
-			case "identity.workers.grant":
-				return api.IdentityWorkersGrantResult{Worker: api.IdentityWorker{Name: "alice", Identity: "did:web:example.com:agents:1", Enabled: true},
-					Created: true, Did: kbDid("did:web:example.com"), Gateway: "https://example.com", ClientId: "xynolog-worker-alice"}, nil
-			case "workers.list", "workers.remove":
-				return api.WorkersListResult{Workers: []api.MachineWorker{}}, nil
-			case "workers.add", "workers.give", "workers.withdraw":
-				return api.MachineWorker{Name: "cloud", DefinedBy: api.MachineWorkerDefinedByMachine, KnowledgeBases: []api.WorkerKnowledgeBase{}}, nil
-			case "stack.stop":
-				return api.StackStopResult{DryRun: true}, nil
-			case "runtimes.status":
-				return api.RuntimesStatusResult{Runtimes: []api.RuntimeState{}}, nil
-			default:
-				return map[string]any{}, nil
-			}
-		}
+// resultOfMethod: a result that method's schema admits. The case tables are of
+// what is sent around an operation, and not of what a command does.
+func resultOfMethod(method string) any {
+	switch method {
+	case "launcher.about":
+		return api.AboutResult{Development: true, ApiVersions: []string{string(api.ApiVersionControlXynologOrgV1alpha1)}, ImageRegistry: imageRegistry}
+	case "identity.useradd":
+		return api.IdentityUseraddResult{Email: "person@example.com", Identity: "did:web:example.com:users:1", Created: true}
+	case "identity.users.list":
+		return api.IdentityUsersListResult{Users: []api.IdentityUser{}}
+	case "identity.workers.list", "identity.workers.revoke":
+		return api.IdentityWorkersListResult{Workers: []api.IdentityWorker{}}
+	case "identity.workers.grant":
+		return api.IdentityWorkersGrantResult{Worker: api.IdentityWorker{Name: "alice", Identity: "did:web:example.com:agents:1", Enabled: true},
+			Created: true, Did: kbDid("did:web:example.com"), Gateway: "https://example.com", ClientId: "xynolog-worker-alice"}
+	case "workers.list", "workers.remove":
+		return api.WorkersListResult{Workers: []api.MachineWorker{}}
+	case "workers.add", "workers.give", "workers.withdraw":
+		return api.MachineWorker{Name: "cloud", DefinedBy: api.MachineWorkerDefinedByMachine, KnowledgeBases: []api.WorkerKnowledgeBase{}}
+	case "roots.list":
+		return api.RootsListResult{Roots: []api.Root{}}
+	case "stack.stop":
+		return api.StackStopResult{DryRun: true}
+	case "runtimes.status":
+		return api.RuntimesStatusResult{Runtimes: []api.RuntimeState{}}
+	case "logs.follow":
+		return api.LogsFollowResult{Services: []api.ServiceRole{}}
+	case "service.signal":
+		return api.ServiceSignalResult{Delivered: true}
+	default:
+		return map[string]any{}
 	}
-	return s, protocol
+}
+
+// standIns: operation in place of what each method does.
+func standIns(operation controlHandler) map[string]controlHandler {
+	operations := map[string]controlHandler{}
+	for _, m := range control.Methods {
+		operations[m.Name] = operation
+	}
+	return operations
 }
 
 type requestCase struct {
@@ -105,6 +110,8 @@ type requestCase struct {
 				Retryable bool                 `json:"retryable"`
 				Fields    []string             `json:"fields"`
 				Supported []string             `json:"supported"`
+				// MayStillRun: only a cancelled request's says it.
+				MayStillRun *bool `json:"mayStillRun"`
 			} `json:"data"`
 		} `json:"error"`
 	} `json:"answer"`
@@ -128,9 +135,11 @@ func TestControlRequestCases(t *testing.T) {
 	}
 	for _, c := range table.Cases {
 		t.Run(c.Name, func(t *testing.T) {
-			s, protocol := validationServer(t)
+			s, protocol := codecServer(t, standIns(func(req *controlRequest, _ *UI) (any, *controlFailure) {
+				return resultOfMethod(req.method.Name), nil
+			}))
 			s.receive([]byte(c.Line))
-			s.handlers.Wait()
+			s.running.Wait()
 			lines := protocol.lines()
 			if c.Answer == nil {
 				if len(lines) != 0 {
@@ -200,6 +209,9 @@ func TestControlRequestCases(t *testing.T) {
 			}
 			if !slices.Equal(supported, want.Data.Supported) {
 				t.Errorf("supported %v, want %v", supported, want.Data.Supported)
+			}
+			if !reflect.DeepEqual(data.MayStillRun, want.Data.MayStillRun) {
+				t.Errorf("mayStillRun %v, want %v", data.MayStillRun, want.Data.MayStillRun)
 			}
 		})
 	}
