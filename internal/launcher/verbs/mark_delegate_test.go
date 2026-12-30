@@ -17,10 +17,10 @@ import (
 	"strings"
 	"testing"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
-	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/bus"
+	launcher "github.com/xynoros/cli/internal/launcher"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 func specFile(t *testing.T, path ...string) []byte {

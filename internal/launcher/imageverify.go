@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher/provenance"
+	"github.com/xynoros/cli/internal/launcher/provenance"
 )
 
 // xynologRelease: the release that builds and attests every image of Xynolog's

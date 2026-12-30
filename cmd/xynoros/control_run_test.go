@@ -2,7 +2,7 @@ package main_test
 
 // The control API's runs (protocol/contract/LAUNCHER-CONTROL.md, "Runs",
 // R1–R8): service.run, service.signal and service.host, and the commands
-// xynolog run and xynolog signal, against the fake runtime's attached run
+// xynoros run and xynoros signal, against the fake runtime's attached run
 // (internal/launcher/fakert/runs.go).
 
 import (
@@ -52,11 +52,11 @@ func (c *controlClient) readUntil(what string, last func(controlMessage) bool) [
 			c.fail("no %s within two minutes; read: %s", what, describe(read))
 		case text, open := <-c.lines:
 			if !open {
-				c.fail("xynolog control ended before %s; read: %s", what, describe(read))
+				c.fail("xynoros control ended before %s; read: %s", what, describe(read))
 			}
 			var m controlMessage
 			if err := json.Unmarshal([]byte(text), &m); err != nil || m.JSONRPC != "2.0" {
-				c.fail("xynolog control wrote a line that is not a JSON-RPC message: %q", text)
+				c.fail("xynoros control wrote a line that is not a JSON-RPC message: %q", text)
 			}
 			read = append(read, m)
 			if last(m) {
@@ -294,7 +294,7 @@ func TestControlRunsAServiceUnsupervised(t *testing.T) {
 	}
 
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v", err)
+		t.Errorf("xynoros control ended with %v", err)
 	}
 }
 
@@ -342,7 +342,7 @@ func TestControlRunRefusesAnInstanceInUse(t *testing.T) {
 	}
 
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v", err)
+		t.Errorf("xynoros control ended with %v", err)
 	}
 }
 
@@ -360,7 +360,7 @@ func TestControlSignalOfAnExitedInstanceIsNotDelivered(t *testing.T) {
 		t.Errorf("an exited instance was sent a signal:\n%s", s.argv(t))
 	}
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v", err)
+		t.Errorf("xynoros control ended with %v", err)
 	}
 }
 
@@ -394,7 +394,7 @@ func TestControlTermOfAnInstanceThatOutlivesItKills(t *testing.T) {
 		}
 	}
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v", err)
+		t.Errorf("xynoros control ended with %v", err)
 	}
 }
 
@@ -425,10 +425,10 @@ func TestControlCancelledRunTermsItsInstance(t *testing.T) {
 		t.Errorf("a run in flight at shutdown answered %s, want control.cancelled", describe(read))
 	}
 	for text := range c.lines {
-		t.Errorf("xynolog control wrote %q after its last answer", text)
+		t.Errorf("xynoros control wrote %q after its last answer", text)
 	}
 	if err := <-c.exited; err != nil {
-		t.Errorf("xynolog control ended with %v when its stdin closed, want exit 0", err)
+		t.Errorf("xynoros control ended with %v when its stdin closed, want exit 0", err)
 	}
 	if !strings.Contains(s.argv(t), "container kill --signal TERM xynolog-"+testKBKey+"-run-shutdown") {
 		t.Errorf("a run in flight when the server shut down was not termed:\n%s", s.argv(t))
@@ -518,9 +518,9 @@ func TestStopStopsRunInstancesBeforeTheStackTheyWorkAt(t *testing.T) {
 	}
 }
 
-// xynolog run is service.run as a command: the instance's lines are its own,
+// xynoros run is service.run as a command: the instance's lines are its own,
 // on their streams, and its exit is the command's; a variable named alone
-// takes the command's own, and never reaches argv. xynolog signal of a name
+// takes the command's own, and never reaches argv. xynoros signal of a name
 // with no run fails, saying so.
 func TestRunCommandIsTheInstance(t *testing.T) {
 	s := newScenario(t, "docker")
@@ -530,7 +530,7 @@ func TestRunCommandIsTheInstance(t *testing.T) {
 	stdout, stderr, code := s.run(t, "run", "smelter", "--root", s.kb, "--instance", "cli-1",
 		"--env", "SMELTER_TOKEN", "--arg", "--verbose", "--publish", "9124")
 	if code != 4 {
-		t.Errorf("xynolog run exited %d, want the instance's 4\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
+		t.Errorf("xynoros run exited %d, want the instance's 4\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	if !strings.Contains(stdout, "ready\n") || !strings.Contains(stderr, "warned\n") || strings.Contains(stdout, "warned") {
 		t.Errorf("the instance's lines are not the command's, on their streams\nstdout:\n%s\nstderr:\n%s", stdout, stderr)
@@ -550,7 +550,7 @@ func TestRunCommandIsTheInstance(t *testing.T) {
 
 	_, stderr, code = s.run(t, "signal", "ghost", "term", "--root", s.kb, "--runtime", "docker")
 	if code != 1 || !strings.Contains(stderr, "No run of ghost") {
-		t.Errorf("xynolog signal of no run exited %d:\n%s", code, stderr)
+		t.Errorf("xynoros signal of no run exited %d:\n%s", code, stderr)
 	}
 }
 
@@ -605,7 +605,7 @@ func TestControlRunThatNeverStartsSaysWhy(t *testing.T) {
 		}
 	}
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v", err)
+		t.Errorf("xynoros control ended with %v", err)
 	}
 }
 
@@ -626,7 +626,7 @@ func TestControlRunRefusesADocumentAnImageNamesNoPathFor(t *testing.T) {
 		t.Errorf("a refused run ran:\n%s", s.argv(t))
 	}
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v", err)
+		t.Errorf("xynoros control ended with %v", err)
 	}
 }
 
@@ -650,6 +650,6 @@ func TestControlRunCancelledBeforeItsInstanceStartsTermsIt(t *testing.T) {
 	waitForArgv(t, s, "container kill --signal TERM "+container)
 	waitForGone(t, runCtrFile(s, container))
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v", err)
+		t.Errorf("xynoros control ended with %v", err)
 	}
 }

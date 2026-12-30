@@ -1,6 +1,6 @@
 #!/bin/sh
 # ollama-model.sh — the model every check of an inference driver against a
-# real Ollama runs, printed: the one `xynolog init` binds when its caller
+# real Ollama runs, printed: the one `xynoros init` binds when its caller
 # names none, defaultOllamaModel in internal/launcher/initcmd.go, by its name
 # and tag.
 #

@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	"github.com/xynolog/sdk/go/servicetables"
 )

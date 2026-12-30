@@ -556,7 +556,7 @@ func TestPublicClientsRefuseWhenTheDeviceGrantIsDisabled(t *testing.T) {
 
 // A realm that pins loopback to one port predates RFC 8252 §7.3 being
 // honoured: an application listening on any other can sign nobody in there.
-// That warns, and the start goes on, since `xynolog login` signs a person in
+// That warns, and the start goes on, since `xynoros login` signs a person in
 // with no redirect. Such a realm accepts no callback, so nothing can be asked
 // of its implicit flow or of PKCE, and the finding says so: silence would read
 // as a pass.
@@ -572,7 +572,7 @@ func TestPublicClientsWarnOnARealmThatPinsTheLoopbackPort(t *testing.T) {
 			t.Errorf("the warning does not say %q: %q", want, f.reason)
 		}
 	}
-	for _, want := range append(loopbackRedirectUris(), "xynolog identity sync") {
+	for _, want := range append(loopbackRedirectUris(), "xynoros identity sync") {
 		if !strings.Contains(f.fix, want) {
 			t.Errorf("the fix does not name %q: %q", want, f.fix)
 		}

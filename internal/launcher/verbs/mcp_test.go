@@ -1,6 +1,6 @@
 package verbs
 
-// `xynolog mcp`'s tools, in process: the server `xynolog mcp` runs, reached
+// `xynoros mcp`'s tools, in process: the server `xynoros mcp` runs, reached
 // by an MCP client over the go-sdk's in-memory transports, its sessions the
 // launcher's (launcher.Sessions) over the fixture's sign-in, the bus a
 // FaultyTransport that logs what each call sent, the gateway a stub that says
@@ -18,7 +18,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/bus"
@@ -26,7 +26,7 @@ import (
 	"github.com/xynolog/sdk/go/xynologtest"
 )
 
-// mcpClient is an MCP client of `xynolog mcp`'s server, in process.
+// mcpClient is an MCP client of `xynoros mcp`'s server, in process.
 func mcpClient(t *testing.T) *mcp.ClientSession {
 	t.Helper()
 	return mcpClientWith(t, nil)

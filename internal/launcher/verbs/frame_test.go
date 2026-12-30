@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
-	"github.com/xynolog/cli/internal/launcher/harness"
+	launcher "github.com/xynoros/cli/internal/launcher"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
@@ -14,7 +14,7 @@ import (
 	"github.com/xynolog/sdk/go/xynologtest"
 )
 
-// `xynolog frame`, in process against the fake transport. These were
+// `xynoros frame`, in process against the fake transport. These were
 // black-box tests: build the binary, `start` a fake stack, `login`, then run
 // the verb against fakert's HTTP server — ~3 s each to observe two requests.
 // The verb's behaviour is entirely about WHAT it sends, WHEN it stops and
@@ -23,7 +23,7 @@ import (
 // What is deliberately NOT covered here, and stays end-to-end: that the built
 // binary speaks HTTP the gateway understands. One wire test per verb family
 // keeps that honest — see TestFrameAddsEachEntityTypeSeparately in
-// cmd/xynolog.
+// cmd/xynoros.
 
 // withFake wires a faulty transport plus the on-disk session state a verb
 // needs, and returns the transport and a restore func.
@@ -205,7 +205,7 @@ func TestFrameArgumentRefusals(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"nothing to add", nil, "Usage: xynolog frame"},
+		{"nothing to add", nil, "Usage: xynoros frame"},
 		{"bare positional", []string{"Person"}, "--entity-type"},
 	} {
 		t.Run(c.name, func(t *testing.T) {

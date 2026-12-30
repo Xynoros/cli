@@ -13,9 +13,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // servedAt: a knowledge base on a worker's list, at gateway, signed in at as
@@ -398,7 +398,7 @@ func TestEveryEntryAStartWritesIsOneAWorkerTakes(t *testing.T) {
 // and says whose it was. One that only reads it says so too, and changes
 // nothing.
 func TestACommandSaysWhoseEntryIsOutdated(t *testing.T) {
-	const said = "worker local — old.example:local goes unserved: what its last start kept for it is in a form this xynolog does not read"
+	const said = "worker local — old.example:local goes unserved: what its last start kept for it is in a form this xynoros does not read"
 	root := knownKB(t, "anthropic", true)
 	oneOutdated(t)
 	before, err := os.ReadFile(workerStatePath())

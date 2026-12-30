@@ -1,6 +1,6 @@
 package launcher
 
-// `xynolog import`, in process: an archive untarred into a new root, which is
+// `xynoros import`, in process: an archive untarred into a new root, which is
 // then registered.
 //
 // The first test is the round trip: an archive export writes restores through
@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	"github.com/xynolog/sdk/go/servicetables"
 )
@@ -59,7 +59,7 @@ func TestExportImportRoundTrips(t *testing.T) {
 	}
 }
 
-// The restored KB is registered, so `xynolog start --root` and `status` can
+// The restored KB is registered, so `xynoros start --root` and `status` can
 // see it without the operator re-registering by hand.
 func TestImportRegistersTheRestoredRoot(t *testing.T) {
 	harness.Home(t)

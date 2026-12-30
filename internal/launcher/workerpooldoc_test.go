@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli"
-	"github.com/xynolog/cli/internal/launcher/harness"
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli"
+	"github.com/xynoros/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // It is kept in the state home, in stack/, beside the record of what runs.
@@ -134,7 +134,7 @@ spec:
 	return path
 }
 
-// `xynolog settings worker` shows a document that does not hold as refused,
+// `xynoros settings worker` shows a document that does not hold as refused,
 // with every start that runs a worker; `--path` refuses it too.
 func TestABrokenWorkerDocumentIsShownRefused(t *testing.T) {
 	harness.Home(t)

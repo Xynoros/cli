@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // powershellKey: the PowerShell that ends in 32 random bytes as hex.

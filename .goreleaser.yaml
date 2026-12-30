@@ -1,16 +1,16 @@
-# GoReleaser config for Xynolog's xynolog CLI.
+# GoReleaser config for Xynolog's xynoros CLI.
 #
 # Channels, deliberately minimal: GitHub Release archives (darwin/linux/
 # windows × arm64/amd64, static), Linux packages, checksums, and SBOMs.
-# Windows gets a zip holding xynolog.exe; under WSL2 it runs the Linux build.
+# Windows gets a zip holding xynoros.exe; under WSL2 it runs the Linux build.
 version: 2
 
-project_name: xynolog
+project_name: xynoros
 
 builds:
-  - id: xynolog
-    binary: xynolog
-    main: ./cmd/xynolog
+  - id: xynoros
+    binary: xynoros
+    main: ./cmd/xynoros
     env:
       - CGO_ENABLED=0
     goos:
@@ -22,9 +22,9 @@ builds:
       - arm64
     ldflags:
       - -s -w
-      - -X github.com/xynolog/cli/internal/launcher.BuildVersion={{.Version}}
-      - -X github.com/xynolog/cli/internal/launcher.BuildCommit={{.FullCommit}}
-      - -X github.com/xynolog/cli/internal/launcher.BuildDate={{.Date}}
+      - -X github.com/xynoros/cli/internal/launcher.BuildVersion={{.Version}}
+      - -X github.com/xynoros/cli/internal/launcher.BuildCommit={{.FullCommit}}
+      - -X github.com/xynoros/cli/internal/launcher.BuildDate={{.Date}}
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
@@ -33,7 +33,7 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
-    name_template: "xynolog_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    name_template: "xynoros_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
 checksum:
   name_template: checksums.txt
@@ -43,12 +43,12 @@ sboms:
 
 nfpms:
   - id: linux-packages
-    package_name: xynolog
+    package_name: xynoros
     vendor: Xynolog
-    homepage: https://github.com/xynolog/cli
+    homepage: https://github.com/xynoros/cli
     maintainer: Xynolog
     description: "Host CLI for managing local Xynolog stacks"
     license: Apache-2.0
     formats: [deb, rpm]
     dependencies: [git]
-    ids: [xynolog]
+    ids: [xynoros]

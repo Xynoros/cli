@@ -1,6 +1,6 @@
 package verbs
 
-// yield.go — `xynolog yield --upload`: register local files as KB resources
+// yield.go — `xynoros yield --upload`: register local files as KB resources
 // through the SDK's yield namespace, and `--delegate`: generation from
 // gathered context, which rides the JOB lifecycle rather than a single
 // request/reply (see runYieldDelegate below).
@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
@@ -22,7 +22,7 @@ import (
 	"github.com/xynolog/sdk/go/servicetables"
 )
 
-var yieldUsage = `Usage: xynolog yield --upload <file> [--upload <file>...] [options]
+var yieldUsage = `Usage: xynoros yield --upload <file> [--upload <file>...] [options]
 
 Register local files as resources in a running stack's KB. Files must live
 under the KB root: the storage URI is repo-relative, and the content
@@ -36,7 +36,7 @@ Options:
   --name <title>       Resource name (single --upload only; default: filename stem)
   --language <tag>     The language the files are in, as a BCP-47 tag (en, pt-BR);
                        default: the one this computer is set to
-  --instrument <name>  What you do this with (repeatable; default: xynolog)
+  --instrument <name>  What you do this with (repeatable; default: xynoros)
   --repo <owner/name>  Target a codespace stack
   --root <path>        Target the stack of the knowledge base at path
   --runtime <rt>       Target a stack here
@@ -49,8 +49,8 @@ and the command says so.
 
 ` + instrumentNote + `
 
-Requires a session:  xynolog login
-Generation from context: xynolog yield --delegate --help
+Requires a session:  xynoros login
+Generation from context: xynoros yield --delegate --help
 `
 
 func Yield(args []string) int {
@@ -199,7 +199,7 @@ options:
 		var request api.GenerationJobRequest
 		if err := jobParams(given, yieldJobFlags, &request, "--delegate"); err != nil {
 			u.Fail("%v", err)
-			fmt.Fprintln(os.Stderr, "  xynolog yield --delegate --help")
+			fmt.Fprintln(os.Stderr, "  xynoros yield --delegate --help")
 			return 1
 		}
 		rid, ok := parsed(u, "resource", resourceID, api.ParseResourceId)
@@ -377,7 +377,7 @@ func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name string, lan
 		}
 	}
 	u.Fail("Gateway unreachable: %v", refusal)
-	fmt.Fprintln(os.Stderr, "  Is the stack up?  xynolog status")
+	fmt.Fprintln(os.Stderr, "  Is the stack up?  xynoros status")
 	return 1
 }
 
@@ -386,9 +386,9 @@ func yieldOne(u *launcher.UI, c *launcher.VerbClient, root, up, name string, lan
 // Unlike the upload above, delegate is not one request and its reply: it
 // gathers context, creates a generation job, and follows it (job.go).
 
-const yieldIDs = "xynolog yield --delegate [options] -- <resourceId> [<annotationId>]"
+const yieldIDs = "xynoros yield --delegate [options] -- <resourceId> [<annotationId>]"
 
-const delegateUsage = `Usage: xynolog yield --delegate <resourceId> [<annotationId>] --storage-uri <file://…> [options]
+const delegateUsage = `Usage: xynoros yield --delegate <resourceId> [<annotationId>] --storage-uri <file://…> [options]
 
 Generate a new resource from gathered context: derived from a whole resource,
 or anchored to one annotation.
@@ -414,7 +414,7 @@ Options:
 ` + idsNote + `
   ` + yieldIDs + `
 
-Requires a session:  xynolog login
+Requires a session:  xynoros login
 `
 
 // yieldJobFlags: the flag that gives each parameter of a delegated yield's
@@ -478,7 +478,7 @@ func runYieldDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.Res
 	params.Context = gathered
 	d := delegation{
 		verb: "yield --delegate", doing: "Generating", failed: "Generation",
-		check: "xynolog browse " + resourceID.String(),
+		check: "xynoros browse " + resourceID.String(),
 	}
 	done, ok := follow(u, c, d, c.Yield.Delegate(params, nil))
 	if !ok {

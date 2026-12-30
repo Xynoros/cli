@@ -52,7 +52,7 @@ const (
 	//
 	// Pinned rather than left to Keycloak's default so the window is a decision
 	// somebody made and can read back, not a value that moves with a Keycloak
-	// upgrade. `xynolog init` writes it into the KnowledgeBase document's
+	// upgrade. `xynoros init` writes it into the KnowledgeBase document's
 	// spec.issuer.shared.accessTokenLifespan, where a knowledge base that wants
 	// a different one changes it.
 	keycloakAccessTokenLifespan = 300
@@ -135,7 +135,7 @@ func sharedKeycloakBase(ss *StackSet) string {
 func sharedKeycloakAdmin(u *UI, ss *StackSet) (base, password, source string, ok bool) {
 	if base = sharedKeycloakBase(ss); base == "" {
 		u.Fail("The shared Keycloak is not running, so its admin API cannot be reached.")
-		fmt.Fprintln(os.Stderr, "  Start a knowledge base that names it (spec.issuer.shared):  xynolog start")
+		fmt.Fprintln(os.Stderr, "  Start a knowledge base that names it (spec.issuer.shared):  xynoros start")
 		return "", "", "", false
 	}
 	if password, source, ok = keycloakAdminPassword(u); !ok {
@@ -143,7 +143,7 @@ func sharedKeycloakAdmin(u *UI, ss *StackSet) (base, password, source string, ok
 	}
 	if password == "" {
 		u.Fail("No bootstrap admin password is kept for the shared Keycloak, so the admin API cannot be reached.")
-		fmt.Fprintln(os.Stderr, "  It is written on a successful `xynolog start`; export KC_BOOTSTRAP_ADMIN_PASSWORD if the realm was created elsewhere.")
+		fmt.Fprintln(os.Stderr, "  It is written on a successful `xynoros start`; export KC_BOOTSTRAP_ADMIN_PASSWORD if the realm was created elsewhere.")
 		return "", "", "", false
 	}
 	return base, password, source, true
@@ -350,7 +350,7 @@ func natsConfString(text string) string {
 }
 
 // browserClient / cliClient: the two PUBLIC registrations, rendered once so
-// the realm's creation and `xynolog identity sync` cannot disagree about them: a
+// the realm's creation and `xynoros identity sync` cannot disagree about them: a
 // second copy for sync would be a mirror of the realm document, and the
 // loopback rule below is exactly the kind of detail a second copy loses.
 //
@@ -385,7 +385,7 @@ func browserClient(audience string) map[string]any {
 // back out of it, and an application that listens on whatever port is free then
 // meets a healthy stack it can sign nobody in to.
 //
-// `xynolog identity sync` adds these when absent rather than replacing the
+// `xynoros identity sync` adds these when absent rather than replacing the
 // list: removing nothing is what makes sync safe to run against a realm someone
 // has customised.
 func loopbackRedirectUris() []string {
@@ -410,7 +410,7 @@ func cliClient(audience string) map[string]any {
 //
 // A realm Keycloak holds is not created again, so one that predates a change to
 // this function keeps the settings it was created with, but for its accounts:
-// every start brings those up to date (reconcileAccounts). `xynolog identity
+// every start brings those up to date (reconcileAccounts). `xynoros identity
 // sync` reconciles the redirect URIs, the implicit flow and the lifetime too,
 // and the rest is a console or admin-API job.
 func keycloakRealmJSON(realm, audience string, accessTokenLifespan int, accounts realmAccounts) []byte {

@@ -1,6 +1,6 @@
 package launcher
 
-// This machine's workers and the knowledge bases each serves: what `xynolog
+// This machine's workers and the knowledge bases each serves: what `xynoros
 // worker` and the control API's workers.* say and change, where it is kept, and
 // what a start makes of it.
 
@@ -18,7 +18,7 @@ import (
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetables"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // gatewayNaming: a gateway whose resource metadata names issuers as the
@@ -387,7 +387,7 @@ func TestAKnowledgeBasesOwnWorkerIsNotRemoved(t *testing.T) {
 		if code != 1 {
 			t.Errorf("remove %s: exit %d, want 1", name, code)
 		}
-		harness.MustContainAll(t, "stderr", stderr, "xynolog worker kb remove --worker "+name)
+		harness.MustContainAll(t, "stderr", stderr, "xynoros worker kb remove --worker "+name)
 	}
 	if code, _, stderr := workerOutput(t, "remove", "nobody"); code != 1 || !strings.Contains(stderr, `no worker "nobody"`) {
 		t.Errorf("remove of a name that is no worker's: exit %d\n%s", code, stderr)
@@ -556,7 +556,7 @@ func TestAKnowledgeBaseServedAsSomebodyElsesIsRefusedItsStart(t *testing.T) {
 		s.add("cloud", servedAt(exampleDomain, "https://far", "xynolog-worker-alice", ""))
 	})
 	_, err := planned(t, poolOf(provided("cloud", "anthropic", "claude")), 14000, workerAsked{})
-	if err == nil || !strings.Contains(err.Error(), "xynolog worker kb remove "+exampleDomain+" --worker cloud") {
+	if err == nil || !strings.Contains(err.Error(), "xynoros worker kb remove "+exampleDomain+" --worker cloud") {
 		t.Errorf("err = %v, want the way to take it off", err)
 	}
 }

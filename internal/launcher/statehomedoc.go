@@ -16,7 +16,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // stateHomeDocumentPath: where the state home keeps the document named file;

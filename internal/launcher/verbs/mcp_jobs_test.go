@@ -13,7 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"

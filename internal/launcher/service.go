@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // service.go — the `--service` half of the lifecycle verbs.
@@ -74,7 +74,7 @@ func runStartService(u *UI, rt, lan string, kb kbRoot, opts startOptions, userEn
 	}
 	fmt.Println()
 	fmt.Printf("%s  %s\n", u.Wrap(AnsiBold+AnsiGreen, "🚀 "+name+" is up"), u.Dim("("+detail+")"))
-	fmt.Printf("  Check health:  %s\n", u.Bold("xynolog status"))
+	fmt.Printf("  Check health:  %s\n", u.Bold("xynoros status"))
 	return 0
 }
 
@@ -84,7 +84,7 @@ func runStartService(u *UI, rt, lan string, kb kbRoot, opts startOptions, userEn
 // plan-time truth; the kb mount keeps its placeholder via val().
 func renderServicePlan(rt, lan string, kb kbRoot, opts startOptions, userEnv []string, st *stack.Stack, plan *launchPlan) {
 	x := &planExec{rt: rt, lan: lan, kb: kb}
-	x.c("xynolog start %s --dry-run — the exact runtime commands a real", opts.asked())
+	x.c("xynoros start %s --dry-run — the exact runtime commands a real", opts.asked())
 	x.c("run would execute, in order. Values known only at runtime appear as <placeholders>.")
 	x.preflight(startImages(plan, opts))
 	x.stateHomeDocumentWrites(plan)

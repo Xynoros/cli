@@ -6,7 +6,7 @@ package launcher
 // key each was last registered with. It is shared, beside the workers' keys.
 //
 // A local knowledge base is put on a worker's list by its own start, as that
-// start places it, and one somebody else runs by `xynolog worker kb add`.
+// start places it, and one somebody else runs by `xynoros worker kb add`.
 // Nothing here is secret: a worker proves itself with its key (workerkey.go),
 // and an engine names the variable holding its provider's key.
 
@@ -49,7 +49,7 @@ type outdatedKB struct{ worker, domain string }
 
 // said: what is said of it, and what puts it right.
 func (o outdatedKB) said() (said, then string) {
-	return fmt.Sprintf("worker %s — %s goes unserved: what its last start kept for it is in a form this xynolog does not read", o.worker, o.domain),
+	return fmt.Sprintf("worker %s — %s goes unserved: what its last start kept for it is in a form this xynoros does not read", o.worker, o.domain),
 		"(its next start writes it again)"
 }
 

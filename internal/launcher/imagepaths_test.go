@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // serviceDockerfile: the image recipe of a service that ships as an image, in

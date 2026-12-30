@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/schematexts"
 	"github.com/xynolog/sdk/go/servicetables"
 	"github.com/xynolog/sdk/go/servicetexts"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	"go.yaml.in/yaml/v3"
 )

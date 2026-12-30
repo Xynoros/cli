@@ -3,15 +3,15 @@ package verbs
 // instrument.go — what a write was made with, which the record keeps beside
 // who made it. Who is the sign-in's, and the gateway says it. What is the
 // caller's to say: whoever runs a verb names each thing they used
-// (--instrument), and an AI application names itself to `xynolog mcp`. Where
-// neither says, the write was made with xynolog, and says so.
+// (--instrument), and an AI application names itself to `xynoros mcp`. Where
+// neither says, the write was made with xynoros, and says so.
 
 import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	"github.com/xynolog/sdk/go/api"
 )
@@ -41,10 +41,10 @@ func instrumentDelegated(u *launcher.UI) int {
 }
 
 // madeWith is the instrument of a verb's write: each thing its caller named,
-// in the order given, or xynolog where the caller named none.
+// in the order given, or xynoros where the caller named none.
 func madeWith(named []string) *[]api.Instrument {
 	if len(named) == 0 {
-		return itself("xynolog")
+		return itself("xynoros")
 	}
 	used := make([]api.Instrument, len(named))
 	for i, name := range named {
@@ -54,11 +54,11 @@ func madeWith(named []string) *[]api.Instrument {
 }
 
 // calledBy is the instrument of a tool's write: the application that called
-// the tool, as it named itself to MCP, or `xynolog mcp` for one that gave no
+// the tool, as it named itself to MCP, or `xynoros mcp` for one that gave no
 // name.
 func calledBy(application *mcp.Implementation) *[]api.Instrument {
 	if application == nil || strings.TrimSpace(application.Name) == "" {
-		return itself("xynolog mcp")
+		return itself("xynoros mcp")
 	}
 	used := api.Instrument{Name: application.Name}
 	if application.Version != "" {

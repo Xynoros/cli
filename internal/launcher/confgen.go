@@ -1,6 +1,6 @@
 package launcher
 
-// confgen.go — the documents `xynolog init` writes for a knowledge base it
+// confgen.go — the documents `xynoros init` writes for a knowledge base it
 // gives birth to. NOTHING IS MASTERED — no document is embedded in this repo:
 // each is built from the launcher's own knowledge — the images and memory of
 // its catalog, the shapes derivePlan reads — plus the user's model choices.
@@ -25,8 +25,8 @@ import (
 	"github.com/xynolog/sdk/go/servicetables"
 	"github.com/xynolog/sdk/go/servicetexts"
 
-	"github.com/xynolog/cli"
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 type genParams struct {
@@ -39,10 +39,10 @@ type genParams struct {
 }
 
 // initChunking: the two numbers a text is cut by before it is embedded, in
-// tokens, as `xynolog init` writes them into the KnowledgeIndex.
+// tokens, as `xynoros init` writes them into the KnowledgeIndex.
 var initChunking = struct{ chunkSize, overlap int }{chunkSize: 512, overlap: 64}
 
-// initBounds: the two bounds the Librarian answers within, as `xynolog init`
+// initBounds: the two bounds the Librarian answers within, as `xynoros init`
 // writes them: how long a gather waits for the Smelter, in milliseconds, and
 // the least similarity a hit by meaning must have.
 var initBounds = struct {
@@ -56,11 +56,11 @@ func limits(mem string) api.Resources {
 	return api.Resources{Limits: api.ResourcesLimits{Memory: api.MemoryLimit(mem)}}
 }
 
-// initKnowledgeBase: the fixed name of the KnowledgeBase document `xynolog
+// initKnowledgeBase: the fixed name of the KnowledgeBase document `xynoros
 // init` writes (D17).
 const initKnowledgeBase = "knowledge-base"
 
-// generateStack: the documents `xynolog init` writes, each as YAML, by its
+// generateStack: the documents `xynoros init` writes, each as YAML, by its
 // path below the root — the two the knowledge base shares, and the Inference
 // document named name. Its issuer and its vector store are the machine's,
 // whose documents the state home keeps (issuerdoc.go, vectorsdoc.go).

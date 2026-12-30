@@ -15,7 +15,7 @@ import (
 	"github.com/xynolog/sdk/go/api"
 )
 
-var logsUsage = fmt.Sprintf(`Usage: xynolog logs [--service <name> | --worker <name>] [--root <path>] [--runtime container|docker|podman] [--repo <owner/name>]
+var logsUsage = fmt.Sprintf(`Usage: xynoros logs [--service <name> | --worker <name>] [--root <path>] [--runtime container|docker|podman] [--repo <owner/name>]
 
 A bare invocation follows the stack of the knowledge base you stand in, else
 the lone forwarded codespace stack, else the knowledge base you stand in by
@@ -26,14 +26,14 @@ targets a local runtime.
 
 Follow the Xynolog service logs, one [svc]-prefixed stream per service, and one
 [worker <name>] for each worker.
-Ctrl+C stops *following* — it does not stop the stack (that's xynolog stop).
+Ctrl+C stops *following* — it does not stop the stack (that's xynoros stop).
 
 By default follows Xynolog's own services (%s),
 and of the workers those that serve the knowledge base. With --service <name>,
 follow any ONE service including the infrastructure roles:
 %s.
 --service worker follows every worker, and --worker <name> just that one, as
-xynolog worker list names it.
+xynoros worker list names it.
 
 The runtime and container identities come from the recorded stack state when
 present (--runtime overrides); otherwise the stack is discovered by
@@ -53,7 +53,7 @@ var logServices = func() []string {
 	return out
 }()
 
-// Logs implements `xynolog logs`.
+// Logs implements `xynoros logs`.
 func Logs(args []string) int {
 	u := NewUI(false)
 	runtime := ""
@@ -114,7 +114,7 @@ func Logs(args []string) int {
 	for _, f := range src.follow {
 		names = append(names, f.name())
 	}
-	fmt.Printf("Following %s — Ctrl+C stops following (xynolog stop stops the stack)\n", strings.Join(names, " · "))
+	fmt.Printf("Following %s — Ctrl+C stops following (xynoros stop stops the stack)\n", strings.Join(names, " · "))
 
 	// Ctrl+C: stop following, never the stack.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -159,7 +159,7 @@ func (src logSource) command(f followed) *exec.Cmd {
 
 // logSources: the containers a follow of service, or of the one worker named
 // (every Xynolog service the stack runs, and every worker that serves it, when
-// both are ""), reads, of the stack runtime, repo and root name as xynolog logs
+// both are ""), reads, of the stack runtime, repo and root name as xynoros logs
 // takes them. ok=false: refused, and said.
 func logSources(u *UI, runtime, service, worker, repoFlag, rootFlag string) (logSource, bool) {
 	if worker != "" {
@@ -263,7 +263,7 @@ func logSources(u *UI, runtime, service, worker, repoFlag, rootFlag string) (log
 		}
 		u.Log("Using recorded codespace stack %s", u.Dim("("+csName+" per "+statePath()+")"))
 	} else if len(cs) > 1 {
-		u.RefuseChoosing(api.ControlErrorCodeTargetRequired, stackChoices(nil, cs), "Multiple codespace stacks are recorded — say which:  xynolog logs --repo <owner/name>")
+		u.RefuseChoosing(api.ControlErrorCodeTargetRequired, stackChoices(nil, cs), "Multiple codespace stacks are recorded — say which:  xynoros logs --repo <owner/name>")
 		for _, c := range cs {
 			fmt.Fprintf(os.Stderr, "    recorded: %s\n", c.Codespace.Repo)
 		}
@@ -271,7 +271,7 @@ func logSources(u *UI, runtime, service, worker, repoFlag, rootFlag string) (log
 	}
 	if rt == "" && csName == "" {
 		u.RefusePlain(api.ControlErrorCodeStackNotRecorded, "No Xynolog stack is recorded, and none runs under any runtime (%s).", strings.Join(runtimeOrder, ", "))
-		fmt.Fprintln(os.Stderr, "Start one with xynolog start, or pass --runtime explicitly.")
+		fmt.Fprintln(os.Stderr, "Start one with xynoros start, or pass --runtime explicitly.")
 		return logSource{}, false
 	}
 

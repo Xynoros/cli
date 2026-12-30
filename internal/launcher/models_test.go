@@ -140,7 +140,7 @@ func TestWriteVettedStackRefusesUnstartable(t *testing.T) {
 	}
 }
 
-// `xynolog listen` warns and delivers nothing for a channel the transport does
+// `xynoros listen` warns and delivers nothing for a channel the transport does
 // not bridge, so a script that waits until someone is watching depends on
 // presence being in the generated bridged set. Pinned here rather than trusted:
 // the set is generated from registry.json, and a channel silently dropping out
@@ -149,7 +149,7 @@ func TestWriteVettedStackRefusesUnstartable(t *testing.T) {
 func TestPresenceChannelsAreSubscribable(t *testing.T) {
 	for _, ch := range []bus.Channel{bus.SessionJoined.Channel(), bus.SessionLeft.Channel()} {
 		if !bus.Bridged(ch) {
-			t.Errorf("%s is not bridged — `xynolog listen --channel %s` would warn and hang", ch, ch)
+			t.Errorf("%s is not bridged — `xynoros listen --channel %s` would warn and hang", ch, ch)
 		}
 	}
 }

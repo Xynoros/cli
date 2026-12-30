@@ -1,7 +1,7 @@
 package launcher
 
 // workerkbs.go — every worker this machine can run and where each is on: what
-// `xynolog worker list` prints and the control API answers. It is read from
+// `xynoros worker list` prints and the control API answers. It is read from
 // the documents of each knowledge base known here and this machine's, and from
 // what is kept of the workers (workerstate.go); no issuer is asked.
 
@@ -14,7 +14,7 @@ import (
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // engines: the engine d does each job with, as a document's `jobs`.
@@ -78,7 +78,7 @@ func machineWorkerList(u *UI) ([]api.MachineWorker, bool) {
 	}
 	for _, r := range roots {
 		if r.missing {
-			u.Warn("%s is gone, so which workers it has cannot be read. If it is gone for good:  xynolog forget %s", r.path, r.path)
+			u.Warn("%s is gone, so which workers it has cannot be read. If it is gone for good:  xynoros forget %s", r.path, r.path)
 			continue
 		}
 		if r.identityErr != nil || r.did.IsZero() {

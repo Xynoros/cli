@@ -3,8 +3,8 @@ package launcher
 import (
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
-	"github.com/xynolog/cli/internal/launcher/images"
+	"github.com/xynoros/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/images"
 )
 
 // The launcher's health probe for one of Xynolog's own services is a MIRROR

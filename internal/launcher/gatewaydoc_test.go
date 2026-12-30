@@ -7,7 +7,7 @@ import (
 
 	"github.com/xynolog/sdk/go/api"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // externalBroker: st with a broker somebody else runs at nats.internal, its

@@ -1,10 +1,10 @@
 package verbs
 
-// frame.go — `xynolog frame`: writes to the KB's SCHEMA layer. Where every
+// frame.go — `xynoros frame`: writes to the KB's SCHEMA layer. Where every
 // other verb acts on content (resources, annotations, references, attention),
 // Frame acts on what kinds of things exist. See protocol/contract/flows/FRAME.md.
 //
-// Reads deliberately live on Browse — `xynolog browse --entity-types` is the
+// Reads deliberately live on Browse — `xynoros browse --entity-types` is the
 // live read of the vocabulary this verb writes to. The asymmetry is the
 // protocol's, not this file's.
 
@@ -14,14 +14,14 @@ import (
 	"slices"
 	"strings"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 )
 
-const frameUsage = `Usage: xynolog frame --entity-type <name> [--entity-type <name> ...]
+const frameUsage = `Usage: xynoros frame --entity-type <name> [--entity-type <name> ...]
 
 Grow the knowledge base's schema vocabulary — the entity types every other
 flow is expressed in (Person, Organization, Concept, ...). Read the current
-vocabulary back with:  xynolog browse --entity-types
+vocabulary back with:  xynoros browse --entity-types
 
 The vocabulary is grow-only, and adding a type it has changes nothing, so
 re-running this is always safe: it says which types were new, and which were
@@ -29,7 +29,7 @@ there.
 
 Options:
   --entity-type <name>  Add this entity type (repeatable)
-  --instrument <name>   What you do this with (repeatable; default: xynolog)
+  --instrument <name>   What you do this with (repeatable; default: xynoros)
   --repo <owner/name>   Target a codespace stack
   --root <path>         Target the stack of the knowledge base at path
   --runtime <rt>        Target a stack here
@@ -37,7 +37,7 @@ Options:
 
 ` + instrumentNote + `
 
-Requires a session:  xynolog login
+Requires a session:  xynoros login
 `
 
 func Frame(args []string) int {
@@ -137,7 +137,7 @@ func Frame(args []string) int {
 	if there := alreadyThere(entityTypes, added); len(there) > 0 {
 		u.Ok("In the vocabulary already: %s", strings.Join(there, ", "))
 	}
-	u.Log("%s", u.Dim("xynolog browse --entity-types shows the vocabulary"))
+	u.Log("%s", u.Dim("xynoros browse --entity-types shows the vocabulary"))
 	return 0
 }
 

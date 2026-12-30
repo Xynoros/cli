@@ -7,7 +7,7 @@ import (
 
 	"github.com/xynolog/sdk/go/api"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 func TestWorkloadStatusUsesHealthyServicesAndAvailableReadings(t *testing.T) {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
-	"github.com/xynolog/cli/internal/launcher/harness"
+	launcher "github.com/xynoros/cli/internal/launcher"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	"github.com/xynolog/sdk/go/servicetables"
 )

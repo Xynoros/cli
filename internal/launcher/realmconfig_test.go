@@ -3,10 +3,10 @@ package launcher
 import (
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
-// The documented first run is `xynolog start` then `xynolog useradd`. It
+// The documented first run is `xynoros start` then `xynoros useradd`. It
 // refused on a healthy stack — "No config recorded for this root, so there is
 // no realm to administer. Start the stack first" — because it asked roots.json
 // for the sticky PREFERENCE, which a bare start deliberately never writes (an

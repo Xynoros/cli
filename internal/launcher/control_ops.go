@@ -11,8 +11,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // controlHandler runs one request's operation, saying what it does through u:
@@ -280,7 +280,7 @@ func refuseCodespaceRuntime(u *UI, target *api.Target, runtime *api.Runtime) boo
 }
 
 // refuseUnknownSelection refuses a service or a group the launcher has none
-// of, which xynolog start refuses in the same words.
+// of, which xynoros start refuses in the same words.
 func refuseUnknownSelection(u *UI, service *string, group *api.ServiceGroup) bool {
 	if service != nil && !knownRole(*service) {
 		u.Refuse(api.ControlErrorCodeInvalidService, "Unknown --service '%s' (expected: %s)", *service, roleList)
@@ -295,7 +295,7 @@ func refuseUnknownSelection(u *UI, service *string, group *api.ServiceGroup) boo
 	return false
 }
 
-// targetArgs: the flags that name target, as xynolog start and xynolog stop
+// targetArgs: the flags that name target, as xynoros start and xynoros stop
 // take them. A codespace target is --repo; start names its platform too.
 func targetArgs(target *api.Target, platform bool) []string {
 	switch {
@@ -337,7 +337,7 @@ func valueArgs(flags ...valueFlag) []string {
 	return args
 }
 
-// startArgs: the command line of the start p asks for, as xynolog start reads
+// startArgs: the command line of the start p asks for, as xynoros start reads
 // a person's (protocol/specs/src/control/cli.json maps each flag).
 func startArgs(p api.StackStartParams) []string {
 	args := targetArgs(p.Target, true)
@@ -362,7 +362,7 @@ func startArgs(p api.StackStartParams) []string {
 	return args
 }
 
-// stopArgs: the command line of the stop p asks for, as xynolog stop reads a
+// stopArgs: the command line of the stop p asks for, as xynoros stop reads a
 // person's.
 func stopArgs(p api.StackStopParams) []string {
 	args := targetArgs(p.Target, false)

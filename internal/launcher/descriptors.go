@@ -24,7 +24,7 @@ import (
 // carry no image: theirs is built from the registry and the version at start.
 //
 // Every image this table names is pinned by digest, behind the tag a reader
-// goes by: a tag can be moved to other bytes, and a digest cannot. `xynolog
+// goes by: a tag can be moved to other bytes, and a digest cannot. `xynoros
 // init` writes the daemons' into a knowledge base's documents from here.
 //
 // Every list of container names derives from this table (the two sweeps,

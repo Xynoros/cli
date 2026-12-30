@@ -2,7 +2,7 @@
 
 package launcher
 
-import "github.com/xynolog/cli/internal/launcher/provenance"
+import "github.com/xynoros/cli/internal/launcher/provenance"
 
 // imageVerifier, in a launcher built for the scenario suite (-tags
 // scenario): sigstore-go's checks over what Sigstore's test authority

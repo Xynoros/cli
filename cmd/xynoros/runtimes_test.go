@@ -1,7 +1,7 @@
 package main_test
 
 // The container runtimes: whether each answers (runtimes.status), starting one
-// (runtime.start, xynolog runtime start), what a request does under one that
+// (runtime.start, xynoros runtime start), what a request does under one that
 // does not answer, and what status says of what runs under it. The fake
 // runtime's markers script them (internal/launcher/fakert/main.go).
 
@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // mark leaves the fake runtime's marker file name, holding text.
@@ -268,7 +268,7 @@ func TestRuntimeStartRefusesADockerThatIsNotDockerDesktops(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("runtime start docker must be refused\nstdout:\n%s", stdout)
 	}
-	mustContain(t, "the refusal", stdout+stderr, "is not Docker Desktop's, so xynolog cannot start it")
+	mustContain(t, "the refusal", stdout+stderr, "is not Docker Desktop's, so xynoros cannot start it")
 	c := startControl(t, s)
 	id := c.send("runtime.start", map[string]any{"runtime": "docker"})
 	read := c.readUntil("runtime.start's answer", answerTo(id))

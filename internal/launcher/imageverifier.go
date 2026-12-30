@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/provenance"
+	"github.com/xynoros/cli/internal/launcher/provenance"
 )
 
 // imageVerifier: what decides whether an image of Xynolog's is a release's —

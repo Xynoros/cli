@@ -2,7 +2,7 @@ name: CI
 
 # Every pull request, merge queue entry and push: the checks (vet for each
 # release platform, the build); internal/... on macOS, Linux and Windows;
-# cmd/xynolog's scenarios on Linux, split by test name across three runners; and
+# cmd/xynoros's scenarios on Linux, split by test name across three runners; and
 # the launcher's live tests against a real Keycloak.
 # The whole suite on all three systems, with coverage, runs nightly when main
 # has moved since the last full run, or by dispatch.
@@ -94,7 +94,7 @@ jobs:
             echo "GOOS=$goos"
             GOOS=$goos go vet ./...
           done
-      - run: go build ./cmd/xynolog
+      - run: go build ./cmd/xynoros
 
   unit:
     name: Unit tests (${{ matrix.os }})
@@ -146,17 +146,17 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - name: Run this shard's share of cmd/xynolog's tests
+      - name: Run this shard's share of cmd/xynoros's tests
         env:
           SHARD: ${{ strategy.job-index }}
           SHARDS: ${{ strategy.job-total }}
         shell: bash
         run: |
-          tests=$(go test -list '^Test' ./cmd/xynolog | grep '^Test' | sort)
+          tests=$(go test -list '^Test' ./cmd/xynoros | grep '^Test' | sort)
           mine=$(printf '%s\n' "$tests" | awk -v n="$SHARDS" -v i="$SHARD" '(NR - 1) % n == i' | paste -sd '|' -)
-          [ -n "$mine" ] || { echo "cmd/xynolog listed no tests for shard $SHARD of $SHARDS" >&2; exit 1; }
+          [ -n "$mine" ] || { echo "cmd/xynoros listed no tests for shard $SHARD of $SHARDS" >&2; exit 1; }
           echo "$(printf '%s\n' "$tests" | wc -l) tests; this shard runs $(printf '%s' "$mine" | tr '|' '\n' | wc -l)"
-          go test -timeout 30m -run "^($mine)\$" ./cmd/xynolog
+          go test -timeout 30m -run "^($mine)\$" ./cmd/xynoros
 
   # The launcher's live tests, against the Keycloak the launcher runs
   # (scripts/test-keycloak-live.sh). A live test that is skipped fails it.
@@ -221,8 +221,8 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage.out
-          flags: go-xynolog
-          name: go-xynolog
+          flags: go-xynoros
+          name: go-xynoros
           fail_ci_if_error: false
 
   # No dependency in any lockfile has a published advisory that advisories.toml

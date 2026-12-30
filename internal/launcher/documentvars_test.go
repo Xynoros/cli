@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	xynolog "github.com/xynolog/sdk/go"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // namedVariables: every variable a document names — the string under each key

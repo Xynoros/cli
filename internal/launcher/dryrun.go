@@ -3,7 +3,7 @@ package launcher
 import (
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // renderCmd prints one runtime invocation the way a shell would take it,
@@ -36,7 +36,7 @@ func (x *planExec) stateHomeDocumentWrites(plan *launchPlan) {
 // values the flow treats as runtime-scoped.
 func renderStartPlan(rt, lan string, kb kbRoot, opts startOptions, userEnv []string, st *stack.Stack, plan *launchPlan) {
 	x := &planExec{rt: rt, lan: lan, kb: kb}
-	x.c("xynolog start --dry-run — the exact runtime commands a real run would")
+	x.c("xynoros start --dry-run — the exact runtime commands a real run would")
 	x.c("execute, in order. Values known only at runtime appear as <placeholders>.")
 	x.preflight(startImages(plan, opts))
 	x.stateHomeDocumentWrites(plan)

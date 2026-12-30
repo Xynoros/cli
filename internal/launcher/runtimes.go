@@ -144,7 +144,7 @@ func preflightRuntime(u *UI, rt string) bool {
 }
 
 // machineRuntime: the runtime a start uses when no stack's record names one:
-// the machine's choice (xynolog settings runtime) when this machine has it,
+// the machine's choice (xynoros settings runtime) when this machine has it,
 // else the first of runtimeOrder it has; "" when it has none. saved: whether
 // it is the machine's choice.
 func machineRuntime() (rt string, saved bool) {
@@ -194,11 +194,11 @@ func runtimeStarter(rt string) (argv []string, how string) {
 			return []string{"open", app + "/Docker.app"}, ""
 		}
 	}
-	return nil, fmt.Sprintf("The docker on PATH (%s) is not Docker Desktop's, so xynolog cannot start it. Start its daemon as its vendor says: on Linux, the system's service manager runs dockerd.", path)
+	return nil, fmt.Sprintf("The docker on PATH (%s) is not Docker Desktop's, so xynoros cannot start it. Start its daemon as its vendor says: on Linux, the system's service manager runs dockerd.", path)
 }
 
 // startContainerRuntime starts rt, unless it answers already, and waits for
-// it to answer, all within runtimeStartBound: runtime.start, and xynolog
+// it to answer, all within runtimeStartBound: runtime.start, and xynoros
 // runtime start. ok=false: refused or failed, and said through u.
 func startContainerRuntime(u *UI, rt string) bool {
 	if !onPath(rt) {
@@ -318,9 +318,9 @@ func startImages(plan *launchPlan, opts startOptions) []string {
 	return images
 }
 
-// runtimeUsage: xynolog runtime's help.
+// runtimeUsage: xynoros runtime's help.
 func runtimeUsage() string {
-	return fmt.Sprintf(`Usage: xynolog runtime start <runtime>
+	return fmt.Sprintf(`Usage: xynoros runtime start <runtime>
 
 Start a container runtime this machine has (%s), and wait until it
 answers, up to %s. One that answers already is left as it is. Apple
@@ -331,7 +331,7 @@ Desktop's app, and only when the docker on PATH is that app's.
 `, strings.Join(runtimeOrder, ", "), took(runtimeStartBound))
 }
 
-// Runtime: xynolog runtime start <runtime>, as runtime.start does it.
+// Runtime: xynoros runtime start <runtime>, as runtime.start does it.
 func Runtime(args []string) int {
 	u := NewUI(false)
 	var words []string
@@ -348,7 +348,7 @@ func Runtime(args []string) int {
 		}
 	}
 	if len(words) != 2 || words[0] != "start" {
-		u.Fail("Name the runtime to start: xynolog runtime start <runtime>")
+		u.Fail("Name the runtime to start: xynoros runtime start <runtime>")
 		fmt.Fprint(os.Stderr, runtimeUsage())
 		return 1
 	}

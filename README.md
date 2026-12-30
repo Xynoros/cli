@@ -1,4 +1,4 @@
-# Xynolog
+# Xynoros
 
 A host-installed CLI that runs a local Xynolog stack by driving your container
 runtime (Apple `container`, Podman or Docker) directly: the platform's seven
@@ -25,7 +25,7 @@ you: per-root state directories with ownership stamps and mismatch rules,
 configuration staging and secret delivery, the per-service issuer credentials,
 explicit memory ceilings, start ordering, and readiness gates.
 
-What it deliberately is **not** is a scheduler. `xynolog start` brings the
+What it deliberately is **not** is a scheduler. `xynoros start` brings the
 stack up and exits; nothing stays resident to reconcile desired state. That one
 fact explains a good deal of what follows, including how services stay alive.
 
@@ -34,14 +34,14 @@ fact explains a good deal of what follows, including how services stay alive.
 On macOS or Linux with Homebrew:
 
 ```sh
-brew install xynolog/xynolog/xynolog
+brew install xynoros/xynoros/xynoros
 ```
 
-Homebrew builds Xynolog from a pinned source snapshot and installs Go as a build
+Homebrew builds Xynoros from a pinned source snapshot and installs Go as a build
 dependency.
 
 Or download and unpack the archive for your OS and CPU architecture from
-the [GitHub Releases](https://github.com/xynolog/cli/releases).
+the [GitHub Releases](https://github.com/xynoros/cli/releases).
 Releases are named for the year and month they come out in, `vYY.M.N`
 (`v26.12.0` is the first of December 2026), and cover macOS, Linux and
 Windows, arm64 and amd64, with Linux `.deb` and `.rpm` packages.
@@ -49,16 +49,16 @@ Windows, arm64 and amd64, with Linux `.deb` and `.rpm` packages.
 built it:
 
 ```sh
-gh attestation verify xynolog_26.12.0_darwin_arm64.tar.gz --repo xynolog/cli
+gh attestation verify xynoros_<version>_darwin_arm64.tar.gz --repo Xynoros/cli
 ```
 
-Windows archives hold `xynolog.exe`. The binary is static: no language
+Windows archives hold `xynoros.exe`. The binary is static: no language
 runtime bleeds onto your host. Besides the launcher you need only `git` and
 one container runtime (`container`, `podman` or `docker`) on PATH.
 
 ## Use
 
-Run from inside a KB clone — or birth one first with **`xynolog init`**
+Run from inside a KB clone — or birth one first with **`xynoros init`**
 Interactive with full flag
 parity; `--yes` refuses rather than guessing where no safe default exists.
 What init does:
@@ -94,24 +94,24 @@ What init does:
   `knowledge-base.yaml` names. A copied template keeps the template's.
 
 ```sh
-xynolog init --yes --inference anthropic --embedding ollama:nomic-embed-text
+xynoros init --yes --inference anthropic --embedding ollama:nomic-embed-text
 ```
 
 births a startable KB in one command (identity from your git origin). Then:
 
 ```sh
-xynolog start
-xynolog useradd --email admin@example.com   # prompts for the password
-xynolog status
-xynolog logs
-xynolog stop
+xynoros start
+xynoros useradd --email admin@example.com   # prompts for the password
+xynoros status
+xynoros logs
+xynoros stop
 ```
 
-- `xynolog start --help` lists all flags (`--config`, `--runtime`,
+- `xynoros start --help` lists all flags (`--config`, `--runtime`,
   `--no-observe`, `--ollama-cache`, …).
 - **Each KB's stack is published on a port block of its own**, kept on its
   row of `roots.json` (`portBlock`): its first successful start takes the
-  lowest block no other row keeps, and `xynolog forget` frees it. Block k
+  lowest block no other row keeps, and `xynoros forget` frees it. Block k
   publishes every port the launcher chooses for the stack at its block-0
   port + 10k (NATS 4222, a Qdrant of the KB's own 6333, Neo4j 7474/7687,
   the Smelter, Weaver, Archivist, Librarian and Dispatcher 24101–24105);
@@ -119,7 +119,7 @@ xynolog stop
   stages names the published ports. The gateway's port is its document's,
   and the shared services keep theirs: the issuer's Keycloak (8080) and
   PostgreSQL (5432) are on the ports the issuer's document in the state home
-  gives them (`xynolog settings keycloak-port` writes Keycloak's), and the
+  gives them (`xynoros settings keycloak-port` writes Keycloak's), and the
   shared Qdrant (6330), which a KnowledgeIndex naming `spec.vectors.shared`
   keeps its collections in, on the port the vector store's document gives
   it. A dry run plans
@@ -151,24 +151,24 @@ xynolog stop
   and on the model cache `--ollama-cache` asks for, when it asks for one;
   it is restarted otherwise, and when no
   record names it. Kept or not, the start pulls the models its documents
-  name that Ollama lacks. `xynolog start --service inference` always
-  restarts it. `xynolog stop` stops it with the stack; `xynolog stop
+  name that Ollama lacks. `xynoros start --service inference` always
+  restarts it. `xynoros stop` stops it with the stack; `xynoros stop
   --service inference` stops it alone (`--service embedding`, where the
   stack runs it for the embeddings alone), and a stop of any other one
   service leaves it.
 - **The shared Qdrant serves every KB whose KnowledgeIndex names
-  `spec.vectors.shared`**, as `xynolog init` writes, each KB's index in
+  `spec.vectors.shared`**, as `xynoros init` writes, each KB's index in
   collections of its own. It runs as `xynolog-qdrant` from the vector
-  store's document in the state home (`stack/vectors.yaml`, which `xynolog
+  store's document in the state home (`stack/vectors.yaml`, which `xynoros
   settings vectors` shows), published on that document's port (6330) and on
   no KB's block, with its store in `shared/qdrant` in the data home. Its
   record lives beside the stacks, its port is never among a stack's claims,
   and the stack records `vectors` as `provided: shared`. A start KEEPS a
   running one when it runs the document's image and memory under this
   start's runtime, at the address this start would probe it; it is restarted
-  otherwise. `xynolog start --service vectors` always restarts it, and
-  `start --group index` keeps it. `xynolog stop` stops it with the last
-  stack, as `stop --group index` does; `xynolog stop --service vectors`
+  otherwise. `xynoros start --service vectors` always restarts it, and
+  `start --group index` keeps it. `xynoros stop` stops it with the last
+  stack, as `stop --group index` does; `xynoros stop --service vectors`
   stops it alone. A KnowledgeIndex naming `image` and `resources` runs a
   Qdrant of the KB's own instead, `xynolog-<kb>-qdrant` on its block.
   Either runs with an API key the launcher generates and keeps
@@ -190,8 +190,8 @@ xynolog stop
   The collector sends traces to Jaeger whenever Jaeger answers, so a start
   that brings Jaeger back restarts the collector into sending to it.
   `--no-observe` starts neither Jaeger nor Prometheus, and leaves running
-  ones alone. `xynolog start --service collector|traces|metrics` always
-  restarts that one; `xynolog stop` stops them with the stack, and `xynolog
+  ones alone. `xynoros start --service collector|traces|metrics` always
+  restarts that one; `xynoros stop` stops them with the stack, and `xynoros
   stop --service collector|traces|metrics` stops that one alone.
 - **The workers' settings belong to no KB either**: `stack/workers.yaml` in
   the state home, kind `WorkerPool` (`protocol/specs/src/stack/WorkerPool.json`),
@@ -210,13 +210,13 @@ xynolog stop
   and which no other worker does. Every other Inference document of a KB that
   gives a job an engine defines a worker of its name, and `spec.workers` in the
   machine's `workers.yaml` those this machine provides, with one set of engines
-  at every KB (`xynolog worker add <name> --inference <provider>`, `xynolog
-  worker remove`). `xynolog worker list` says which there are, where each is on
+  at every KB (`xynoros worker add <name> --inference <provider>`, `xynoros
+  worker remove`). `xynoros worker list` says which there are, where each is on
   and what it does.
 - **A worker is on or off at each KB.** `local` is on; another set's worker is
   off until it is switched on; one this machine provides is switched on by a
   KB's first start when the set it starts on names the same provider, and is
-  off everywhere else. `xynolog worker kb add --worker <name>` and `kb remove`
+  off everywhere else. `xynoros worker kb add --worker <name>` and `kb remove`
   switch one, at once where the KB's stack runs: it is given its account and
   works there, or stops, gives back each job it still holds there and has its
   account locked. One switched off while the stack is stopped has its account
@@ -226,11 +226,11 @@ xynolog stop
   each is kept in `shared/workers.json` in the data home, beside the workers'
   keys.
 - **A worker's list is the KBs it serves**, and its document, naming every one,
-  is `shared/worker-<name>.json` in the state home. `xynolog worker kb add
+  is `shared/worker-<name>.json` in the state home. `xynoros worker kb add
   <domain> --worker <name>` puts one someone else runs on the list of a worker
   this machine provides. A start puts its KB on the list of each worker that is
   on there, and takes off every list any other local KB whose gateway was on
-  its port, and says so. What another xynolog kept there of a local KB, in a
+  its port, and says so. What another xynoros kept there of a local KB, in a
   form this one's workers do not take, is left out and said, until that KB's
   next start writes it again: one entry never keeps a worker from the other
   KBs. A start resolves every provider key the engines of the workers it runs
@@ -240,29 +240,29 @@ xynolog stop
   stack's claims. A start KEEPS a running worker when it runs the image and
   memory the start would, its record says this start's runtime and address, and
   its document is what this start would write; it is restarted otherwise, and
-  stopped when its list is empty. `xynolog start --worker <name>` restarts one
-  and `--service worker` all that are on at the KB; `xynolog stop` stops them
+  stopped when its list is empty. `xynoros start --worker <name>` restarts one
+  and `--service worker` all that are on at the KB; `xynoros stop` stops them
   with the last stack, and `stop --worker <name>` or `--service worker` alone.
 - **An account is known by the key it holds, not by its name.** Two machines
   that run one KB each call its own worker `local`; a start gives an account
   its key only where this machine gave it the last one, and refuses at one that
   holds another's, saying what to do for either cause.
-- **`xynolog settings` lists every setting the launcher keeps**, with its
+- **`xynoros settings` lists every setting the launcher keeps**, with its
   value and where the value came from: the container `runtime`, where your
   own secrets come from (`secret`), the workers' document (`worker`: its
   path, image, memory and log level, and the workers this machine provides,
-  changed by editing it; `xynolog settings worker --path` prints the path
+  changed by editing it; `xynoros settings worker --path` prints the path
   alone, for a script), who reaches a KB running here (`network`: `local`, or `lan`, where the network
   reaches the gateway and the issuer's realm through the launcher's own
-  filtering proxy, `xynolog issuer-proxy`, a recorded detached process), and
+  filtering proxy, `xynoros issuer-proxy`, a recorded detached process), and
   the default store for new KBs (`secret-store --default`) on this machine;
   and for the KB you are in (or `--root`), its `config` (the Inference
   document a start runs), `keycloak-port` and `secret-store`.
-  `xynolog settings <name> <value>` sets one, checked as a start would check
+  `xynoros settings <name> <value>` sets one, checked as a start would check
   it, and `--unset` returns it to its default. Showing reads no secret and
   contacts no store.
-- **`xynolog settings secret` registers where the secrets a document names come from** — pointers,
-  never values. `xynolog settings secret set ANTHROPIC_API_KEY` walks an interactive
+- **`xynoros settings secret` registers where the secrets a document names come from** — pointers,
+  never values. `xynoros settings secret set ANTHROPIC_API_KEY` walks an interactive
   provider-then-path flow (or pass the source directly:
   `… set ANTHROPIC_API_KEY op://OSS/Anthropic/credential`); either form
   stores `{provider, path}` in `roots.json`
@@ -275,9 +275,9 @@ xynolog stop
   from the stored path — no stored shell text is ever executed. `op` missing
   from PATH fails early and clearly. And the standing escape hatch needs no
   1Password at all: **exporting the variable always wins** — a plain
-  `ANTHROPIC_API_KEY=… xynolog start` uses that value.
+  `ANTHROPIC_API_KEY=… xynoros start` uses that value.
   `--dry-run` reaches for nothing (plan shows `<env:VAR>` placeholders).
-  `xynolog settings secret push <VAR> --repo <owner/name>` is the one place a value
+  `xynoros settings secret push <VAR> --repo <owner/name>` is the one place a value
   *moves*: a codespace runs on GitHub's machine and can't reach your local
   provider, so this copies the current value into your GitHub Codespaces user
   secrets. Same discipline — resolved fresh and announced, handed to `gh` on
@@ -285,7 +285,7 @@ xynolog stop
   by `gh` before it leaves the machine, never written to disk or logs by us.
   The repo selection is a **union**, never a replacement, so pushing for one
   repo can't silently revoke the secret from others already using it.
-- **`xynolog settings secret-store` says where a KB keeps the values the launcher
+- **`xynoros settings secret-store` says where a KB keeps the values the launcher
   generates for it** — the token-signing key, the service accounts' secrets,
   the passwords of its own daemons. What the launcher keeps for the machine
   (each worker's key, the shared issuer's admin and PostgreSQL passwords) is
@@ -306,14 +306,14 @@ xynolog stop
   **Every store read, write and delete prints a line on stderr** — the
   operation and the secret's name, never its value — `--quiet` included. An
   unscoped `clean` deletes a KB's values through its store.
-- **`xynolog start --runtime codespace` runs the same stack on a
+- **`xynoros start --runtime codespace` runs the same stack on a
   GitHub-hosted machine** (inside, the codespace's own launcher runs the
-  stack — `xynolog start --runtime docker`, from the KB's post-start hook;
+  stack — `xynoros start --runtime docker`, from the KB's post-start hook;
   this one orchestrates the outside via `gh`, which is required on PATH for
   this placement only, and runs no container on this machine). The REPO is
   the identity — derived from the KB
   clone's origin, or `--repo owner/name` from anywhere, needed only at
-  creation: the stack record carries it afterwards, so a bare `xynolog
+  creation: the stack record carries it afterwards, so a bare `xynoros
   start` resumes the recorded codespace from any directory, and `status` /
   `logs` / `stop` dispatch off the records as always. The launcher keeps at
   most one codespace per repo (it adopts and resumes what exists — the
@@ -322,9 +322,9 @@ xynolog stop
   the record, else what GitHub lists for the repo — so a codespace whose
   setup failed before anything was recorded can still be stopped, deleted,
   inspected, or given users; verbs that dial the KB (`login`, `yield`) need
-  its forward on this machine, and say to `start` it first. `xynolog stop` maps
+  its forward on this machine, and say to `start` it first. `xynoros stop` maps
   to `gh codespace stop` —
-  billing halts, state and credentials persist, the record is kept; `xynolog
+  billing halts, state and credentials persist, the record is kept; `xynoros
   stop --delete` destroys and forgets. The two long waits narrate
   themselves: the VM wait redraws the polled state with elapsed time, and a
   fresh create's health wait tails the devcontainer creation log (`gh
@@ -341,7 +341,7 @@ xynolog stop
   number on both ends because a token's `iss` must match the one URL a
   client signs in at: 8080 when free, else the lowest free above it. When
   the codespace's Keycloak is on another port, its own launcher restarts the
-  stack there after `xynolog settings keycloak-port <N>`, which writes it into
+  stack there after `xynoros settings keycloak-port <N>`, which writes it into
   the codespace's issuer document for every later resume. One client
   therefore signs in to, and works with, N codespace KBs at once, each at its
   own `localhost:400x`; sidecars and infra stay inside the codespace. An
@@ -370,7 +370,7 @@ xynolog stop
   announced with the reason; an explicit `--machine` that isn't available is
   a hard error listing what is (never a silent substitution), and on a
   resume the flag is called out as inert rather than looking effective.
-  `xynolog status --billing` (opt-in, needs gh's
+  `xynoros status --billing` (opt-in, needs gh's
   `user` scope — it prints the one-line grant command if missing) shows
   GitHub's own monthly usage report: compute/storage quantities, gross,
   plan-quota discounts, and the NET actually paid — their numbers verbatim,
@@ -386,12 +386,12 @@ xynolog stop
   720h` (30 days — GitHub's maximum — after which a STOPPED codespace is
   auto-deleted, state and all; explicit so a tighter account default cannot
   silently shorten a KB codespace's life). Both are overridable flags on
-  `xynolog start`, create-time only: on a resume they are called out as
+  `xynoros start`, create-time only: on a resume they are called out as
   inert, and outside codespace placement they are refused. The create
   announces both, because a default that deletes user state is never silent.
   Codespace placement is never sticky — every codespace start says
   `--runtime codespace` (or rides an existing record).
-- `xynolog useradd` creates or updates users at the stack's issuer: a local
+- `xynoros useradd` creates or updates users at the stack's issuer: a local
   realm is administered by this launcher directly, a codespace's by the
   launcher over there, reached by ssh. Flags are `--generate-password`,
   `--update`, `--upsert`, …; there are no role flags, because no route grants
@@ -411,7 +411,7 @@ xynolog stop
   would ride into a container as an env var, readable via `inspect` for
   the stack's whole lifetime. Here it is piped to `--password-stdin` and is
   never on a command line.
-- `xynolog start --dry-run` prints the exact runtime commands a real run would
+- `xynoros start --dry-run` prints the exact runtime commands a real run would
   execute — the legibility answer to "what does this binary actually do".
 - **No secret value is ever on a container's command line**, where `ps` shows
   it to every user on the machine. A container gets `--env NAME`, and the
@@ -420,13 +420,13 @@ xynolog stop
   `ANTHROPIC_API_KEY`, and the databases' passwords alike. Hosts, ports, client
   ids and paths stay visible. `inspect` still shows a running container's
   environment; that is what delivering secrets as environment means.
-- **`xynolog status` reports by what each service is part of.** KNOWLEDGE
+- **`xynoros status` reports by what each service is part of.** KNOWLEDGE
   BASES has an entry for each knowledge base's stack — the one of the KB you
   stand in, else each one running — headed by its name and did:web: its
   clone, where it runs, where its secrets are kept, and a line each for its
   record, index and issuer, a mark per service and the state of any that is
   not healthy. Then how many KBs are known, local file:// clones and
-  codespace-hosted https:// repos alike (`xynolog roots` lists them). The
+  codespace-hosted https:// repos alike (`xynoros roots` lists them). The
   services every knowledge base shares follow, a table for each group:
   KNOWLEDGE WORKERS (each worker), PROVIDERS (inference and
   embedding, with the models each KB was started with) and TELEMETRY (the
@@ -440,7 +440,7 @@ xynolog stop
   (`its stores`), with each store's own directory, what it takes on disk and
   what it holds, largest first; and an `all KBs` row totaling every
   knowledge base's directory, with orphaned ones (the KB root no longer
-  exists) called out alongside the `xynolog clean --root <key>` that
+  exists) called out alongside the `xynoros clean --root <key>` that
   removes each. Sizes are what the files take on disk, not their lengths: a
   vector store's sparse files are long and take little. Roots and KBs are the durable
   things; a stack is status layered on one of them. A service's row — each
@@ -467,13 +467,13 @@ xynolog stop
   codespace** (an ssh would, resuming compute billing), so `--refresh` on a
   stopped one says so and skips.
 - **A failed health gate shows the crash where it is**: the launcher prints
-  the last ~20 lines of that container's own logs plus the `xynolog logs
+  the last ~20 lines of that container's own logs plus the `xynoros logs
   --service <name>` pointer — the cause of a startup crash is usually
   sitting right there. Service containers run **without `--rm`** for the
   same reason: with it, a container that CRASHES during the gate removes
   itself, destroying the very logs that explain it ("No such container").
   Without it the container remains,
-  Exited and inspectable — status shows it, `xynolog logs` reads it — until
+  Exited and inspectable — status shows it, `xynoros logs` reads it — until
   the next start's preflight or a stop sweeps it. Cleanup is the
   launcher's explicit job at both ends; `--rm` would only subtract the
   evidence. (One-shot busybox probes keep `--rm` — nothing to keep.) And on macOS, a KB root under `~/Desktop`, `~/Documents` (only when
@@ -483,7 +483,7 @@ xynolog stop
   -35 — typically only once the event log is non-empty, which masquerades as
   a regression. A warning, not a refusal: eviction state isn't stable, and
   the same setup can run fine for months.
-- `xynolog stop` sweeps **every** installed runtime by default, so a stack
+- `xynoros stop` sweeps **every** installed runtime by default, so a stack
   started under `--runtime docker` can't survive a plain stop. Stop's job
   isn't done until the ports are actually free: `start` records the host
   ports the stack claimed (`ports` in `stack.json`), and `stop` polls them
@@ -501,7 +501,7 @@ xynolog stop
   deliberately no `--force-kill-ports`-style option: the launcher owns
   everything named `xynolog-*` across every runtime it can see, and never
   signals anything else.)
-- **`xynolog stop --group <name>` stops one group of services**, named as
+- **`xynoros stop --group <name>` stops one group of services**, named as
   `status` reads them. A knowledge base's group (`record`, `index`) takes
   along each of that knowledge base's services that needs one of its own,
   last-started first, and says which and why ("smelter stops too: it needs
@@ -513,23 +513,23 @@ xynolog stop
   here, so it stops alone, and each knowledge base goes on without it:
   `--group issuer` stops the Keycloak and the PostgreSQL every knowledge
   base's realm is in, and their gateways stay up.
-- **`xynolog start --group <name>` starts one group of services**, as
+- **`xynoros start --group <name>` starts one group of services**, as
   `--service` starts one: each of the group's own (re)starts, in start
   order. Each service one of them needs that is not up starts first, and
   the start says which and why ("gateway starts too: the weaver needs it").
-  So after `xynolog stop --group record`, `xynolog start --group index`
+  So after `xynoros stop --group record`, `xynoros start --group index`
   starts the messaging, the gateway and the archivist again before the
   index; with the stack up, it restarts the index alone. A group that reads no config
   (`telemetry`) starts from anywhere.
-- `xynolog about` shows project information and links, the image registry,
+- `xynoros about` shows project information and links, the image registry,
   and which runtimes were detected on PATH.
-- `xynolog runtime start <runtime>` starts a container runtime that is not
+- `xynoros runtime start <runtime>` starts a container runtime that is not
   running and waits, up to two minutes, until it answers: Apple container
   (without installing a kernel), a Podman machine, or Docker Desktop. A
   docker that is not Docker Desktop's is its vendor's to start.
 - Every invocation is logged (invoke + exit lines, with `--password` values
   redacted) to `launcher.log`, in the launcher's log directory
-  ([where](#where-the-launcher-keeps-its-files)). `xynolog status --verbose`
+  ([where](#where-the-launcher-keeps-its-files)). `xynoros status --verbose`
   lists it under LAUNCHER PATHS. Logging is best-effort — it never blocks a
   command.
 - **The launcher derives its work from the documents of the KB's
@@ -559,10 +559,10 @@ xynolog stop
   the dispatcher's, the Smelter's, the Weaver's and the Librarian's also name
   the knowledge base the service serves (`kb`); the Archivist reads it from the
   tree it keeps. Every service but the worker names it by its DID in its
-  telemetry (`xynolog.kb`), by which `xynolog status` reads that knowledge
+  telemetry (`xynolog.kb`), by which `xynoros status` reads that knowledge
   base's numbers and no other's. One address reaches a container through its
   environment instead: the telemetry collector's
-  (`OTEL_EXPORTER_OTLP_ENDPOINT`). `xynolog start --dry-run` lists
+  (`OTEL_EXPORTER_OTLP_ENDPOINT`). `xynoros start --dry-run` lists
   what it would place.
   **The inference driver is who performs inference per the
   engines, not which process the launcher runs**: any engine on `ollama` →
@@ -579,7 +579,7 @@ xynolog stop
   provides it.
 - **The KnowledgeIndex requires a vector store and an embedding model**, so a
   document without either is refused before anything launches: semantic
-  search is always available. `xynolog start`, `--dry-run` and the `xynolog
+  search is always available. `xynoros start`, `--dry-run` and the `xynoros
   init` self-vet read the documents alike, so each enforces it. A `memory`
   vector store is refused with its own explanation: a launcher-managed stack
   runs the Smelter and the Librarian as separate containers, and an
@@ -590,7 +590,7 @@ xynolog stop
   is verified live against Ollama's `/api/tags` and `/api/ps`, with size,
   parameter count and quantization. A model that was never pulled is
   otherwise invisible until a worker reaches
-  for it mid-job and fails, so **`xynolog start` pulls them**: after Ollama is
+  for it mid-job and fails, so **`xynoros start` pulls them**: after Ollama is
   up it lists what is installed and pulls each configured model that is
   absent, over Ollama's HTTP API (one path for both a host process and the
   launcher's container — no `ollama` CLI needed on PATH). Only models Ollama
@@ -643,18 +643,18 @@ xynolog stop
   by walking up from cwd for the knowledge base's own folder. git is not
   part of discovery — the must-be-a-git-clone invariant applies to a full
   start and `--service archivist` (the one service that mounts `/kb`);
-  every other service needs at most that folder. `xynolog status`
+  every other service needs at most that folder. `xynoros status`
   reports the root(s) in its KNOWLEDGE BASES section.
 - The launcher remembers every root a real start used in `roots.json` (beside
   `stack.json`; entries survive stops, vanished paths are flagged not
-  dropped). `xynolog start --root <path|name>` selects a root explicitly — a
+  dropped). `xynoros start --root <path|name>` selects a root explicitly — a
   directory, or the basename of a registered root — winning over
   `XYNOLOG_ROOT` and cwd discovery; the KNOWLEDGE BASES status section
   lists the registry with last-used annotations.
 - **`--config` is sticky per KB**: it names the Inference document a start
-  runs. `xynolog init` records the
+  runs. `xynoros init` records the
   one it wrote on the root's `roots.json` entry, a successful start with an
-  explicit `--config` records the name it ran, and `xynolog settings config
+  explicit `--config` records the name it ran, and `xynoros settings config
   <name>` sets it; later starts without the flag use it (banner says
   `Config: anthropic (this KB's recorded config; override with --config)`;
   status shows it under XYNOLOG ROOTS). An explicit flag always wins and
@@ -665,7 +665,7 @@ xynolog stop
 - **`--runtime` is sticky machine-wide** (a top-level `runtime` field in
   `roots.json` — stacks are singleton-per-machine, so unlike `--config` the
   preference isn't per-KB): an explicit `--runtime` on a successful start is
-  recorded, as `xynolog settings runtime` records one; later bare starts use
+  recorded, as `xynoros settings runtime` records one; later bare starts use
   it (`Container runtime: docker (recorded from last start; override with
   --runtime)`). Selection is three-tiered — a live stack's `stack.json`
   record always wins (rejoin what exists), then the recorded preference,
@@ -676,10 +676,10 @@ xynolog stop
   explicit flag naming a missing runtime is an error.
 - **A start asks its runtime before any secret.** Once its documents hold,
   and before it reads a secret, a start asks its runtime whether it runs, and
-  refuses, naming how to start it (`xynolog runtime start`), when it does
+  refuses, naming how to start it (`xynoros runtime start`), when it does
   not; and it refuses an image tagged `:local` that is not on this machine,
   naming the `make` target in xynolog/images that builds it, as nothing
-  pulls one. `xynolog run` and a `clean` that runs the issuer ask the same.
+  pulls one. `xynoros run` and a `clean` that runs the issuer ask the same.
 - `start` records what it believes the stack IS — the runtime, and each
   service's container name, runtime-reported ID, and image — in `stack.json`
   in the launcher's state home ([where](#where-the-launcher-keeps-its-files)).
@@ -703,7 +703,7 @@ xynolog stop
 - **The images are the documents'**: each service runs the `image` its
   document names, and the launcher writes Xynolog's images at the images
   release this CLI was released with (`upstream.lock.json`):
-  `xynolog init` names `ghcr.io/xynolog/xynolog-gateway:26.12.1` when that
+  `xynoros init` names `ghcr.io/xynolog/xynolog-gateway:26.12.1` when that
   release is 26.12.1, and the worker, which no KB owns, runs the image its
   own document names, written the same way. An image tagged `:local`, built
   on this machine by the images repository's `make build`, is never pulled; a
@@ -712,13 +712,13 @@ xynolog stop
 
 ### Login and upload
 
-`xynolog login` signs in to a running stack's knowledge base through the
+`xynoros login` signs in to a running stack's knowledge base through the
 issuer it trusts: the launcher reads the KB's OAuth resource metadata, runs
 the device authorization grant against that issuer (a URL and a code you
 approve in a browser), and stores the tokens per stack in the launcher
 state home, mode 0600. No password ever reaches the launcher; a script's
 session is the stored refresh token from one interactive sign-in.
-`xynolog yield --upload <file>` then registers files as KB resources.
+`xynoros yield --upload <file>` then registers files as KB resources.
 Files must live under the KB root (storage URIs are repo-relative; the
 content belongs in the repo) — and commit the event files an upload adds
 to the knowledge base's own folder: they ARE the documents. A file in a hidden place is refused:
@@ -738,22 +738,22 @@ session is the Go SDK's, which every SDK's session agrees with
 token is; it renews the token invisibly at the issuer from the stored refresh
 token when the token has expired or the gateway refuses it (announced on
 stderr, kept, retried once); and it forgets a sign-in it cannot renew, so
-`xynolog login` is the fix only when the renewal itself fails — login is a
-rare event, not a routine chore. `xynolog logout` ends a session (the refresh
+`xynoros login` is the fix only when the renewal itself fails — login is a
+rare event, not a routine chore. `xynoros logout` ends a session (the refresh
 token revoked at the issuer, best-effort; the sign-in forgotten either way,
-said plainly when the issuer half didn't complete), and `xynolog status
+said plainly when the issuer half didn't complete), and `xynoros status
 --verbose` lists every stored session under SESSIONS, live-verified against
 the stack when reachable — valid / expired / unverified, never a guess.
 
 The stored sessions are the sign-in store, a contract in
 `protocol/specs/src/sign-in-store`: `<state home>/tokens.json`, which an application
-on any SDK reads and renews too, so one `xynolog login` serves both. The
+on any SDK reads and renews too, so one `xynoros login` serves both. The
 launcher keeps it through the Go SDK's store: every change is made under an
 exclusive lock on `tokens.lock`, a member it does not understand is written
 back as it was, and a file it cannot read is never written over. A renewal
 reads the store again before it writes: tokens another program renewed
 meanwhile stand, a refresh token another program replaced is not spent, and a
-stack signed out meanwhile stays signed out. `xynolog login` keeps the state
+stack signed out meanwhile stays signed out. `xynoros login` keeps the state
 home to its owner, with everything created in it. The entry's shape, the two
 OAuth client ids and the sign-in scope are generated from the spec (`npm run
 generate:go`), the state home runs the spec's cases, and CI fails when any of
@@ -761,23 +761,23 @@ them drifts.
 
 ### Delegating to the stack
 
-Yield and mark each have a hand form and a delegated one. By hand, `xynolog
-yield --upload` registers a file and `xynolog mark <resourceId>` writes one
+Yield and mark each have a hand form and a delegated one. By hand, `xynoros
+yield --upload` registers a file and `xynoros mark <resourceId>` writes one
 annotation from a selector and a body. Delegated, the work is a job, which the
 stack's worker takes, or somebody else signed in to the KB. The launcher creates
 it and follows it to its end, saying since when it waits, who took it, how far
 they are, and who asked for it to stop:
 
-- `xynolog yield --delegate <resourceId> [<annotationId>] --storage-uri
+- `xynoros yield --delegate <resourceId> [<annotationId>] --storage-uri
   <uri> --title <text>` gathers context around the resource (or one of its
   annotations) and generates a new resource from it, at a storage URI where
   there is no file yet. It is written in the language `--language <tag>` names,
   or without it in the one this computer is set to.
-- `xynolog mark --delegate <resourceId> --motivation <m>` has the worker read
+- `xynoros mark --delegate <resourceId> --motivation <m>` has the worker read
   the whole resource and annotate it: `highlighting`, `commenting`,
   `assessing`, `linking` (references to the entity types `--entity-type`
   names) or `tagging` (a tag schema's categories, `--schema` and
-  `--category`). `xynolog browse --entity-types` and `xynolog browse
+  `--category`). `xynoros browse --entity-types` and `xynoros browse
   --tag-schemas` list what a KB offers for those. Each motivation's job takes
   its own options: one it does not take is refused before anything is asked,
   with the options it does take.
@@ -803,26 +803,26 @@ runs.
 
 The record keeps what each write was made with, its instrument, beside who made
 it. Who is the sign-in's: the gateway reads it off the token, and no option says
-it. What is the caller's to say. `xynolog mark` (`--delete` too), `bind`
+it. What is the caller's to say. `xynoros mark` (`--delete` too), `bind`
 (`--unbind` too), `frame` and `yield --upload` each take `--instrument <name>`,
 once for each thing used, and every write the command makes says all of them:
 
 ```bash
-xynolog mark <resourceId> --body-text "Two dates conflict here" --instrument gemma2:27b
+xynoros mark <resourceId> --body-text "Two dates conflict here" --instrument gemma2:27b
 ```
 
 An AI agent that runs a command gives its own model, by the identifier its
 provider gives it, and each command's help asks it to. With no `--instrument`,
-a write says `xynolog` and the launcher's version. `--delegate` takes none: the
+a write says `xynoros` and the launcher's version. `--delegate` takes none: the
 worker does that work, and says what it used.
 
 ### Searching a KB
 
-`xynolog browse` lists and shows what a KB holds; `xynolog match` searches
-it, in two forms. `xynolog match --search <text>` finds resources by text
+`xynoros browse` lists and shows what a KB holds; `xynoros match` searches
+it, in two forms. `xynoros match --search <text>` finds resources by text
 (`match:resources-requested`; `--entity-type` and `--limit` narrow it, and
 `--json` carries the reply's `matchKind`: `lexical` when the text matched,
-`semantic` when nothing did and the resources discuss it instead). `xynolog
+`semantic` when nothing did and the resources discuss it instead). `xynoros
 match <resourceId> <annotationId>` finds the resources that annotation could
 bind to: it gathers the annotation's context, then runs the scored search
 (`match:search-requested`). The two forms exclude each other, and `match`
@@ -847,11 +847,11 @@ The bare ids fill, in order, the places no option filled, so these are one
 command:
 
 ```bash
-xynolog bind <resourceId> <annotationId> <targetResourceId>
+xynoros bind <resourceId> <annotationId> <targetResourceId>
 ```
 
 ```bash
-xynolog bind --annotation <annotationId> <resourceId> <targetResourceId>
+xynoros bind --annotation <annotationId> <resourceId> <targetResourceId>
 ```
 
 An id given twice, by any two of its options, is refused, and so is a bare word
@@ -864,7 +864,7 @@ after `--`, which ends the options: every word after it is an id, a flag's name
 included.
 
 ```bash
-xynolog bind -- <resourceId> -BA3nvXTk3ybl1Qmp_3zZ <targetResourceId>
+xynoros bind -- <resourceId> -BA3nvXTk3ybl1Qmp_3zZ <targetResourceId>
 ```
 
 Before `--`, a word that begins with `-` and is none of the verb's options is
@@ -872,7 +872,7 @@ refused, and the refusal shows the verb's form with `--`.
 
 ### Drawing a participant's attention
 
-`xynolog beckon <resourceId> [<annotationId>]` points everyone watching a KB at
+`xynoros beckon <resourceId> [<annotationId>]` points everyone watching a KB at
 a resource, or at one annotation in it (`beckon:focus`). `--sparkle` marks the
 annotation without scrolling to it (`beckon:sparkle`), so several can be lit at
 once and the participant chooses.
@@ -894,7 +894,7 @@ is genuinely fire-and-forget, and an empty room is a fact, not a failure.
 
 ### Watching a KB
 
-`xynolog listen` streams the KB's live events. `--json` is line-delimited
+`xynoros listen` streams the KB's live events. `--json` is line-delimited
 — scripts parse it, and what else there is to say is on stderr — while the
 default rendering is meant to be READ:
 
@@ -919,12 +919,12 @@ not sent again.
 
 ### Serving AI applications over MCP
 
-`xynolog mcp` is an MCP server over stdio: an AI application runs it and
-reaches every KB this machine has signed in to, as the person `xynolog login`
+`xynoros mcp` is an MCP server over stdio: an AI application runs it and
+reaches every KB this machine has signed in to, as the person `xynoros login`
 signed in, through the Go SDK. Setting it up is one line,
 
 ```bash
-claude mcp add xynolog -- xynolog mcp
+claude mcp add xynoros -- xynoros mcp
 ```
 
 and [Connecting an AI application](https://github.com/xynolog/docs/blob/main/builder/AI-APPLICATIONS.md) has
@@ -935,7 +935,7 @@ the other clients' form. What the server does that a verb does not:
   argument names one by its key, `local:<did-key>` or `codespace:<owner>/<name>`, and
   `kb` goes no further than choosing the client: no request to a gateway
   carries it. A session the SDK reports over ends that call, and the next one
-  is refused at once, naming `xynolog login`, without asking the issuer again.
+  is refused at once, naming `xynoros login`, without asking the issuer again.
 - **The tools are a curated set**, named by the verbs, in Protocol's
   `specs/src/mcp/tools.json`, which names the SDK methods each tool calls and
   gives a reason for every method of the client surface no tool calls;
@@ -949,7 +949,7 @@ the other clients' form. What the server does that a verb does not:
   a protocol error.
 - **A write names the application that called**: the record keeps the `name` and
   `version` the application gives MCP as its `clientInfo` as what the write was
-  made with, or `xynolog mcp` and the launcher's version for one that gives no
+  made with, or `xynoros mcp` and the launcher's version for one that gives no
   name. No tool takes it as an argument. What a delegated job writes names what
   its worker used, and not the application.
 - **A resource that a tool makes has a language**: the one the call names, or
@@ -972,8 +972,8 @@ the other clients' form. What the server does that a verb does not:
   job as an MCP task would, and a job that is another person's, or that the
   queue no longer keeps, is unknown.
 - **A codespace whose forward is down is said, and nothing is started**: the
-  tool answers with `xynolog status --repo <owner/name>`, which re-establishes
-  a running codespace's forward. The test is the one `xynolog status` lists
+  tool answers with `xynoros status --repo <owner/name>`, which re-establishes
+  a running codespace's forward. The test is the one `xynoros status` lists
   active stacks by: the forward's process is the launcher's, and its port
   answers.
 - **stdout is the protocol's alone.** Whatever else the process prints goes
@@ -983,7 +983,7 @@ the other clients' form. What the server does that a verb does not:
 
 ### Serving Desktop over the control API
 
-`xynolog control` serves the launcher's control API on stdio: JSON-RPC 2.0,
+`xynoros control` serves the launcher's control API on stdio: JSON-RPC 2.0,
 one message per line. A program, Desktop, drives the launcher with it the way
 a person drives the commands. Each method is a command, run by the code the
 command runs:
@@ -994,18 +994,18 @@ command runs:
   `control` group of `protocol/specs/src/errors/codes.json`.
 
 `roots.init` creates and registers a local knowledge base by running
-`xynolog init` with explicit parameters. Desktop supplies the destination and
+`xynoros init` with explicit parameters. Desktop supplies the destination and
 permanent identity; it does not request template copying or overwrite an
 existing knowledge base.
 
-`service.run` (`xynolog run`) is how the conformance harness holds a service
+`service.run` (`xynoros run`) is how the conformance harness holds a service
 to Protocol. It runs one of a knowledge base's own services once, from the
 image its stack documents name, unsupervised. The instance gets the caller's
 document, arguments, environment and mounts, runs as the launcher's own
 user, and has its ports published on the host address `service.host` names.
 The run sends `notifications/serviceStarted`, then each line the instance
 writes, with its stream, in `notifications/serviceOutput`. It is answered with
-the instance's exit. `service.signal` (`xynolog signal`) sends the instance
+the instance's exit. `service.signal` (`xynoros signal`) sends the instance
 SIGTERM and then SIGKILL 30 seconds later, or SIGKILL at once. A stop of the
 knowledge base removes every instance a launcher left behind, each given the
 same 30 seconds, before it stops the stack they work with.
@@ -1045,7 +1045,7 @@ Every container the launcher runs carries an explicit `--memory` ceiling (no
 silent runtime defaults — Apple container would quietly size each
 per-container VM at 1G, where a JVM graph or a loaded model dies; docker would
 leave it unlimited inside its shared VM). A container a document describes
-runs at the `resources.limits.memory` that document states, which `xynolog
+runs at the `resources.limits.memory` that document states, which `xynoros
 init` writes from one table in the launcher; Ollama and the telemetry
 containers run at that table's own
 ([Configuration](https://github.com/xynolog/docs/blob/main/operator/administration/CONFIGURATION.md#memory)).
@@ -1072,7 +1072,7 @@ their makers mean them to.
 
 ### Keeping services alive
 
-`xynolog start` exits once the stack is up, so nothing outside a container is
+`xynoros start` exits once the stack is up, so nothing outside a container is
 left watching it. On a laptop that would mean a service that crashes at 2am
 stays dead until you notice.
 
@@ -1098,7 +1098,7 @@ crash-looping process would read as perfectly healthy from outside.
 
 **The limit worth knowing:** the supervisor restarts a dead *process*, never a
 dead *container*. If the runtime or the host VM kills the container itself,
-nothing notices until the next `xynolog status`. Closing that gap would need
+nothing notices until the next `xynoros status`. Closing that gap would need
 something resident on the host, which the launcher deliberately is not.
 
 ### The messaging daemon
@@ -1121,14 +1121,14 @@ daemon. It serves that knowledge base alone: a start, a dry run too, refuses
 a knowledge base whose `servers` names the broker another registered root's
 KnowledgeBase document names (the same host and port), unless that root is a
 clone of the same knowledge base. The daemon runs one way — `-js -sd /data` with the state mount —
-because both drivers use the store. `xynolog status` lists it as
+because both drivers use the store. `xynoros status` lists it as
 `messaging (NATS)`.
 
 Unlike the Xynolog service processes, this is a stock third-party image, so it
 is **outside the supervision census above**: nothing restarts it if it stops.
 On a broker outage the gateway keeps reading healthy and its emits fail until
 the broker returns; the recovery mechanism is to start the container again
-(`xynolog start --service messaging`, or the runtime directly), after which the
+(`xynoros start --service messaging`, or the runtime directly), after which the
 gateway reconnects on its own — no gateway restart. The gateway logs
 `[signal BROKER-DOWN]` when the connection drops and `[signal BROKER-RECONNECTED]`
 when it returns.
@@ -1150,14 +1150,14 @@ queue and signals), `state/`
 (views and projections), `gateway/` and `librarian/` (each
 service's supervisor's events log) — and `logs/`, the container logs a start
 keeps before it removes the containers. Its kept secrets are files beside
-them, unless `xynolog settings secret-store` names another store. `shared/`
+them, unless `xynoros settings secret-store` names another store. `shared/`
 holds `postgres/`, the database of the issuer every knowledge base here signs
 in at, each in its own realm; `qdrant/`, the shared Qdrant's, each knowledge
 base naming it in collections of its own; and the values the launcher keeps
 for the machine: each worker's key and the issuer's passwords, always files.
 
 This is none of the knowledge base itself, which is its root: the working tree
-you start from. `xynolog status --verbose`, run from a root, prints that root,
+you start from. `xynoros status --verbose`, run from a root, prints that root,
 the directory its stores are in, and what each store takes on disk.
 
 ### Where state lives
@@ -1182,7 +1182,7 @@ different image announces it is clearing the stale store and lets the normal
 rebuild repopulate it — freshness by rebuild, never a refusal. The shared
 Qdrant's (`shared/qdrant`) is every knowledge base's index naming it, so a
 start whose vector store document names another image refuses, as the
-issuer's PostgreSQL does, and `xynolog clean --shared --store vectors`
+issuer's PostgreSQL does, and `xynoros clean --shared --store vectors`
 clears it. (The Neo4j subdirs are host-side mode 777: its
 entrypoint refuses to boot unless its `test -w` gate passes, and Apple
 container's virtiofs won't let it chown a mount root.)
@@ -1193,7 +1193,7 @@ The state tree (`state/`) is the Archivist's alone, and the gateway and the
 Librarian each mount a store of their own (`gateway/`, `librarian/`) for their
 supervisor's events log, which no image stamps.
 
-`xynolog clean` is the one way this state dies: it removes the current
+`xynoros clean` is the one way this state dies: it removes the current
 root's state directory (`--store identity-store|vectors|graph|messaging|state|gateway|librarian`
 scopes to one
 store; `--dry-run` shows what would go, with sizes; `--root <path|name|key>`
@@ -1210,13 +1210,13 @@ named by its DID, through Qdrant's API with the machine's key, and leaves
 every other knowledge base's; with the shared Qdrant not running, the clean runs it for the delete
 and stops it again. A shared Keycloak or Qdrant recorded as running that does
 not answer is refused rather than run in its place.
-`xynolog clean --shared --store identity-store` removes that PostgreSQL's
+`xynoros clean --shared --store identity-store` removes that PostgreSQL's
 store, and every realm in it, once no recorded stack signs in at the issuer
-and its server is stopped (`xynolog stop --group issuer`); the issuer's
+and its server is stopped (`xynoros stop --group issuer`); the issuer's
 passwords stay, so its next boot reuses them, and each knowledge base's next
-start creates its realm afresh. `xynolog clean --shared --store vectors`
+start creates its realm afresh. `xynoros clean --shared --store vectors`
 removes the shared Qdrant's store, and every index in it, once no recorded
-stack keeps its index there and the shared Qdrant is stopped (`xynolog stop
+stack keeps its index there and the shared Qdrant is stopped (`xynoros stop
 --service vectors`); each knowledge base's next start indexes it afresh.
 `--shared` and `--root` are refused together.
 `stop` itself never touches state; stopping and restarting is exactly the
@@ -1227,12 +1227,12 @@ What the launcher knows of the machine as a whole — the stack record, the
 registry of knowledge bases, the sign-ins, the shared services' documents —
 lives under its *state* home instead. On macOS and Windows the two are one
 directory, so `roots/` and `roots.json` sit side by side and the distinction is
-invisible. On Linux they are deliberately different trees. `xynolog clean`
+invisible. On Linux they are deliberately different trees. `xynoros clean`
 removes a root's data, and nothing in the state home.
 
 ## Development
 
-The CLI entry point is [`cmd/xynolog`](cmd/xynolog). Its implementation is in
+The CLI entry point is [`cmd/xynoros`](cmd/xynoros). Its implementation is in
 [`internal/launcher`](internal/launcher/README.md), and the Xynolog Go SDK is an
 external module dependency.
 
@@ -1246,9 +1246,9 @@ make vet    # run go vet
 make clean  # remove generated build and staged SDK artifacts
 ```
 
-Release binaries are written to `dist/xynolog_<os>_<arch>` (Windows binaries
+Release binaries are written to `dist/xynoros_<os>_<arch>` (Windows binaries
 have a `.exe` suffix). When the host matches one of those targets, `make` also
-copies that executable to `dist/xynolog` for convenient local use. Override the
+copies that executable to `dist/xynoros` for convenient local use. Override the
 matrix with `BUILD_TARGETS="linux/arm64 windows/amd64"` when needed.
 
 The tests in `launcher_test.go` are the executable spec: golden files under
@@ -1257,7 +1257,7 @@ fake-runtime binary (`internal/launcher/fakert`) impersonates
 container/docker/podman/git, and lsof/ps (netstat/tasklist on Windows), on a
 private PATH — tests never touch a real runtime. If a behavior change is
 intended, adjudicate deliberately (the goldens are the spec), then refresh
-them with `go test -run <Test> ./cmd/xynolog -update-goldens`. The goldens are written on
+them with `go test -run <Test> ./cmd/xynoros -update-goldens`. The goldens are written on
 Linux, with placeholders for every host path; a run on macOS or Windows
 compares against them as that system runs.
 
@@ -1266,7 +1266,7 @@ are skipped where none is named. `bash scripts/test-keycloak-live.sh` starts the
 Keycloak the launcher runs, in a container of its own, and runs them, as CI does.
 
 What of the libraries the scenarios reach is measured by the launcher they
-run, not by the test binary: `go test ./cmd/xynolog -launcher-coverdir=<dir>` builds that
+run, not by the test binary: `go test ./cmd/xynoros -launcher-coverdir=<dir>` builds that
 launcher with coverage of itself and `internal/launcher`, and every run
 of it writes there. `go tool covdata percent -i <dir>` reads it, and `go tool covdata
 textfmt -i <dir> -o <file>` writes it as a profile. `go test -coverprofile`
@@ -1281,4 +1281,4 @@ stop the stack first, or run the tests in a container.
 
 The `release` workflow builds archives for macOS, Linux, and Windows, along with
 Linux `.deb` and `.rpm` packages, checksums, and SBOMs from each `vX.Y.Z` tag.
-Release artifacts are published to the Xynolog GitHub Release for that tag.
+Release artifacts are published to the Xynoros GitHub Release for that tag.

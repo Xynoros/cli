@@ -4,13 +4,13 @@ import (
 	"strings"
 	"testing"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	xynolog "github.com/xynolog/sdk/go"
 )
 
 // A person watching a KB needs to read the room, not decode it. These pin the
-// three gaps `xynolog listen` closes for a human reader: ids that should be
+// three gaps `xynoros listen` closes for a human reader: ids that should be
 // names, presence that is a STATE rather than a pair of events, and a stream
 // that shows only the participant's half of the conversation.
 

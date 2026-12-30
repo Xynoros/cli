@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/xynolog/cli"
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // workerPoolDocument: the workers' document as a command read it.

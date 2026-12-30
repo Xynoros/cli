@@ -8,7 +8,7 @@ package launcher
 // client, or a claim on one, is reconciled in place, through the admin API.
 //
 //   - reconcileAccounts, the services' and the workers' accounts: by every
-//     start, and by `xynolog identity sync`.
+//     start, and by `xynoros identity sync`.
 //   - syncRealm, which adds what people sign in through and the lifetime of a
 //     token: by the command alone.
 //
@@ -320,11 +320,11 @@ func failAccounts(u *UI, what string, err error) {
 	}
 	u.Refuse(api.ControlErrorCodeWorkerNameTaken, "%s: %v", what, err)
 	fmt.Fprintf(os.Stderr, "  If somebody else runs that worker, switch this machine's off here, and use one with a name of its own:\n")
-	fmt.Fprintf(os.Stderr, "    xynolog worker kb remove --worker %s\n", taken.name)
-	fmt.Fprintf(os.Stderr, "    xynolog worker add <name> --inference <provider>\n")
+	fmt.Fprintf(os.Stderr, "    xynoros worker kb remove --worker %s\n", taken.name)
+	fmt.Fprintf(os.Stderr, "    xynoros worker add <name> --inference <provider>\n")
 	fmt.Fprintf(os.Stderr, "  If it was this machine's, give the account the key this machine has now:\n")
-	fmt.Fprintf(os.Stderr, "    xynolog worker key --worker %s > worker-key.json\n", taken.name)
-	fmt.Fprintf(os.Stderr, "    xynolog identity grant %s --key worker-key.json\n", taken.name)
+	fmt.Fprintf(os.Stderr, "    xynoros worker key --worker %s > worker-key.json\n", taken.name)
+	fmt.Fprintf(os.Stderr, "    xynoros identity grant %s --key worker-key.json\n", taken.name)
 }
 
 // reconcileAccounts brings every account of Xynolog's own at realm to what
@@ -507,7 +507,7 @@ func adminToken(base, user, pass string) (string, error) {
 		if refusal.Error == "invalid_grant" {
 			return "", fmt.Errorf("the bootstrap admin login was refused (%s) — is KC_BOOTSTRAP_ADMIN_PASSWORD the one this realm's database was created with?", refusal.Description)
 		}
-		return "", fmt.Errorf("the bootstrap admin login was refused: HTTP %d %s (%s) — Keycloak's master realm takes plain HTTP only from an address it counts as private; `xynolog start` opens it to this machine, and warns when it cannot", resp.StatusCode, refusal.Error, refusal.Description)
+		return "", fmt.Errorf("the bootstrap admin login was refused: HTTP %d %s (%s) — Keycloak's master realm takes plain HTTP only from an address it counts as private; `xynoros start` opens it to this machine, and warns when it cannot", resp.StatusCode, refusal.Error, refusal.Description)
 	}
 	var body struct {
 		AccessToken string `json:"access_token"`

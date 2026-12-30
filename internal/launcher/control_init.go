@@ -11,14 +11,14 @@ import (
 	"github.com/xynolog/sdk/go/api"
 )
 
-// controlRootsInit: initialize a local clone through xynolog init itself, so
+// controlRootsInit: initialize a local clone through xynoros init itself, so
 // the machine API and the command share one implementation of KB birth.
 func controlRootsInit(req *controlRequest, u *UI) (any, *controlFailure) {
 	return controlRootsInitWith(req, u, os.Executable, exec.CommandContext)
 }
 
 // controlRootsInitWith keeps process discovery and invocation injectable for
-// tests without splitting the machine API's implementation from `xynolog init`.
+// tests without splitting the machine API's implementation from `xynoros init`.
 func controlRootsInitWith(
 	req *controlRequest,
 	u *UI,
@@ -79,7 +79,7 @@ func controlRootsInitWith(
 		if message == "" {
 			message = err.Error()
 		}
-		u.Fail("xynolog init failed: %s", message)
+		u.Fail("xynoros init failed: %s", message)
 		return nil, failed(u, api.ControlErrorCodeFailed)
 	}
 	return api.RootsInitResult{Path: p.Path}, nil
@@ -95,7 +95,7 @@ func withoutXynologRoot(env []string) []string {
 	return result
 }
 
-// controlInitOutput turns each line xynolog init prints into a live progress
+// controlInitOutput turns each line xynoros init prints into a live progress
 // notice, while retaining the output for a useful structured failure.
 type controlInitOutput struct {
 	mu      sync.Mutex

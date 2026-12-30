@@ -17,7 +17,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // anotherWorkerKey: the key of a worker on somebody else's machine.
@@ -168,7 +168,7 @@ func TestGrantAndRevokeTouchNoUsersEndpoint(t *testing.T) {
 	}
 }
 
-// A grant reads what `xynolog worker key` prints on the worker's machine, in
+// A grant reads what `xynoros worker key` prints on the worker's machine, in
 // either form, and registers the same key from both.
 func TestAGrantReadsWhatTheWorkerKeyVerbPrints(t *testing.T) {
 	k := testWorkerKey()

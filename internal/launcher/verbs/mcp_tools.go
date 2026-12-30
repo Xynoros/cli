@@ -1,6 +1,6 @@
 package verbs
 
-// mcp_tools.go — the work of each of `xynolog mcp`'s tools (mcptools.Tools
+// mcp_tools.go — the work of each of `xynoros mcp`'s tools (mcptools.Tools
 // names them, and the SDK methods each calls). A tool's arguments are read
 // into the SDK's generated types after its input schema has held them, and
 // each is passed on as it was given: one the caller left out is left out, and
@@ -13,7 +13,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	"github.com/xynolog/sdk/go/api"
 )

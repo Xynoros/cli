@@ -1,6 +1,6 @@
 package verbs
 
-// listen_render.go — the human half of `xynolog listen`.
+// listen_render.go — the human half of `xynoros listen`.
 //
 // One line per event, with whatever identifier the payload happens to carry,
 // is enough to follow a job and not enough to read a room. Whoever beckons
@@ -31,7 +31,7 @@ import (
 	"strings"
 	"time"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/bus"

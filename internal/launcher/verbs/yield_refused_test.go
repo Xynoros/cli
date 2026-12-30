@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // An upload the gateway refuses is told in the gateway's words, whatever the
@@ -52,5 +52,5 @@ func TestAnUploadToAGatewayThatIsGoneSaysSo(t *testing.T) {
 			t.Error("an upload nobody answered exits 0")
 		}
 	})
-	harness.MustContainAll(t, "the failure", errOut, "Gateway unreachable", "Is the stack up?  xynolog status")
+	harness.MustContainAll(t, "the failure", errOut, "Gateway unreachable", "Is the stack up?  xynoros status")
 }

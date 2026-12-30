@@ -1,6 +1,6 @@
 package verbs
 
-// `xynolog mcp`'s resources, each named by its link, as every client of a
+// `xynoros mcp`'s resources, each named by its link, as every client of a
 // knowledge base names it: the knowledge base's did:web, never the key this
 // machine keeps it under. A link that names no one knowledge base this
 // machine is signed in to is refused, and the server picks none.
@@ -19,8 +19,8 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
-	"github.com/xynolog/cli/internal/launcher/harness"
+	launcher "github.com/xynoros/cli/internal/launcher"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"

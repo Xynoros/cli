@@ -1,6 +1,6 @@
 package verbs
 
-// beckon.go — `xynolog beckon`: draw a participant's attention to a
+// beckon.go — `xynoros beckon`: draw a participant's attention to a
 // resource or annotation. Fire-and-forget by design: beckon:focus is a
 // broadcast launcher.UI signal with no reply channel, so this verb reports what it
 // SENT, never that anyone saw it. Claiming delivery would be a lie the
@@ -10,16 +10,16 @@ import (
 	"fmt"
 	"strings"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/bus"
 )
 
-const beckonIDs = "xynolog beckon [options] -- <resourceId> [<annotationId>]"
+const beckonIDs = "xynoros beckon [options] -- <resourceId> [<annotationId>]"
 
-const beckonUsage = `Usage: xynolog beckon --resource <resourceId> [--annotation <id>] [--sparkle]
-       xynolog beckon <resourceId> [<annotationId>] [--sparkle]
+const beckonUsage = `Usage: xynoros beckon --resource <resourceId> [--annotation <id>] [--sparkle]
+       xynoros beckon <resourceId> [<annotationId>] [--sparkle]
 
 Draw attention to a resource (or one annotation in it) for anyone watching
 this KB.
@@ -39,7 +39,7 @@ Options:
 ` + idsNote + `
   ` + beckonIDs + `
 
-Requires a session:  xynolog login
+Requires a session:  xynoros login
 
 This is a broadcast signal: it has no reply, so the command can confirm only
 that the signal was sent — not that a participant is watching.

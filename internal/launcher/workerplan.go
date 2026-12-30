@@ -12,8 +12,8 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // workerAsked: what a start was asked of one worker.
@@ -143,7 +143,7 @@ func (w *workersPlan) place(gatewayPort int) error {
 	}
 	for _, name := range workersInOrder(before.Workers) {
 		if slices.ContainsFunc(before.Workers[name].Elsewhere, func(kb servedKB) bool { return kb.Domain == w.domain }) {
-			return fmt.Errorf("the worker %s serves %s as a knowledge base somebody else runs, and it is the one this start runs: remove it (xynolog worker kb remove %s --worker %s)", name, w.domain, w.domain, name)
+			return fmt.Errorf("the worker %s serves %s as a knowledge base somebody else runs, and it is the one this start runs: remove it (xynoros worker kb remove %s --worker %s)", name, w.domain, w.domain, name)
 		}
 	}
 	// The addresses are the start's to know, and decide nothing here.
@@ -253,9 +253,9 @@ func (w workersPlan) keysNamed(name string, serving servingWorker) []namedKey {
 		if d.name != name {
 			continue
 		}
-		remedy := "Or switch the worker off here:  xynolog worker kb remove --worker " + name
+		remedy := "Or switch the worker off here:  xynoros worker kb remove --worker " + name
 		if !w.isOn(name) {
-			remedy = "Or remove the worker:  xynolog worker remove " + name
+			remedy = "Or remove the worker:  xynoros worker remove " + name
 		}
 		for _, j := range d.jobs {
 			if key := d.providers[j.engine.Provider].ApiKey; key != nil {
@@ -266,7 +266,7 @@ func (w workersPlan) keysNamed(name string, serving servingWorker) []namedKey {
 	for _, kb := range serving.Local {
 		for _, variable := range providerKeys(kb) {
 			add(variable, fmt.Sprintf("%s, which the worker %s serves too,", kb.Domain, name),
-				fmt.Sprintf("Or switch the worker off there:  xynolog worker kb remove --worker %s --root <its folder>", name))
+				fmt.Sprintf("Or switch the worker off there:  xynoros worker kb remove --worker %s --root <its folder>", name))
 		}
 	}
 	return keys
@@ -335,9 +335,9 @@ func (w workersPlan) runsNone() bool {
 // errNoWorker: the refusal of a start of workers that would run none.
 func (w workersPlan) errNoWorker() error {
 	if w.asked.name != "" {
-		return fmt.Errorf("the worker %s is off at this knowledge base: switch it on (xynolog worker kb add --worker %s)", w.asked.name, w.asked.name)
+		return fmt.Errorf("the worker %s is off at this knowledge base: switch it on (xynoros worker kb add --worker %s)", w.asked.name, w.asked.name)
 	}
-	return fmt.Errorf("every worker is off at this knowledge base: switch one on (xynolog worker kb add --worker %s)", localWorker)
+	return fmt.Errorf("every worker is off at this knowledge base: switch one on (xynoros worker kb add --worker %s)", localWorker)
 }
 
 // unknownWorker: a name that is no worker's of where — a knowledge base, or

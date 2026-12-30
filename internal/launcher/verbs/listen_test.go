@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
-	"github.com/xynolog/cli/internal/launcher/harness"
+	launcher "github.com/xynoros/cli/internal/launcher"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
@@ -16,7 +16,7 @@ import (
 	"github.com/xynolog/sdk/go/xynologtest"
 )
 
-// `xynolog listen`, in process against the faulty transport. It runs until
+// `xynoros listen`, in process against the faulty transport. It runs until
 // it is stopped, so each test drives it from another goroutine: it asks for
 // the resources' names once its stream's listener is held, so what is
 // delivered from that request on is heard; and it ends, saying so, when the

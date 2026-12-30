@@ -19,8 +19,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
 	xynolog "github.com/xynolog/sdk/go"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // Every worker's key is kept under the worker's name.
@@ -143,7 +143,7 @@ func TestTheRealmRegistersTheWorkerByItsKey(t *testing.T) {
 	}
 }
 
-// What `xynolog worker key` prints for an issuer to register: one key, named
+// What `xynoros worker key` prints for an issuer to register: one key, named
 // by the thumbprint each assertion names, whose modulus and exponent are the
 // key's — and no private member.
 func TestTheWorkerKeySetNamesTheKeyByItsThumbprint(t *testing.T) {
@@ -193,7 +193,7 @@ func TestTheWorkerIsHandedItsKeyOffTheCommandLine(t *testing.T) {
 	}
 }
 
-// `xynolog worker key` prints the worker key — the one the realm holds — as
+// `xynoros worker key` prints the worker key — the one the realm holds — as
 // a key set, or with --pem as a PEM with its key id beside it, and never the
 // private half.
 func TestTheWorkerVerbPrintsThePublicKey(t *testing.T) {

@@ -24,7 +24,7 @@ import (
 
 	"github.com/xynolog/sdk/go/api"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // presence: whether a role is part of this stack, and WHO runs it. What the
