@@ -16,7 +16,8 @@ import (
 )
 
 // controlHandler runs one request's operation, saying what it does through u:
-// its result, or why it failed.
+// its result, or why it failed. What it returns once its request is cancelled
+// is not sent.
 type controlHandler func(req *controlRequest, u *UI) (any, *controlFailure)
 
 // controlHandlers: the handler of each method of control.Methods

@@ -139,7 +139,7 @@ func TestControlRequestCases(t *testing.T) {
 				return resultOfMethod(req.method.Name), nil
 			}))
 			s.receive([]byte(c.Line))
-			s.running.Wait()
+			s.finish()
 			lines := protocol.lines()
 			if c.Answer == nil {
 				if len(lines) != 0 {

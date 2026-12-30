@@ -801,7 +801,7 @@ func TestARequestSendsOnlyWhatItsRowLists(t *testing.T) {
 	}
 	for _, m := range control.Methods {
 		s, protocol := codecServer(t, controlHandlers)
-		req := &controlRequest{id: id, method: m, server: s}
+		req := &controlRequest{id: id, method: m, ctx: t.Context(), server: s}
 		req.ui().Log("a line")
 		sent := len(protocol.lines())
 		if want := slices.Contains(m.Sends, "notifications/progress"); (sent == 1) != want || sent > 1 {
@@ -809,7 +809,7 @@ func TestARequestSendsOnlyWhatItsRowLists(t *testing.T) {
 		}
 	}
 	s, protocol := codecServer(t, controlHandlers)
-	about := &controlRequest{id: id, method: control.LauncherAbout.MethodRow, server: s}
+	about := &controlRequest{id: id, method: control.LauncherAbout.MethodRow, ctx: t.Context(), server: s}
 	s.notify(about, "notifications/userAction", api.UserAction{RequestId: id, VerificationUri: "https://issuer.example/device", UserCode: "ABCD-EFGH", ExpiresInSeconds: 600})
 	if lines := protocol.lines(); len(lines) != 0 {
 		t.Errorf("launcher.about sent %v, which its row lists none of", lines)

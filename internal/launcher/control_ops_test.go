@@ -59,6 +59,7 @@ func answeredBy(t *testing.T, operations map[string]controlHandler, method, para
 		ctx: ctx, cancel: cancel, server: s}
 	result, failure := req.operate()
 	s.answer(req, result, failure)
+	s.finish()
 	for _, line := range protocol.lines() {
 		var message struct {
 			ID json.RawMessage `json:"id"`

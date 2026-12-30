@@ -73,7 +73,7 @@ func controlRootsInitWith(
 	output.finish()
 	if err != nil {
 		if req.ctx.Err() != nil {
-			return nil, cancelled(true)
+			return nil, nil
 		}
 		message := strings.TrimSpace(output.String())
 		if message == "" {
