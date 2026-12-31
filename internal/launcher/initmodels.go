@@ -21,10 +21,10 @@ import (
 
 // defaultAnthropicModel: what init binds when it can neither be told a model
 // nor fetch the list. A CHOICE, not a derivation — the same kind
-// defaultOllamaModel is — and the one the template every forked KB starts
-// from binds, so a born KB and a forked one agree. It is recorded
-// UNVALIDATED: a model can be withdrawn, and the warning says so.
-const defaultAnthropicModel = "claude-sonnet-4-5-20250929"
+// defaultOllamaModel is. A KB copied from the template binds the model the
+// template names, which can be another. It is recorded UNVALIDATED: a model
+// can be withdrawn, and the warning says so.
+const defaultAnthropicModel = "claude-sonnet-5-6"
 
 // resolveAnthropicModel validates (key in hand) or passes through with a
 // warning (keyless). model=="" with a key picks the ONE editorial default:

@@ -12386,6 +12386,25 @@ func TestInitAnthropicPickerValidatesAgainstLiveList(t *testing.T) {
 		t.Fatalf("keyless: exit %d\nstderr:\n%s", code, stderr)
 	}
 	mustContain(t, "unvalidated warning", stdout+stderr, "unvalidated")
+
+	// Keyless, and no model named: init binds its default for both actors and
+	// every job, and says which model that is.
+	s4 := newScenario(t, "container")
+	s4.cwd = t.TempDir()
+	stdout, stderr, code = s4.run(t, append(base, "--name", "kb4")...)
+	if code != 0 {
+		t.Fatalf("keyless default: exit %d\nstderr:\n%s", code, stderr)
+	}
+	inference, err := os.ReadFile(filepath.Join(s4.cwd, servicetexts.ArchivistLayoutStackInference("anthropic")))
+	if err != nil {
+		t.Fatalf("generated Inference document missing: %v", err)
+	}
+	_, model, _ := strings.Cut(string(inference), "model: ")
+	model, _, _ = strings.Cut(model, "\n")
+	if n := strings.Count(string(inference), "model: "+model+"\n"); n != 8 {
+		t.Errorf("%q is bound %d times, want for both actors and every job (8):\n%s", model, n, inference)
+	}
+	mustContain(t, "default announced", stdout+stderr, "binding "+model+", recorded unvalidated")
 }
 
 func TestInitOllamaModelsValidatedByRegistry(t *testing.T) {
