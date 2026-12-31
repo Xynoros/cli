@@ -13,9 +13,9 @@ import (
 
 const gatewayImage = "ghcr.io/xynolog/xynolog-gateway:latest"
 
-// xynolog: a release of Xynolog's, by workflow.
+// xynolog: a release of Xynoros service images, by workflow.
 func xynolog(workflow string) Release {
-	return Release{Repository: "xynolog/images", Workflow: workflow}
+	return Release{Repository: "xynoros/images", Workflow: workflow}
 }
 
 // released: the gateway as a services release publishes it, with build
@@ -112,7 +112,7 @@ func (a *authority) trustedMaterial() (root.TrustedMaterial, []verify.VerifierOp
 }
 
 const (
-	servicesWorkflow = "https://github.com/xynolog/images/.github/workflows/publish-service-images.yml"
+	servicesWorkflow = "https://github.com/xynoros/images/.github/workflows/publish-service-images.yml"
 	servicesRelease  = servicesWorkflow + "@refs/tags/v0.7.0"
 )
 

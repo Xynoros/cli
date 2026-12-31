@@ -13,7 +13,7 @@ import (
 )
 
 // serviceDockerfile: the image recipe of a service that ships as an image, in
-// the checkout of xynolog/images the lock names.
+// the checkout of xynoros/images the lock names.
 func serviceDockerfile(t *testing.T, service string) string {
 	t.Helper()
 	return harness.ImagesFile(t, service, "Dockerfile")

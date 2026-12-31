@@ -67,7 +67,7 @@ var launcherCoverDir = flag.String("launcher-coverdir", "", "build the launcher 
 var (
 	launcherBin string
 	fakertBin   string
-	// imagesCheckout: xynolog/images at the commit upstream.lock.json locks,
+	// imagesCheckout: xynoros/images at the commit upstream.lock.json locks,
 	// so a fake service can read what its own image declares it serves.
 	imagesCheckout string
 )
@@ -1911,7 +1911,7 @@ func TestTheSharedTelemetryLifecycle(t *testing.T) {
 	}
 }
 
-// localImages: the scenario's documents naming each of Xynolog's images at
+// localImages: the scenario's documents naming each of Xynoros service images at
 // :local, the shared worker's included — a developer's checkout.
 func localImages(t *testing.T, s *scenario) {
 	t.Helper()
@@ -1963,7 +1963,7 @@ func fakeAttestations(t *testing.T, s *scenario, said map[string]map[string]any)
 	}
 }
 
-const servicesRelease = "https://github.com/xynolog/images/.github/workflows/publish-service-images.yml@refs/tags/v0.7.0"
+const servicesRelease = "https://github.com/xynoros/images/.github/workflows/publish-service-images.yml@refs/tags/v0.7.0"
 
 // An image of Xynolog's runs only when a release built it, and a start that
 // would run one no release built refuses before it touches anything: the
@@ -12823,7 +12823,7 @@ func TestAbout(t *testing.T) {
 	mustContain(t, "stdout", stdout,
 		"Xynolog's command-line tool",
 		"local Xynolog stacks",
-		"https://github.com/xynolog/cli",
+		"https://github.com/xynoros/cli",
 		"ghcr.io/xynolog",
 		"Apache-2.0",
 		"container, docker",

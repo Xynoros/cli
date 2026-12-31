@@ -41,7 +41,7 @@ Homebrew builds Xynolog from a pinned source snapshot and installs Go as a build
 dependency.
 
 Or download and unpack the archive for your OS and CPU architecture from
-the [GitHub Releases](https://github.com/xynolog/cli/releases).
+the [GitHub Releases](https://github.com/xynoros/cli/releases).
 Releases are named for the year and month they come out in, `vYY.M.N`
 (`v26.12.0` is the first of December 2026), and cover macOS, Linux and
 Windows, arm64 and amd64, with Linux `.deb` and `.rpm` packages.
@@ -49,7 +49,7 @@ Windows, arm64 and amd64, with Linux `.deb` and `.rpm` packages.
 built it:
 
 ```sh
-gh attestation verify xynolog_26.12.0_darwin_arm64.tar.gz --repo xynolog/cli
+gh attestation verify xynolog_26.12.0_darwin_arm64.tar.gz --repo xynoros/cli
 ```
 
 Windows archives hold `xynolog.exe`. The binary is static: no language
@@ -678,7 +678,7 @@ xynolog stop
   and before it reads a secret, a start asks its runtime whether it runs, and
   refuses, naming how to start it (`xynolog runtime start`), when it does
   not; and it refuses an image tagged `:local` that is not on this machine,
-  naming the `make` target in xynolog/images that builds it, as nothing
+  naming the `make` target in xynoros/images that builds it, as nothing
   pulls one. `xynolog run` and a `clean` that runs the issuer ask the same.
 - `start` records what it believes the stack IS — the runtime, and each
   service's container name, runtime-reported ID, and image — in `stack.json`
@@ -701,7 +701,7 @@ xynolog stop
   place (the rest of the stack still mounts them); a `--service` status exits
   0/1 on that service alone.
 - **The images are the documents'**: each service runs the `image` its
-  document names, and the launcher writes Xynolog's images at the images
+  document names, and the launcher writes Xynoros service images at the images
   release this CLI was released with (`upstream.lock.json`):
   `xynolog init` names `ghcr.io/xynolog/xynolog-gateway:26.12.1` when that
   release is 26.12.1, and the worker, which no KB owns, runs the image its

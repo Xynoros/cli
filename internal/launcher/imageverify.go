@@ -8,9 +8,9 @@ import (
 	"github.com/xynolog/cli/internal/launcher/provenance"
 )
 
-// xynologRelease: the release that builds and attests every image of Xynolog's
-// own.
-var xynologRelease = provenance.Release{Repository: "xynolog/images", Workflow: "publish-service-images.yml"}
+// xynorosRelease: the release that builds and attests Xynoros service images
+// used by Xynolog knowledge bases.
+var xynorosRelease = provenance.Release{Repository: "xynoros/images", Workflow: "publish-service-images.yml"}
 
 // pinnedImage: img as it runs once verified, by the digest its attestation is
 // of, the tag kept for a reader. An image its document already pins is run
@@ -22,13 +22,13 @@ func pinnedImage(img, digest string) string {
 	return img + "@" + digest
 }
 
-// verifiedImage: img, an image of Xynolog's own, as it runs once its attestation
+// verifiedImage: an Xynoros service image, as it runs once its attestation
 // is verified, pinned by its digest. ok=false: refused, and said.
 func verifiedImage(u *UI, img string) (string, bool) {
-	digest, err := imageVerifier().Verify(img, xynologRelease)
+	digest, err := imageVerifier().Verify(img, xynorosRelease)
 	if err != nil {
 		u.Fail("%s does not run: %v", img, err)
-		fmt.Fprintf(os.Stderr, "  An image of Xynolog's runs only when a release built it: %s, run at a release tag (refs/tags/v…).\n", xynologRelease.Workflow)
+		fmt.Fprintf(os.Stderr, "  An image of Xynolog's runs only when Xynoros published it: %s, run at a release tag (refs/tags/v…).\n", xynorosRelease.Workflow)
 		fmt.Fprintln(os.Stderr, "  Name a released image in the document, or build it on this machine as :local, which runs unverified.")
 		return "", false
 	}

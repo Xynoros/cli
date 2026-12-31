@@ -203,7 +203,7 @@ var stateStores = map[string]stateStoreSpec{
 // attached shares.
 //
 // A container clears it, as root, because containers wrote it: neo4j as
-// 7474, postgres as 70, qdrant and nats as root, Xynolog's images as 1001.
+// 7474, postgres as 70, qdrant and nats as root, Xynoros service images as 1001.
 // On Linux the invoker is none of those, and a host-side RemoveAll fails on
 // the first subdir a container created. macOS runtimes map ownership and
 // hide it. Only the store dir is mounted — never the root dir, which holds
