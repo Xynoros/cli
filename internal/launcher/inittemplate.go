@@ -20,7 +20,7 @@ import (
 	"github.com/xynolog/sdk/go/servicetables"
 )
 
-const defaultTemplateRepo = "https://github.com/xynolog/kb-template"
+const defaultTemplateRepo = "https://github.com/xynoros/kb-template"
 
 // materializeTemplate returns a local directory holding the template tree:
 // the source itself when it is a directory, else a shallow clone in a temp

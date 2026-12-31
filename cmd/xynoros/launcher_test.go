@@ -12577,7 +12577,7 @@ func TestInitFromTemplateURLClones(t *testing.T) {
 	s.cwd = t.TempDir()
 	s.extraEnv = append(s.extraEnv, "FAKERT_TEMPLATE_DIR="+tpl)
 	_, stderr, code := s.run(t, "init", "--name", "kb", "--domain", "d.io:kb", "--yes",
-		"--from-template", "https://github.com/xynolog/kb-template")
+		"--from-template", "https://github.com/xynoros/kb-template")
 	if code != 0 {
 		t.Fatalf("url template: exit %d\nstderr:\n%s", code, stderr)
 	}
