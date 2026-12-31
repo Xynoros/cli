@@ -1,7 +1,7 @@
 package main_test
 
 // The container runtimes: whether each answers (runtimes.status), starting one
-// (runtime.start, xynolog runtime start), what a request does under one that
+// (runtime.start, xynoros runtime start), what a request does under one that
 // does not answer, and what status says of what runs under it. The fake
 // runtime's markers script them (internal/launcher/fakert/main.go).
 
@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // mark leaves the fake runtime's marker file name, holding text.
@@ -87,13 +87,13 @@ func TestAStartWithoutAnImageBuiltHereReadsNoSecret(t *testing.T) {
 	s := newScenario(t, "container", "op")
 	localImages(t, s)
 	secretFromOp(t, s)
-	mark(t, s, "images-missing", "ghcr.io/xynolog/xynolog-gateway:local\nghcr.io/xynolog/xynolog-worker:local\n")
+	mark(t, s, "images-missing", "ghcr.io/xynoros/xynolog-gateway:local\nghcr.io/xynoros/xynolog-worker:local\n")
 	stdout, stderr, code := s.run(t, "start", "--config", "anthropic")
 	if code == 0 {
 		t.Fatalf("a start without its images must be refused\nstdout:\n%s\nstderr:\n%s", stdout, stderr)
 	}
 	mustContain(t, "the refusal", stdout+stderr,
-		"ghcr.io/xynolog/xynolog-gateway:local, ghcr.io/xynolog/xynolog-worker:local",
+		"ghcr.io/xynoros/xynolog-gateway:local, ghcr.io/xynoros/xynolog-worker:local",
 		"make build builds every image, or make gateway, make worker")
 	mustNotContain(t, "the start's commands", s.argv(t), "op read", "container run")
 }
@@ -103,7 +103,7 @@ func TestAStartWithoutAnImageBuiltHereReadsNoSecret(t *testing.T) {
 func TestControlRunRefusesAnImageBuiltHereThatIsNotHere(t *testing.T) {
 	s := newScenario(t, "container")
 	localImages(t, s)
-	mark(t, s, "images-missing", "ghcr.io/xynolog/xynolog-smelter:local\n")
+	mark(t, s, "images-missing", "ghcr.io/xynoros/xynolog-smelter:local\n")
 	c := startControl(t, s)
 	id := c.send("service.run", runParams(s, "smelter-1"))
 	read := c.readUntil("service.run's answer", answerTo(id))
@@ -268,7 +268,7 @@ func TestRuntimeStartRefusesADockerThatIsNotDockerDesktops(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("runtime start docker must be refused\nstdout:\n%s", stdout)
 	}
-	mustContain(t, "the refusal", stdout+stderr, "is not Docker Desktop's, so xynolog cannot start it")
+	mustContain(t, "the refusal", stdout+stderr, "is not Docker Desktop's, so xynoros cannot start it")
 	c := startControl(t, s)
 	id := c.send("runtime.start", map[string]any{"runtime": "docker"})
 	read := c.readUntil("runtime.start's answer", answerTo(id))

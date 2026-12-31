@@ -1,11 +1,11 @@
 package launcher
 
-// useraddrealm.go — `xynolog useradd` against the stack on THIS machine,
+// useraddrealm.go — `xynoros useradd` against the stack on THIS machine,
 // through the launcher's own Keycloak admin client.
 //
 // No container. The account lives at the issuer, the launcher already holds
 // the bootstrap admin credential for this root, and the realm's admin API is
-// reachable the same way `xynolog identity sync` reaches it. Nothing about the
+// reachable the same way `xynoros identity sync` reaches it. Nothing about the
 // gateway is involved — it need not even be running.
 
 import (
@@ -15,9 +15,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // useraddOpts: what the flags mean once parsed. The launcher owns them
@@ -69,7 +69,7 @@ func resolveRealmAdmin(u *UI, root string, did api.KbDid) (realmAdmin, bool) {
 	configName := configForRealm(root)
 	if configName == "" {
 		u.Fail("Cannot tell which config this knowledge base runs, so there is no realm to administer.")
-		fmt.Fprintln(os.Stderr, "  Start the stack first:  xynolog start")
+		fmt.Fprintln(os.Stderr, "  Start the stack first:  xynoros start")
 		return realmAdmin{}, false
 	}
 	st, err := stack.Load(root, configName)
@@ -234,7 +234,7 @@ func accountIdentity(a realmAdmin, email, subject string) string {
 // useraddNextSteps: what the person does with an account just created — sign
 // in to the stack the command selected, named the way it was selected.
 func useraddNextSteps(codespace, local *StackState) []string {
-	login := "xynolog login"
+	login := "xynoros login"
 	if codespace != nil {
 		login += " --repo " + codespace.Codespace.Repo
 	} else {

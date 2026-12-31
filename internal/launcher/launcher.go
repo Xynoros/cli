@@ -1,4 +1,4 @@
-// Package launcher implements xynolog commands for managing Xynolog stacks.
+// Package launcher implements xynoros commands for managing Xynolog stacks.
 package launcher
 
 // These defaults identify an unstamped build; release builds replace them

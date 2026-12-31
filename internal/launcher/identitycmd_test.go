@@ -1,6 +1,6 @@
 package launcher
 
-// `xynolog identity sync`, the whole verb in process: the root, the config,
+// `xynoros identity sync`, the whole verb in process: the root, the config,
 // the plan, the admin password and the service secrets it resolves as start
 // does, against stubAdmin's realm. The reconciler is identitysync_test.go's;
 // these hold the verb around it.
@@ -15,8 +15,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/stack"
 
 	"github.com/xynolog/sdk/go/servicetables"
 )
@@ -130,7 +130,7 @@ func TestIdentitySyncNeedsTheSharedKeycloakRunning(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit %d, want 1\nstderr:\n%s", code, stderr)
 	}
-	harness.MustContainAll(t, "stderr", stderr, "The shared Keycloak is not running", "xynolog start")
+	harness.MustContainAll(t, "stderr", stderr, "The shared Keycloak is not running", "xynoros start")
 	if len(admin.paths) != 0 {
 		t.Errorf("the realm was reached with no Keycloak recorded: %v", admin.paths)
 	}
@@ -165,7 +165,7 @@ func TestIdentitySyncUsesTheConfigAStartRecorded(t *testing.T) {
 	harness.MustContainAll(t, "stdout", stdout, "Config: anthropic", "created "+serviceClientID(secretClients[0]))
 }
 
-// keyFile: what `xynolog worker key` printed on the worker's machine, saved
+// keyFile: what `xynoros worker key` printed on the worker's machine, saved
 // where the operator keeps it.
 func keyFile(t *testing.T, k workerKey) string {
 	t.Helper()
@@ -208,7 +208,7 @@ func TestIdentityGrantPrintsWhatTheWorkersOwnerNeeds(t *testing.T) {
 		"Domain:     example.github.io:test-kb\n",
 		"Client id:  xynolog-worker-alice\n",
 		"Gateway:    "+gateway+"\n",
-		"xynolog worker kb add example.github.io:test-kb --worker alice --gateway "+gateway+" --client-id xynolog-worker-alice\n",
+		"xynoros worker kb add example.github.io:test-kb --worker alice --gateway "+gateway+" --client-id xynolog-worker-alice\n",
 		"Identity:   did:web:example.github.io:test-kb:agents:"+subjectOf("xynolog-worker-alice")+"\n")
 	if strings.Contains(stdout, "Issuer") || strings.Contains(stdout, "--issuer") {
 		t.Errorf("the grant states an issuer; the gateway names the one it trusts:\n%s", stdout)
@@ -271,7 +271,7 @@ func TestIdentityRevokeOfThisMachinesOwnWorkerIsRefused(t *testing.T) {
 	if code != 1 || len(admin.deleted) != 0 {
 		t.Errorf("exit %d, deleted %v", code, admin.deleted)
 	}
-	harness.MustContainAll(t, "stderr", stderr, "xynolog worker kb remove --worker local")
+	harness.MustContainAll(t, "stderr", stderr, "xynoros worker kb remove --worker local")
 }
 
 // `identity workers` names each worker somebody else runs, by the identity the

@@ -10,8 +10,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // With no home there is no state home, and nowhere to keep a document: refused,

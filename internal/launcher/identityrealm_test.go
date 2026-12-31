@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // The start's realm, against the stub admin: what is asserted is the

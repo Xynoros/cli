@@ -4,9 +4,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // fixtureRoot: the fixture knowledge base the launcher's tests read.

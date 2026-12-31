@@ -1,4 +1,4 @@
-module github.com/xynolog/cli
+module github.com/xynoros/cli
 
 go 1.27.0
 

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // onBareMachine: a machine with no launcher state, no settings and nothing on

@@ -859,7 +859,7 @@ func (x *liveExec) openAdminToThisMachine(password string) {
 	x.u.EchoCmd(x.rt, args...)
 	out, err := runCapturedWithEnv([]string{"KC_CLI_PASSWORD=" + password}, x.rt, args...)
 	if err != nil {
-		x.say(sayWarn, "Keycloak's admin is not reachable from this machine, so a realm this start must create or bring up to date, `xynolog useradd` and `xynolog identity sync` will be refused: %v", err)
+		x.say(sayWarn, "Keycloak's admin is not reachable from this machine, so a realm this start must create or bring up to date, `xynoros useradd` and `xynoros identity sync` will be refused: %v", err)
 		if s := strings.TrimSpace(out); s != "" {
 			fmt.Fprintln(os.Stderr, indentLines(s, "    "))
 		}
@@ -875,7 +875,7 @@ func (x *liveExec) createRealm(base, realm, password string, doc []byte) bool {
 	if err != nil {
 		x.say(sayFail, "The knowledge base's realm, %s: %v", realm, err)
 		if unanswered := new(net.OpError); errors.As(err, &unanswered) {
-			fmt.Fprintln(os.Stderr, "  The shared Keycloak does not answer. A start of the knowledge base runs it:  xynolog start")
+			fmt.Fprintln(os.Stderr, "  The shared Keycloak does not answer. A start of the knowledge base runs it:  xynoros start")
 		}
 		return false
 	}
@@ -950,7 +950,7 @@ func (x *liveExec) preflightIdentity(issuerBase, audience string, accounts realm
 		x.u.Warn("This realm mints access tokens that live %ds, but the config asks for %ds.", observedLifespan, wantLifespan)
 		fmt.Fprintln(os.Stderr, "    A realm is created once, by its first start — a lifespan changed afterwards does")
 		fmt.Fprintln(os.Stderr, "    not reach it. The revocation window in force is the realm's, not the config's.")
-		fmt.Fprintln(os.Stderr, "    `xynolog identity sync` sets the realm's to the config's.")
+		fmt.Fprintln(os.Stderr, "    `xynoros identity sync` sets the realm's to the config's.")
 	}
 
 	// The six machine identities being sound says nothing about whether a
@@ -986,7 +986,7 @@ func (x *liveExec) preflightIdentity(issuerBase, audience string, accounts realm
 // what a start does not change is left. An issuer that did not answer has
 // nothing to repair here.
 //
-// `xynolog identity sync` is named only where it helps. At an issuer somebody
+// `xynoros identity sync` is named only where it helps. At an issuer somebody
 // else runs it reaches nothing, and a named command gets skimmed into an
 // instruction to run it, even to rule it out.
 func (x *liveExec) sayAccountRepairs(refused []serviceAccountFinding, access realmAccess) {
@@ -1006,7 +1006,7 @@ func (x *liveExec) sayAccountRepairs(refused []serviceAccountFinding, access rea
 			variables = append(variables, serviceClientSecretEnv(f.svc))
 		}
 	}
-	start := x.u.Bold("xynolog start")
+	start := x.u.Bold("xynoros start")
 	say := func(when bool, lines ...string) {
 		if when {
 			fmt.Fprintln(os.Stderr, "\n  "+strings.Join(lines, "\n  "))
@@ -1039,7 +1039,7 @@ func (x *liveExec) sayAccountRepairs(refused []serviceAccountFinding, access rea
 			say(true,
 				"This issuer is one you run, so its clients are yours to create. Create "+workerClientID(name),
 				"with the signed-JWT client authenticator, enable the client-credentials grant, and",
-				"register on it the key "+x.u.Bold("xynolog worker key --worker "+name)+" prints.")
+				"register on it the key "+x.u.Bold("xynoros worker key --worker "+name)+" prints.")
 		}
 		say(claims,
 			"This issuer is one you run, so what its tokens say is yours to set there.")
@@ -1068,7 +1068,7 @@ func (x *liveExec) dumpLogs(container, svc string) {
 	if svc == "worker" {
 		whose = "--worker " + workerIn(container)
 	}
-	fmt.Fprintf(os.Stderr, "  Full logs:  xynolog logs %s\n", whose)
+	fmt.Fprintf(os.Stderr, "  Full logs:  xynoros logs %s\n", whose)
 }
 
 // containerCurrent: is the container `name` RUNNING under this start's
@@ -1077,7 +1077,7 @@ func (x *liveExec) dumpLogs(container, svc string) {
 // under. One named by its tag alone must be running under that name and tag,
 // and be the image the tag names here now: a tag moves (:latest, :local).
 // When the runtime has no image under the tag to compare, the container is
-// KEPT; the explicit refresh is `xynolog start --service`.
+// KEPT; the explicit refresh is `xynoros start --service`.
 func (x *liveExec) containerCurrent(name, desired string) bool {
 	out, err := capture(x.rt, "inspect", name)
 	if err != nil {
@@ -1157,10 +1157,10 @@ func (x *liveExec) resolveStoreStamp(role string, spec stateStoreSpec, image, ke
 		if !spec.projection || spec.machine {
 			x.u.Fail("%s state at %s was written by %s; this start launches %s.", role, sd, prev, stamp)
 			if spec.machine {
-				fmt.Fprintf(os.Stderr, "  That data is not auto-deleted. It is every knowledge base's here; to start afresh: xynolog clean --shared --store %s\n", role)
+				fmt.Fprintf(os.Stderr, "  That data is not auto-deleted. It is every knowledge base's here; to start afresh: xynoros clean --shared --store %s\n", role)
 				return false
 			}
-			fmt.Fprintln(os.Stderr, "  That data is not auto-deleted. Remove it first: xynolog clean --store "+role)
+			fmt.Fprintln(os.Stderr, "  That data is not auto-deleted. Remove it first: xynoros clean --store "+role)
 			return false
 		}
 		x.u.Log("%s state at %s was written by %s; this config launches %s — projections rebuild, so clearing it.",
@@ -1544,7 +1544,7 @@ func (x *planExec) recorded(string) ServiceState { return ServiceState{} }
 func (x *planExec) dumpLogs(string, string) {}
 
 func (x *planExec) issuerProxy(listen, upstream string, realms []string) bool {
-	x.c("keep the issuer proxy if it runs as asked, else run detached: xynolog %s — the issuer at the network address, passing the paths of this realm and of every other a recorded stack is served (recorded; the last stack's stop ends it)",
+	x.c("keep the issuer proxy if it runs as asked, else run detached: xynoros %s — the issuer at the network address, passing the paths of this realm and of every other a recorded stack is served (recorded; the last stack's stop ends it)",
 		strings.Join(issuerProxyArgs(listen, upstream, realms), " "))
 	return true
 }

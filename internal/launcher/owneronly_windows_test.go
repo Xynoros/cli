@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"

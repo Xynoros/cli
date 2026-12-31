@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 type flowCtx struct {
@@ -187,7 +187,7 @@ func flowFullStart(x executor, fc flowCtx) int {
 	// (flowShared, flowIssuer, flowOllama).
 	prior := stackContainers(fc.kb.key())
 	x.snapshotLogs(fc.kb, prior)
-	x.say(sayLog, "Removing prior containers %s", x.dim(fmt.Sprintf("(stop+rm, %d names; exact commands: xynolog start --dry-run)", len(prior))))
+	x.say(sayLog, "Removing prior containers %s", x.dim(fmt.Sprintf("(stop+rm, %d names; exact commands: xynoros start --dry-run)", len(prior))))
 	removed := 0
 	for _, c := range prior {
 		if x.stopRm(c) {
@@ -402,7 +402,7 @@ func flowShared(x executor, fc flowCtx, m sharedRun, addr string) int {
 	},
 		func() int {
 			x.say(sayOK, "%s — %s already running %s", m.label, d.display,
-				x.dim("(kept: it serves every KB here; xynolog stop "+m.alone+" stops it)"))
+				x.dim("(kept: it serves every KB here; xynoros stop "+m.alone+" stops it)"))
 			served()
 			return 0
 		},
@@ -500,7 +500,7 @@ func flowWorkers(x executor, fc flowCtx, addr string, otel []string) int {
 		entries[d.name] = entry
 	}
 	if off := w.off(); off != "" {
-		at := "xynolog worker kb add --worker " + localWorker
+		at := "xynoros worker kb add --worker " + localWorker
 		x.say(sayLog, "workers — %s %s", off, x.dim("("+at+")"))
 		x.note("workers: %s (%s)", off, at)
 	}
@@ -835,7 +835,7 @@ func flowOllama(x executor, fc flowCtx, role string, rp rolePlan, addr string) i
 	},
 		func() int {
 			x.say(sayOK, "%s — the shared Ollama already running on %s %s", role, base,
-				x.dim("(kept: it serves every KB here; xynolog stop --service "+role+" stops it)"))
+				x.dim("(kept: it serves every KB here; xynoros stop --service "+role+" stops it)"))
 			x.servedByShared(role, sharedContainer("inference"), health, rp.Driver)
 			x.ensureModels(base, fc.plan.OllamaModels)
 			return 0

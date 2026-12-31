@@ -1,6 +1,6 @@
 package launcher
 
-// workercmd.go — `xynolog worker`: this machine's workers. `list` says which
+// workercmd.go — `xynoros worker`: this machine's workers. `list` says which
 // there are and where each is on; `add` and `remove` change the ones this
 // machine provides, in its worker document; `kb add` and `kb remove` switch one
 // on or off for a knowledge base; `key` prints the public half of one's key,
@@ -22,16 +22,16 @@ import (
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetexts"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
-var workerUsage = `Usage: xynolog worker list
-       xynolog worker add <name> --inference anthropic|ollama [--model <id>]
-       xynolog worker remove <name>
-       xynolog worker kb add --worker <name> [--root <path>]
-       xynolog worker kb add <domain> --worker <name> --gateway <url> --client-id <id>
-       xynolog worker kb remove --worker <name> [--root <path> | <domain>]
-       xynolog worker key --worker <name> [--pem]
+var workerUsage = `Usage: xynoros worker list
+       xynoros worker add <name> --inference anthropic|ollama [--model <id>]
+       xynoros worker remove <name>
+       xynoros worker kb add --worker <name> [--root <path>]
+       xynoros worker kb add <domain> --worker <name> --gateway <url> --client-id <id>
+       xynoros worker kb remove --worker <name> [--root <path> | <domain>]
+       xynoros worker key --worker <name> [--pem]
 
 A worker does the jobs a knowledge base's people ask for, with the models it
 has. Each has a name, a key and a container of its own, and an account of its
@@ -43,7 +43,7 @@ own at every knowledge base it serves.
   <a set's name> a knowledge base's worker for another of its sets of models
                  (` + servicetexts.ArchivistLayoutStackInference("<name>") + `), beside local
   <your name>    a worker this machine provides, with the same models at every
-                 knowledge base: xynolog worker add
+                 knowledge base: xynoros worker add
 
 list
   Every worker this machine can run: the knowledge bases each serves or can,
@@ -51,11 +51,11 @@ list
 
 add
   Add a worker this machine provides, with a key of its own. It does every job
-  with one model: --model's, else the one xynolog init would choose for the
+  with one model: --model's, else the one xynoros init would choose for the
   provider. Its models are in this machine's worker document, which is yours to
-  edit: xynolog settings worker --path. A knowledge base that starts for the
+  edit: xynoros settings worker --path. A knowledge base that starts for the
   first time switches it on when its own documents name the same provider;
-  everywhere else it is off until xynolog worker kb add.
+  everywhere else it is off until xynoros worker kb add.
 
 remove
   Remove a worker this machine provides. It is stopped, its accounts at the
@@ -69,10 +69,10 @@ kb add
 
   With a <domain>, have a worker this machine provides serve a knowledge base
   somebody else runs: where its gateway is, and the client its operator granted
-  the worker's key on. The operator's ` + "`xynolog identity grant`" + ` prints this
+  the worker's key on. The operator's ` + "`xynoros identity grant`" + ` prints this
   line. The gateway names the issuer to sign in at, and add asks it now: one
   that cannot be reached, or names no issuer, adds nothing. Adding a domain
-  again replaces it. The worker serves it from the next xynolog start.
+  again replaces it. The worker serves it from the next xynoros start.
 
 kb remove
   Switch a worker off for a knowledge base here. It stops work there, and its
@@ -89,7 +89,7 @@ key
   confidential client for the worker that authenticates with a signed JWT,
   enable its client-credentials grant, and register this key on it. For a
   knowledge base somebody else runs, send it to its operator, who grants it
-  (` + "`xynolog identity grant`" + `).
+  (` + "`xynoros identity grant`" + `).
 
   Printed as a JWK Set, which carries the key id each of the worker's
   assertions names (the key's RFC 7638 thumbprint). With --pem, the key as a PEM
@@ -158,7 +158,7 @@ func workerList(u *UI, args []string) int {
 	}
 	state.tellOutdated(u)
 	if len(workers) == 0 {
-		fmt.Fprintln(os.Stderr, "This machine has no worker: no knowledge base is known here, and none was added (xynolog worker add).")
+		fmt.Fprintln(os.Stderr, "This machine has no worker: no knowledge base is known here, and none was added (xynoros worker add).")
 		return 0
 	}
 	for i, w := range workers {
@@ -332,7 +332,7 @@ func workerAdd(u *UI, args []string) int {
 		}
 	}
 	if len(positional) != 1 || inference == "" {
-		u.Fail("add takes one name and a provider: xynolog worker add <name> --inference anthropic|ollama")
+		u.Fail("add takes one name and a provider: xynoros worker add <name> --inference anthropic|ollama")
 		return 1
 	}
 	w, ok := addWorker(u, positional[0], inference, model)
@@ -340,7 +340,7 @@ func workerAdd(u *UI, args []string) int {
 		return 1
 	}
 	u.Ok("worker — added %s %s", u.Bold(string(w.Name)), u.Dim("(its models are in "+workerPoolDocumentPath()+")"))
-	fmt.Fprintf(os.Stderr, "  Switch it on for a knowledge base:  xynolog worker kb add --worker %s\n", w.Name)
+	fmt.Fprintf(os.Stderr, "  Switch it on for a knowledge base:  xynoros worker kb add --worker %s\n", w.Name)
 	return 0
 }
 
@@ -355,7 +355,7 @@ func removeWorker(u *UI, name string) ([]api.MachineWorker, bool) {
 	}
 	if w.DefinedBy != api.MachineWorkerDefinedByMachine {
 		u.Refuse(api.ControlErrorCodeInvalidRequest, "The worker %s is a knowledge base's own, by its documents, and this machine did not add it.", name)
-		fmt.Fprintf(os.Stderr, "  Switch it off there:  xynolog worker kb remove --worker %s\n", name)
+		fmt.Fprintf(os.Stderr, "  Switch it off there:  xynoros worker kb remove --worker %s\n", name)
 		return nil, false
 	}
 	ss, container := LoadStackSet(), workerContainer(name)
@@ -373,7 +373,7 @@ func removeWorker(u *UI, name string) ([]api.MachineWorker, bool) {
 		return nil, false
 	}
 	for _, kb := range state.Workers[name].Elsewhere {
-		u.Log("%s, which somebody else runs, still has an account for it: its operator takes it out (xynolog identity revoke).", kb.Domain)
+		u.Log("%s, which somebody else runs, still has an account for it: its operator takes it out (xynoros identity revoke).", kb.Domain)
 	}
 	if !changeKeptWorkers(u, "Keeping that the worker "+name+" is gone", func(s *workerState) { s.remove(name) }) {
 		return nil, false
@@ -460,7 +460,7 @@ func workerRemove(u *UI, args []string) int {
 		}
 	}
 	if len(positional) != 1 {
-		u.Fail("remove takes one name, the worker's: xynolog worker remove <name>")
+		u.Fail("remove takes one name, the worker's: xynoros worker remove <name>")
 		return 1
 	}
 	if _, ok := removeWorker(u, positional[0]); !ok {
@@ -572,7 +572,7 @@ func workerKBAdd(u *UI, args []string) int {
 	}
 	switch {
 	case worker == "":
-		u.Fail("Say which worker: --worker <name> (xynolog worker list).")
+		u.Fail("Say which worker: --worker <name> (xynoros worker list).")
 		return 1
 	case len(positional) == 0 && gateway == "" && clientID == "":
 		if _, ok := switchWorker(u, worker, root, true); !ok {
@@ -581,7 +581,7 @@ func workerKBAdd(u *UI, args []string) int {
 		u.Ok("worker — %s is on", u.Bold(worker))
 		return 0
 	case len(positional) != 1 || root != "" || gateway == "" || clientID == "":
-		u.Fail("For a knowledge base somebody else runs, add takes its domain, --gateway <url> and --client-id <id>, as `xynolog identity grant` printed them there; for one here, --root <path> or neither.")
+		u.Fail("For a knowledge base somebody else runs, add takes its domain, --gateway <url> and --client-id <id>, as `xynoros identity grant` printed them there; for one here, --root <path> or neither.")
 		return 1
 	}
 	return serveElsewhere(u, worker, positional[0], gateway, clientID)
@@ -601,11 +601,11 @@ func serveElsewhere(u *UI, name, domain, gateway, clientID string) int {
 	}
 	if w.DefinedBy != api.MachineWorkerDefinedByMachine {
 		u.Fail("The worker %s has the models a knowledge base's own documents give it, and one somebody else runs gives it none.", name)
-		fmt.Fprintln(os.Stderr, "  Use one this machine provides:  xynolog worker add <name> --inference <provider>")
+		fmt.Fprintln(os.Stderr, "  Use one this machine provides:  xynoros worker add <name> --inference <provider>")
 		return 1
 	}
 	if at := slices.IndexFunc(w.KnowledgeBases, func(kb api.WorkerKnowledgeBase) bool { return kb.Root != nil && kb.Did == did }); at >= 0 {
-		u.Fail("%s is a knowledge base of this machine's: switch the worker on there (xynolog worker kb add --worker %s --root %s).", domain, name, *w.KnowledgeBases[at].Root)
+		u.Fail("%s is a knowledge base of this machine's: switch the worker on there (xynoros worker kb add --worker %s --root %s).", domain, name, *w.KnowledgeBases[at].Root)
 		return 1
 	}
 	issuer, err := advertisedIssuer(gateway)
@@ -625,7 +625,7 @@ func serveElsewhere(u *UI, name, domain, gateway, clientID string) int {
 		u.Ok("worker — %s: added %s", u.Bold(name), domain)
 	}
 	fmt.Printf("  Issuer:     %s\n", issuer)
-	fmt.Fprintln(os.Stderr, "  The next `xynolog start` serves it.")
+	fmt.Fprintln(os.Stderr, "  The next `xynoros start` serves it.")
 	return 0
 }
 
@@ -655,7 +655,7 @@ func workerKBRemove(u *UI, args []string) int {
 	}
 	switch {
 	case worker == "":
-		u.Fail("Say which worker: --worker <name> (xynolog worker list).")
+		u.Fail("Say which worker: --worker <name> (xynoros worker list).")
 		return 1
 	case len(positional) == 0:
 		if _, ok := switchWorker(u, worker, root, false); !ok {
@@ -673,11 +673,11 @@ func workerKBRemove(u *UI, args []string) int {
 	}
 	if !dropped {
 		u.Fail("The worker %s serves no knowledge base %s that somebody else runs.", worker, domain)
-		fmt.Fprintf(os.Stderr, "  One of this machine's is switched off by its folder:  xynolog worker kb remove --worker %s --root <path>\n", worker)
+		fmt.Fprintf(os.Stderr, "  One of this machine's is switched off by its folder:  xynoros worker kb remove --worker %s --root <path>\n", worker)
 		return 1
 	}
 	u.Ok("worker — %s: removed %s", u.Bold(worker), domain)
-	fmt.Fprintln(os.Stderr, "  It stops serving it at the next `xynolog start`; its grant there stays until its operator revokes it.")
+	fmt.Fprintln(os.Stderr, "  It stops serving it at the next `xynoros start`; its grant there stays until its operator revokes it.")
 	return 0
 }
 
@@ -700,7 +700,7 @@ func workerKeyVerb(u *UI, args []string) int {
 		}
 	}
 	if worker == "" {
-		u.Fail("Say whose key: --worker <name> (xynolog worker list).")
+		u.Fail("Say whose key: --worker <name> (xynoros worker list).")
 		return 1
 	}
 	// `local` is every knowledge base's own, whether or not one has started.

@@ -20,7 +20,7 @@ import (
 	"github.com/xynolog/sdk/go/api"
 )
 
-const statusUsage = `Usage: xynolog status [--root <path|name>] [--repo <owner/name> [--refresh]] [--service <name> | --worker <name>] [--runtime container|docker|podman] [--verbose] [--billing]
+const statusUsage = `Usage: xynoros status [--root <path|name>] [--repo <owner/name> [--refresh]] [--service <name> | --worker <name>] [--runtime container|docker|podman] [--verbose] [--billing]
 
 Reports, by what each service is part of:
 
@@ -31,7 +31,7 @@ Reports, by what each service is part of:
                  issuer's line is its realm at the shared issuer, or an
                  issuer somebody else runs. Then how many KBs are known
                  (file:// clones the launcher has used, and https://
-                 codespace-hosted repos: xynolog roots)
+                 codespace-hosted repos: xynoros roots)
   ISSUER         the shared Keycloak and its PostgreSQL, which keep every
                  knowledge base's realm here
   KNOWLEDGE WORKERS
@@ -42,7 +42,7 @@ Reports, by what each service is part of:
 
 The services in the last four serve every knowledge base, each shown once,
 naming the knowledge bases it serves when the report covers several. A
-shared container that another version of xynolog started, and that this one
+shared container that another version of xynoros started, and that this one
 runs nothing in, is shown after them by its own name.
 --service <name> shows that service's row alone: its runtime, state and the
 address it was asked at. --service worker shows every worker's, and
@@ -57,17 +57,17 @@ command that removes it).
 For every local service: the container state as the runtime reports it
 (running / exited / absent — across all installed runtimes unless --runtime
 narrows it), and a host-side application health probe (the same endpoints
-xynolog start gates on; a TCP dial for PostgreSQL). An Ollama serving from
+xynoros start gates on; a TCP dial for PostgreSQL). An Ollama serving from
 the host with no container is reported as runtime "host".
 
 Exit status: the default multi-stack report exits 0 whenever status itself
 ran — with several stacks, one code cannot speak for all of them. To script
 health, name ONE stack:
 
-  xynolog status --root <path|name>    && echo local-up
-  xynolog status --repo <owner/name>   && echo remote-up
-  xynolog status --service gateway     && echo gateway-up
-  xynolog status --worker local        && echo worker-up
+  xynoros status --root <path|name>    && echo local-up
+  xynoros status --repo <owner/name>   && echo remote-up
+  xynoros status --service gateway     && echo gateway-up
+  xynoros status --worker local        && echo worker-up
 
 Those forms exit 0 only when the named stack (or service) is healthy.
 
@@ -85,7 +85,7 @@ with a note, unless the codespace is already running.
 // "identity-store (PostgreSQL)".
 const serviceCell = 27
 
-// Status implements `xynolog status`.
+// Status implements `xynoros status`.
 //
 // The report follows the groups (serviceGroups): each knowledge base with its
 // own services, then a section for each group of the services they all
@@ -210,7 +210,7 @@ func Status(args []string) int {
 		// issuer (askRemoteKB).
 		st := reported.stacks[0]
 		if holder, busy := startInProgress(rootKey(st.KBDid, st.KBRoot)); busy {
-			u.Refuse(api.ControlErrorCodeStartInProgress, "A xynolog start is running for this KB (%s) — its stack is not ready yet.", holder)
+			u.Refuse(api.ControlErrorCodeStartInProgress, "A xynoros start is running for this KB (%s) — its stack is not ready yet.", holder)
 			return 1
 		}
 	}
@@ -653,7 +653,7 @@ func readWorkerRow(ss *StackSet, answers *runtimeAnswers, name string) statusRow
 	rec := ss.Shared[container]
 	if rec == nil {
 		return statusRow{role: "worker", worker: name, rt: "—", word: "absent",
-			hint: "a start of a knowledge base it serves runs it (or: xynolog start --worker " + name + ")"}
+			hint: "a start of a knowledge base it serves runs it (or: xynoros start --worker " + name + ")"}
 	}
 	r := sharedRecordRow("worker", container, rec, answers)
 	r.worker = name
@@ -775,7 +775,7 @@ func printUnplacedShared(u *UI, ss *StackSet, answers *runtimeAnswers) {
 	for _, name := range names {
 		printRow(u, sharedRecordRow(name, name, ss.Shared[name], answers), nil)
 	}
-	fmt.Printf("  %s\n", u.Dim("this version runs nothing in these; xynolog stop stops them with the last stack"))
+	fmt.Printf("  %s\n", u.Dim("this version runs nothing in these; xynoros stop stops them with the last stack"))
 }
 
 // printRowHeader: the header of a table of rows. One STATUS cell — mark +
@@ -1158,16 +1158,16 @@ func printServiceRows(u *UI, views []stackView, service string, shared map[strin
 	return healthy
 }
 
-const rootsUsage = `Usage: xynolog roots
+const rootsUsage = `Usage: xynoros roots
 
 The full knowledge-base catalog: every KB this machine knows — file:// clones
 the launcher has used (roots.json), and https:// codespace-hosted repos with
-their state. The registry only remembers; drop an entry with xynolog forget.
+their state. The registry only remembers; drop an entry with xynoros forget.
 
   --help   Show this help
 `
 
-// Roots implements `xynolog roots` — the catalog, a verb of its own so that
+// Roots implements `xynoros roots` — the catalog, a verb of its own so that
 // it cannot push stack health out of status's view.
 func Roots(args []string) int {
 	u := NewUI(false)
@@ -1223,10 +1223,10 @@ func printRootsPointer(u *UI, locals, cs []*StackState) {
 		fmt.Printf("  %s\n", u.Dim("(none — cd into a KB clone, set XYNOLOG_ROOT, start with --root, "+
 			"or --runtime codespace --repo <owner>/<name>)"))
 	} else {
-		fmt.Printf("  %d known — full catalog: %s\n", n, u.Bold("xynolog roots"))
+		fmt.Printf("  %d known — full catalog: %s\n", n, u.Bold("xynoros roots"))
 	}
 	// Each running local stack has its entry above. An active codespace
-	// stack is listed here, addressed exactly as its row in `xynolog roots`
+	// stack is listed here, addressed exactly as its row in `xynoros roots`
 	// (https://), so the jump from pointer to catalog is one glance. Active
 	// is a local fact: a codespace whose forward is alive AND answering
 	// (forwardAlive) — a record whose tunnel is gone is history, not
@@ -1247,7 +1247,7 @@ func printRootsPointer(u *UI, locals, cs []*StackState) {
 	}
 }
 
-// knownRoot: one local root xynolog roots lists, and each reason it lists it.
+// knownRoot: one local root xynoros roots lists, and each reason it lists it.
 type knownRoot struct {
 	path string
 	// current: how this command's directory selects it — "cwd" standing in
@@ -1317,7 +1317,7 @@ func knownRoots(locals []*StackState) (roots []*knownRoot, warning error) {
 	return roots, warning
 }
 
-// labels: why xynolog roots lists r, as it says it.
+// labels: why xynoros roots lists r, as it says it.
 func (r *knownRoot) labels() []string {
 	var out []string
 	switch r.current {
@@ -1400,7 +1400,7 @@ func printSessions(u *UI, ss *StackSet) {
 	u.Section("SESSIONS")
 	toks := LoadTokens()
 	if len(toks) == 0 {
-		fmt.Printf("  %s\n", u.Dim("(none — xynolog login)"))
+		fmt.Printf("  %s\n", u.Dim("(none — xynoros login)"))
 		return
 	}
 	keys := make([]string, 0, len(toks))
@@ -1425,7 +1425,7 @@ func printSessions(u *UI, ss *StackSet) {
 // sessionStateText: each state of a stored sign-in, as status says it.
 var sessionStateText = map[api.SessionState]string{
 	api.SessionStateValid:      "valid",
-	api.SessionStateExpired:    "expired (auto-refreshes on next use, or xynolog login)",
+	api.SessionStateExpired:    "expired (auto-refreshes on next use, or xynoros login)",
 	api.SessionStateUnverified: "unverified (stack not reachable)",
 }
 
@@ -1554,7 +1554,7 @@ func printLauncherPaths(u *UI) {
 		all = fmt.Sprintf("1 knowledge base, %s on disk", humanBytes(total))
 	}
 	if n := len(orphanKeys); n > 0 {
-		all += fmt.Sprintf("; %d orphaned — KB root no longer exists; xynolog clean --root %s",
+		all += fmt.Sprintf("; %d orphaned — KB root no longer exists; xynoros clean --root %s",
 			n, strings.Join(orphanKeys, ", "))
 	}
 	row("all KBs", rootsDir, all)
@@ -1602,9 +1602,9 @@ func printKBPaths(u *UI, row func(label, path, note string), more func(string), 
 		}
 		switch {
 		case kept == 1:
-			more("and 1 kept secret (xynolog settings secret-store lists it)")
+			more("and 1 kept secret (xynoros settings secret-store lists it)")
 		case kept > 1:
-			more(fmt.Sprintf("and %d kept secrets (xynolog settings secret-store lists them)", kept))
+			more(fmt.Sprintf("and %d kept secrets (xynoros settings secret-store lists them)", kept))
 		}
 	}
 }

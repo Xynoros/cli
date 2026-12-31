@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // The "state" store is the Archivist's host volume at /xynolog-state. The

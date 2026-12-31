@@ -1,6 +1,6 @@
 package verbs
 
-// bind.go — `xynolog bind`: resolve a linking annotation to a target
+// bind.go — `xynoros bind`: resolve a linking annotation to a target
 // resource by adding a SpecificResource body item (purpose: linking). One
 // bus operation, bind:update-body, whose payload is a list of body
 // operations — so unbinding is the same call with op "remove".
@@ -9,16 +9,16 @@ import (
 	"fmt"
 	"strings"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	"github.com/xynolog/sdk/go/api"
 )
 
-const bindIDs = "xynolog bind [options] -- <resourceId> <annotationId> <targetResourceId>"
+const bindIDs = "xynoros bind [options] -- <resourceId> <annotationId> <targetResourceId>"
 
-const bindUsage = `Usage: xynolog bind <resourceId> <annotationId> <targetResourceId>
-       xynolog bind <resourceId> <annotationId> --unbind <targetResourceId>
-       xynolog bind --resource <id> --annotation <id> --target <id>
+const bindUsage = `Usage: xynoros bind <resourceId> <annotationId> <targetResourceId>
+       xynoros bind <resourceId> <annotationId> --unbind <targetResourceId>
+       xynoros bind --resource <id> --annotation <id> --target <id>
 
 Point a linking annotation at the resource it refers to.
 
@@ -27,7 +27,7 @@ Options:
   --annotation <id>    The linking annotation (bare: second)
   --target <id>        The resource it refers to (bare: third)
   --unbind <id>        Remove that target instead of adding it
-  --instrument <name>  What you do this with (repeatable; default: xynolog)
+  --instrument <name>  What you do this with (repeatable; default: xynoros)
   --repo <owner/name>  Target a codespace stack
   --root <path>        Target the stack of the knowledge base at path
   --runtime <rt>       Target a stack here
@@ -40,7 +40,7 @@ Options:
 
 ` + instrumentNote + `
 
-Requires a session:  xynolog login
+Requires a session:  xynoros login
 `
 
 func Bind(args []string) int {

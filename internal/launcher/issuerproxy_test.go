@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // The proxy passes the paths of the realms it serves and Keycloak's assets,

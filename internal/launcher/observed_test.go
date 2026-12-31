@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // The two knowledge bases sampleReadout holds, by their DIDs. A DID may hold
@@ -154,7 +154,7 @@ xynolog_bus_correlation_size{correlation_kind="claims_max",job="xynolog-gateway"
 
 // The distinction the rendering depends on: a service that has not exported
 // yet must be unreportable, not reported as idle. If this ever returns ok for
-// a readout with no dispatcher in it, `xynolog status` starts claiming an
+// a readout with no dispatcher in it, `xynoros status` starts claiming an
 // empty queue for a dispatcher that has said nothing.
 func TestAbsentSeriesIsNotZero(t *testing.T) {
 	const noDispatcher = `xynolog_job_queue_size{job="xynolog-worker",job_status="pending",xynolog_kb="did:web:example.github.io:test-kb"} 4

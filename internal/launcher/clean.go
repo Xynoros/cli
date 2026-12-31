@@ -1,6 +1,6 @@
 package launcher
 
-// clean.go — `xynolog clean`: remove one root's persistent local-stack
+// clean.go — `xynoros clean`: remove one root's persistent local-stack
 // state. start persists qdrant/neo4j and the rest under
 // <dataDir>/roots/<key>; this command is the only way that data dies — stop
 // deliberately leaves it, and start's image-mismatch refusal names this
@@ -23,12 +23,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
-const cleanUsage = `Usage: xynolog clean [options]
+const cleanUsage = `Usage: xynoros clean [options]
 
 Remove the persistent local-stack state (Qdrant, Neo4j data, the job
 queue, the Archivist's views, and the supervisors' logs) for one local
@@ -41,21 +41,21 @@ shared Qdrant: the one running, or, with none running,
 one this clean runs for the delete and stops again.
 
 An unscoped clean also deletes every secret the launcher keeps for this
-root, from whichever store keeps them (xynolog settings secret-store): the token-
+root, from whichever store keeps them (xynoros settings secret-store): the token-
 signing key, so every token issued against it stops verifying — which is
 consistent, since the user accounts those tokens name lived in the realm
 just deleted — and the passwords of the stores going with it. The store
 setting itself stays. A --store clean keeps the secrets.
 
-xynolog clean --shared --store identity-store removes the shared issuer's
+xynoros clean --shared --store identity-store removes the shared issuer's
 PostgreSQL store, and every knowledge base's realm with it, once no recorded
-stack signs in at the shared issuer and its server is stopped (xynolog stop
+stack signs in at the shared issuer and its server is stopped (xynoros stop
 --group issuer). The issuer's passwords stay, so its next boot reuses them,
 and each knowledge base's next start creates its realm afresh.
 
-xynolog clean --shared --store vectors removes the shared Qdrant's store,
+xynoros clean --shared --store vectors removes the shared Qdrant's store,
 and the index of every knowledge base naming it, once no recorded stack
-keeps its index there and the shared Qdrant is stopped (xynolog stop
+keeps its index there and the shared Qdrant is stopped (xynoros stop
 --service vectors). Each knowledge base's next start indexes it afresh.
 
 Options:
@@ -135,7 +135,7 @@ func Clean(args []string) int {
 
 	// Never sweep state out from under a stack that may be mounting it.
 	// stack.json is belief, but the asymmetry decides: a stale "running"
-	// costs the user one `xynolog stop`; removing mounted dirs corrupts. The
+	// costs the user one `xynoros stop`; removing mounted dirs corrupts. The
 	// same asymmetry is why an UNREADABLE record refuses outright instead of
 	// reading as "no stack is using this".
 	ss := LoadStackSet()
@@ -144,7 +144,7 @@ func Clean(args []string) int {
 	}
 	if st := localStack(ss, key); st != nil {
 		u.Fail("A recorded stack is using this state (per %s).", statePath())
-		fmt.Fprintln(os.Stderr, "  Stop it first: xynolog stop --root "+st.KBRoot)
+		fmt.Fprintln(os.Stderr, "  Stop it first: xynoros stop --root "+st.KBRoot)
 		return 1
 	}
 
@@ -356,7 +356,7 @@ func realmToDelete(u *UI, ss *StackSet, realm string) (realmDelete, bool) {
 	held, err := realmHeld(base, realm)
 	if err != nil {
 		u.Fail("The shared issuer at %s: %v", base, err)
-		fmt.Fprintln(os.Stderr, "  It is recorded as running (xynolog status shows it). Once it is stopped (xynolog stop --group issuer), this clean runs it for the delete.")
+		fmt.Fprintln(os.Stderr, "  It is recorded as running (xynoros status shows it). Once it is stopped (xynoros stop --group issuer), this clean runs it for the delete.")
 		return realmDelete{}, false
 	}
 	if !held {
@@ -445,7 +445,7 @@ func cleanTarget(u *UI, rootArg string) (key, dir, kbDir, did string, code int) 
 		if err != nil {
 			u.Fail("%v", err)
 			if !projectFileRefused(err) {
-				fmt.Fprintln(os.Stderr, "  Run inside a KB, or name one: xynolog clean --root <path|name|key>")
+				fmt.Fprintln(os.Stderr, "  Run inside a KB, or name one: xynoros clean --root <path|name|key>")
 			}
 			return "", "", "", "", 1
 		}

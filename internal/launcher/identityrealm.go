@@ -2,12 +2,12 @@ package launcher
 
 // identityrealm.go — the knowledge base's realm, created through Keycloak's
 // admin API when a start finds the Keycloak the launcher runs without it, and
-// deleted through it by `xynolog clean`.
+// deleted through it by `xynoros clean`.
 //
 // The start asks the realm's public root first, and only an absent realm is
 // created here, from keycloakRealmJSON. One Keycloak holds is never rewritten,
 // since somebody may have customised it: the start brings Xynolog's own
-// accounts in it up to date, and `xynolog identity sync` those and what people
+// accounts in it up to date, and `xynoros identity sync` those and what people
 // sign in through (identitysync.go).
 
 import (

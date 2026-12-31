@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 func main() {

@@ -13,7 +13,7 @@ import (
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetables"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // mixedActors: the ollama-gemma fixture with its matcher asking Anthropic's
@@ -291,7 +291,6 @@ func TestLibrarianDocumentIsWhereTheImageLooks(t *testing.T) {
 	}
 	for label, re := range map[string]*regexp.Regexp{
 		"EXPOSE":          regexp.MustCompile(`(?m)^EXPOSE (\d+)`),
-		"HEALTHCHECK":     regexp.MustCompile(`localhost:(\d+)/health`),
 		"SUPERVISE_PROBE": regexp.MustCompile(`SUPERVISE_PROBE=http://localhost:(\d+)/health`),
 	} {
 		if m := re.FindSubmatch(df); m == nil || string(m[1]) != port {

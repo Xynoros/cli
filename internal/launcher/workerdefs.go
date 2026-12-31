@@ -19,9 +19,9 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetexts"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // localWorker: what a knowledge base's worker for the set its stack starts on

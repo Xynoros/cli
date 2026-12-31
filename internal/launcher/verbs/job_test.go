@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
-	"github.com/xynolog/cli/internal/launcher/harness"
+	launcher "github.com/xynoros/cli/internal/launcher"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
@@ -131,7 +131,7 @@ func TestADelegationNobodyAnsweredSaysItsJobMayBeAskedFor(t *testing.T) {
 	if code != 1 || out != "" {
 		t.Errorf("exit %d, and on stdout:\n%s", code, out)
 	}
-	harness.MustContainAll(t, "stderr", errOut, "timed out", mayBe, "xynolog browse res-1 --annotations")
+	harness.MustContainAll(t, "stderr", errOut, "timed out", mayBe, "xynoros browse res-1 --annotations")
 
 	fake, restore := withFake(t)
 	defer restore()

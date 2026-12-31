@@ -203,13 +203,13 @@ func TestNoRoleHasTwoContainerNames(t *testing.T) {
 	}
 }
 
-// operatorDoc: a page of the operator's guide, in xynolog/docs at the commit
+// operatorDoc: a page of the operator's guide, in Xynoros/docs at the commit
 // the testdata/docs submodule pins.
 func operatorDoc(t *testing.T, path ...string) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(append([]string{"..", "..", "testdata", "docs", "operator"}, path...)...))
 	if err != nil {
-		t.Fatalf("%v: the testdata/docs submodule holds xynolog/docs (git submodule update --init testdata/docs)", err)
+		t.Fatalf("%v: the testdata/docs submodule holds Xynoros/docs (git submodule update --init testdata/docs)", err)
 	}
 	return b
 }

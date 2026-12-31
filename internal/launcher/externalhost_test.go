@@ -10,7 +10,7 @@ import (
 
 	"github.com/xynolog/sdk/go/api"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // mappedLoopback: an IPv6 host that is this machine's IPv4 loopback, so a test

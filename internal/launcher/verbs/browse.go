@@ -1,6 +1,6 @@
 package verbs
 
-// browse.go — `xynolog browse`: the front end of the SDK's browse namespace.
+// browse.go — `xynoros browse`: the front end of the SDK's browse namespace.
 // Each read is one of its queries, read once. This file holds no protocol
 // knowledge of its own: what each read asks is the SDK's.
 
@@ -12,15 +12,15 @@ import (
 	"strconv"
 	"strings"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
 )
 
-const browseIDs = "xynolog browse [options] -- <resourceId>"
+const browseIDs = "xynoros browse [options] -- <resourceId>"
 
-const browseUsage = `Usage: xynolog browse [<resourceId>] [options]
+const browseUsage = `Usage: xynoros browse [<resourceId>] [options]
 
 Read the knowledge base. With no resourceId, lists resources; with one,
 shows that resource (add --annotations for its annotations).
@@ -43,7 +43,7 @@ Options:
 ` + idsNote + `
   ` + browseIDs + `
 
-Requires a session:  xynolog login
+Requires a session:  xynoros login
 `
 
 func Browse(args []string) int {
@@ -130,7 +130,7 @@ options:
 		return 1
 	}
 	if annotations && resourceID == "" {
-		u.Fail("--annotations needs a resourceId: xynolog browse <resourceId> --annotations")
+		u.Fail("--annotations needs a resourceId: xynoros browse <resourceId> --annotations")
 		return 1
 	}
 	var rid api.ResourceId
@@ -193,7 +193,7 @@ options:
 			return 0
 		}
 		// A schema's id and its categories' names are what a delegated
-		// tagging pass is asked by:  xynolog mark --delegate --help
+		// tagging pass is asked by:  xynoros mark --delegate --help
 		for _, schema := range schemas {
 			fmt.Printf("  %-24s %s %s\n", schema.Id, schema.Name, u.Dim("("+schema.Domain+")"))
 			for _, category := range schema.Tags {

@@ -33,12 +33,12 @@ var allowedLauncherSurface = map[string]bool{
 	"StackSet": true, "StackState": true, "ServiceState": true, "StateDir": true,
 	"LoadStackSet": true, "SelectVerbStack": true,
 	"CwdKBRoot": true, "StackBase": true, "StackKey": true,
-	// `xynolog mcp`: the knowledge bases signed in to, one session for each held
+	// `xynoros mcp`: the knowledge bases signed in to, one session for each held
 	// across calls, and why one cannot be reached.
 	"SignedInKnowledgeBases": true, "KnowledgeBase": true, "Sessions": true, "NewSessions": true,
 	"NoSignIn": true, "UnknownKnowledgeBase": true, "CodespaceUnreachable": true, "NoGatewayRecorded": true,
-	// The version `xynolog mcp` gives its client, and that a write made with
-	// xynolog itself states.
+	// The version `xynoros mcp` gives its client, and that a write made with
+	// xynoros itself states.
 	"BuildVersion": true,
 	// The language a file is stated to be in.
 	"LanguageTag": true, "SystemLanguage": true,

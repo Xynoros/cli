@@ -1,6 +1,6 @@
 package verbs
 
-// mark.go — `xynolog mark`: create and delete annotations over the bus.
+// mark.go — `xynoros mark`: create and delete annotations over the bus.
 // Selectors and bodies follow the W3C Web Annotation shapes the OpenAPI
 // schemas define (MarkAnnotationRequest: target + motivation + body);
 // this file only assembles them from flags. `--delegate` is the other form:
@@ -15,15 +15,15 @@ import (
 	"strconv"
 	"strings"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	"github.com/xynolog/sdk/go/api"
 )
 
-const markIDs = "xynolog mark [options] -- <resourceId>"
+const markIDs = "xynoros mark [options] -- <resourceId>"
 
-const markUsage = `Usage: xynolog mark <resourceId> [selector] [body] [options]
-       xynolog mark --delete <annotationId> --resource <resourceId>
+const markUsage = `Usage: xynoros mark <resourceId> [selector] [body] [options]
+       xynoros mark --delete <annotationId> --resource <resourceId>
 
 Annotate a resource. A selector says WHERE, a body says WHAT.
 
@@ -43,7 +43,7 @@ Options:
   --delete <id>         Delete an annotation instead (needs --resource)
   --resource <id>       The resource to annotate, or the one a deleted annotation
                         is on (bare)
-  --instrument <name>   What you do this with (repeatable; default: xynolog)
+  --instrument <name>   What you do this with (repeatable; default: xynoros)
   --json                Raw JSON reply
   --repo <owner/name>   Target a codespace stack
   --root <path>         Target the stack of the knowledge base at path
@@ -57,11 +57,11 @@ Options:
 
 ` + instrumentNote + `
 
-Requires a session:  xynolog login
-Annotation by the stack: xynolog mark --delegate --help
+Requires a session:  xynoros login
+Annotation by the stack: xynoros mark --delegate --help
 `
 
-const markDelegateUsage = `Usage: xynolog mark --delegate <resourceId> --motivation <m> [options]
+const markDelegateUsage = `Usage: xynoros mark --delegate <resourceId> --motivation <m> [options]
 
 Have the stack annotate a resource: its worker reads the whole resource and
 writes the annotations.
@@ -84,10 +84,10 @@ which it takes):
   --language <tag>         BCP-47 language the annotations are written in
   --source-language <tag>  BCP-47 language of the resource
   --entity-type <name>     linking: an entity type to look for (repeatable;
-                           xynolog browse --entity-types lists them)
+                           xynoros browse --entity-types lists them)
   --descriptive            linking: also mark descriptions ("the senator"), not
                            only names
-  --schema <id>            tagging: the tag schema (xynolog browse --tag-schemas
+  --schema <id>            tagging: the tag schema (xynoros browse --tag-schemas
                            lists them)
   --category <name>        tagging: a category of that schema (repeatable)
   --resource <id>          The resource to annotate (bare)
@@ -101,7 +101,7 @@ which it takes):
 ` + idsNote + `
   ` + markIDs + `
 
-Requires a session:  xynolog login
+Requires a session:  xynoros login
 `
 
 // entityTypeFlag: the one flag both forms of mark take. By hand each names a
@@ -297,12 +297,12 @@ options:
 		}
 		if resourceID == "" {
 			u.Fail("--delegate needs the resource to annotate.")
-			fmt.Fprintln(os.Stderr, "  xynolog mark --delegate --help")
+			fmt.Fprintln(os.Stderr, "  xynoros mark --delegate --help")
 			return 1
 		}
 		if motivation == "" {
 			u.Fail("--delegate needs --motivation.")
-			fmt.Fprintln(os.Stderr, "  xynolog mark --delegate --help")
+			fmt.Fprintln(os.Stderr, "  xynoros mark --delegate --help")
 			return 1
 		}
 		rid, ok := parsed(u, "resource", resourceID, api.ParseResourceId)
@@ -313,7 +313,7 @@ options:
 		params, err := markParams(chosen, given)
 		if err != nil {
 			u.Fail("%v", err)
-			fmt.Fprintln(os.Stderr, "  xynolog mark --delegate --help")
+			fmt.Fprintln(os.Stderr, "  xynoros mark --delegate --help")
 			return 1
 		}
 		sess, ok := launcher.VerbSession(u, "mark", repo, rootFlag, wantLocal, jobChannels...)
@@ -325,7 +325,7 @@ options:
 	}
 	if len(delegateOnly) > 0 {
 		u.Fail("%s belongs to --delegate, where the stack does the annotating.", delegateOnly[0])
-		fmt.Fprintln(os.Stderr, "  xynolog mark --delegate --help")
+		fmt.Fprintln(os.Stderr, "  xynoros mark --delegate --help")
 		return 1
 	}
 
@@ -516,7 +516,7 @@ var markNouns = map[api.Motivation]string{
 func runMarkDelegate(u *launcher.UI, sess *launcher.Session, resourceID api.ResourceId, params api.MarkJobParams, motivation api.Motivation, asJSON bool) int {
 	d := delegation{
 		verb: "mark --delegate", doing: "Annotating " + resourceID.String(), note: string(motivation), failed: "Annotation",
-		check: "xynolog browse " + resourceID.String() + " --annotations",
+		check: "xynoros browse " + resourceID.String() + " --annotations",
 	}
 	c := sess.Client()
 	if err := c.Reached(); err != nil {

@@ -1,9 +1,9 @@
 package verbs
 
-// mcp.go — `xynolog mcp`: the knowledge bases this machine signed in to, as
+// mcp.go — `xynoros mcp`: the knowledge bases this machine signed in to, as
 // MCP tools and resources, served over stdio to an AI application.
 //
-// Every tool acts as whoever `xynolog login` signed in, through a session
+// Every tool acts as whoever `xynoros login` signed in, through a session
 // that renews itself (launcher.Sessions), one for each knowledge base. The
 // tools are Protocol's curated set (protocol/specs/src/mcp/tools.json), each
 // with its schemas made self-contained, as the Go SDK's mcptools carries
@@ -27,19 +27,19 @@ import (
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/mcptools"
 )
 
-const mcpUsage = `Usage: xynolog mcp
+const mcpUsage = `Usage: xynoros mcp
 
-Serve the knowledge bases this machine has signed in to (xynolog login) to an
+Serve the knowledge bases this machine has signed in to (xynoros login) to an
 AI application, over MCP on stdin and stdout. The application runs it:
 
-  claude mcp add xynolog -- xynolog mcp
+  claude mcp add xynoros -- xynoros mcp
 
 Every tool acts as whoever signed in to the knowledge base it is for, through
 a session that renews itself. The knowledge_bases tool lists them; every other
@@ -72,11 +72,11 @@ func MCP(args []string) int {
 	defer sessions.Close()
 	server, err := newMCPServer(sessions)
 	if err != nil {
-		u.Fail("xynolog mcp: %v", err)
+		u.Fail("xynoros mcp: %v", err)
 		return 1
 	}
 	if err := server.Run(context.Background(), &mcp.IOTransport{Reader: os.Stdin, Writer: protocol}); err != nil {
-		u.Fail("xynolog mcp: %v", err)
+		u.Fail("xynoros mcp: %v", err)
 		return 1
 	}
 	return 0
@@ -139,7 +139,7 @@ type mcpRefusal struct{ said string }
 func (r *mcpRefusal) Error() string { return r.said }
 
 func newMCPServer(sessions *launcher.Sessions) (*mcp.Server, error) {
-	server := mcp.NewServer(&mcp.Implementation{Name: "xynolog", Title: "Xynolog", Version: launcher.BuildVersion}, &mcp.ServerOptions{
+	server := mcp.NewServer(&mcp.Implementation{Name: "xynoros", Title: "Xynolog", Version: launcher.BuildVersion}, &mcp.ServerOptions{
 		Instructions: "Xynolog knowledge bases: resources, the annotations on them, and the links between them. " +
 			"knowledge_bases lists the ones this machine signed in to; every other tool takes one as kb.",
 		SetCacheable: mcpCacheable,
@@ -284,9 +284,9 @@ func mcpFailure(call mcpCall, err error) string {
 // signInCommand is the command that signs in to the knowledge base key names.
 func signInCommand(key string) string {
 	if repo, isCodespace := strings.CutPrefix(key, "codespace:"); isCodespace {
-		return "xynolog login --repo " + repo
+		return "xynoros login --repo " + repo
 	}
-	return "xynolog login"
+	return "xynoros login"
 }
 
 // chosenKb is the knowledge base a call is for: the one its `kb` names, or,
@@ -309,7 +309,7 @@ func chosenKb(args json.RawMessage) (string, error) {
 	}
 	switch len(known) {
 	case 0:
-		return "", &mcpRefusal{"No knowledge base is signed in on this machine. Sign in: xynolog login"}
+		return "", &mcpRefusal{"No knowledge base is signed in on this machine. Sign in: xynoros login"}
 	case 1:
 		return known[0].Key, nil
 	}
@@ -342,7 +342,7 @@ func mcpSession(sessions *launcher.Sessions, key string) (*launcher.Session, err
 		_, command := unreachable.Remedy()
 		return nil, &mcpRefusal{fmt.Sprintf("%v, so %s cannot be reached. %s", unreachable, key, command)}
 	case errors.As(err, &noGateway):
-		return nil, &mcpRefusal{fmt.Sprintf("%v, so %s cannot be reached. Start it: xynolog start", noGateway, key)}
+		return nil, &mcpRefusal{fmt.Sprintf("%v, so %s cannot be reached. Start it: xynoros start", noGateway, key)}
 	case errors.As(err, &noSignIn):
 		return nil, &mcpRefusal{fmt.Sprintf("No one is signed in to %s. Sign in: %s", key, signInCommand(key))}
 	case errors.As(err, &rejected):

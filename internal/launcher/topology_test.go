@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // externalIssuer: st trusting a Keycloak somebody else runs at
@@ -144,7 +144,7 @@ func TestNoAddressTravelsInAnEnvironment(t *testing.T) {
 	}
 }
 
-// The documents `xynolog init` writes state no address: a new knowledge base's
+// The documents `xynoros init` writes state no address: a new knowledge base's
 // documents are the same on every machine, and the launcher places every daemon
 // they name.
 func TestAGeneratedStackLeavesEveryAddressToTheLauncher(t *testing.T) {

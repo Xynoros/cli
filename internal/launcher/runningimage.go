@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher/provenance"
+	"github.com/xynoros/cli/internal/launcher/provenance"
 )
 
 // runningImage: the image a running container was started from, as its runtime

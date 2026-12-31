@@ -281,7 +281,7 @@ func verifyPublicClients(issuerBase string) []publicClientFinding {
 		findings = append(findings, publicClientFinding{
 			clientID: xynolog.ScriptClientID,
 			reason:   "the issuer publishes no device_authorization_endpoint",
-			fix:      "`xynolog login` cannot work against this issuer",
+			fix:      "`xynoros login` cannot work against this issuer",
 		})
 	} else {
 		switch code, oauthErr, err := deviceGrantProbe(eps.device, xynolog.ScriptClientID); {
@@ -330,7 +330,7 @@ func verifyPublicClients(issuerBase string) []publicClientFinding {
 			findings = append(findings, publicClientFinding{clientID: xynolog.BrowserClientID, reason: err.Error()})
 		}
 		if len(refused) > 0 {
-			// A warning: `xynolog login` signs a person in with no redirect.
+			// A warning: `xynoros login` signs a person in with no redirect.
 			unknown := ""
 			if accepted == "" {
 				unknown = ", so whether it allows the implicit flow and requires PKCE cannot be asked"
@@ -339,7 +339,7 @@ func verifyPublicClients(issuerBase string) []publicClientFinding {
 				clientID: xynolog.BrowserClientID,
 				warnOnly: true,
 				reason:   "the realm will not redirect to " + strings.Join(refused, " or to ") + unknown,
-				fix:      "an application takes the answer to a sign-in at a loopback address, on whatever port is free (RFC 8252 §7.3), and could sign nobody in there. Run `xynolog identity sync`, or register " + strings.Join(loopbackRedirectUris(), " and ") + " on the client",
+				fix:      "an application takes the answer to a sign-in at a loopback address, on whatever port is free (RFC 8252 §7.3), and could sign nobody in there. Run `xynoros identity sync`, or register " + strings.Join(loopbackRedirectUris(), " and ") + " on the client",
 			})
 		}
 		if accepted != "" {
@@ -543,7 +543,7 @@ type oidcEndpoints struct {
 // it.
 //
 // Only `token_endpoint` is required. An issuer that publishes no device
-// endpoint cannot serve `xynolog login`, but that is a finding for the check
+// endpoint cannot serve `xynoros login`, but that is a finding for the check
 // that needs it to report, not a reason discovery itself fails.
 func discoverEndpoints(issuerBase string) (oidcEndpoints, error) {
 	base := strings.TrimSuffix(issuerBase, "/")

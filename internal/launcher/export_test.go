@@ -1,6 +1,6 @@
 package launcher
 
-// `xynolog export`, in process: the durable KB directory as a plain tar.gz,
+// `xynoros export`, in process: the durable KB directory as a plain tar.gz,
 // with nothing derived and, by default, no .git.
 //
 // The pins are on what the archive CONTAINS and — more importantly — what it
@@ -22,7 +22,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	"github.com/xynolog/sdk/go/servicetables"
 )
@@ -190,7 +190,7 @@ func TestExportHelpSucceeds(t *testing.T) {
 				t.Errorf("exit %d for %s, want 0", code, flag)
 			}
 		})
-		harness.MustContainAll(t, flag, out, "Usage: xynolog export")
+		harness.MustContainAll(t, flag, out, "Usage: xynoros export")
 	}
 }
 

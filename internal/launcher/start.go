@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetables"
 	"github.com/xynolog/sdk/go/servicetexts"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
-const imageRegistry = "ghcr.io/xynolog"
+const imageRegistry = "ghcr.io/xynoros"
 
 // configFreeService: services that read no KB config — a start of them
 // alone needs neither a config nor a root.
@@ -76,11 +76,11 @@ type startOptions struct {
 	retention   string       // --retention-period: create-time only (codespace placement)
 }
 
-var startUsage = fmt.Sprintf(`Usage: xynolog start [options]
+var startUsage = fmt.Sprintf(`Usage: xynoros start [options]
 
 Start a local Xynolog stack — the services and daemons the knowledge base's
 %s/ documents describe, and, for a knowledge base that names the
-shared issuer, the issuer its own document describes (xynolog settings
+shared issuer, the issuer its own document describes (xynoros settings
 issuer), with the knowledge base's realm in it — all in containers.
 
 Options:
@@ -92,17 +92,17 @@ Options:
   --list-configs        List available configs and exit
   --root <path|name>    KB root to start: a directory (must contain %s/)
                         or the basename of a registered root (roots register on
-                        every real start; see xynolog status). Wins over
+                        every real start; see xynoros status). Wins over
                         XYNOLOG_ROOT and cwd discovery.
   --service <name>      Start (restart) just this one service, leaving the rest
                         of the stack untouched:
                         %s.
                         Reads its own credential from this root's state;
                         OTel export is enabled iff the collector is up.
-  --worker <name>       Start (restart) just this one worker, as xynolog worker
+  --worker <name>       Start (restart) just this one worker, as xynoros worker
                         list names it. It has to be on at the knowledge base:
-                        xynolog worker kb add --worker <name>
-  --group <name>        Start (restart) one group of services, as xynolog
+                        xynoros worker kb add --worker <name>
+  --group <name>        Start (restart) one group of services, as xynoros
                         status names them:
                         %s.
                         What one of them needs that is not up starts first,
@@ -164,22 +164,22 @@ Environment:
 
 Examples:
   # Fully local with Ollama (default, no API key needed)
-  xynolog start
+  xynoros start
 
   # Anthropic cloud inference
   %s
-  xynolog start --config anthropic
+  xynoros start --config anthropic
 
   # First user, once the stack is up
-  xynolog useradd --email admin@example.com
+  xynoros useradd --email admin@example.com
 
   # See available configs
-  xynolog start --list-configs
+  xynoros start --list-configs
 `, servicetables.ArchivistLayout.Stack.Directory, servicetexts.ArchivistLayoutStackInference("<name>"), servicetables.ArchivistLayout.Folder,
 	listWrapped(roleList, 78, "                        "), listWrapped(groupList, 78, "                        "),
 	servicetables.ArchivistLayout.Folder, servicetables.ArchivistLayout.Folder, setVarHint(systemName(), "ANTHROPIC_API_KEY", "<your-key>"))
 
-// Start implements `xynolog start`, saying what it does through u.
+// Start implements `xynoros start`, saying what it does through u.
 func Start(u *UI, args []string) int {
 	opts, usage, errMsg := parseStart(args)
 	if usage {
@@ -204,7 +204,7 @@ func start(u *UI, opts startOptions) int {
 	}
 	u = u.quieted(opts.quiet || opts.dryRun)
 	if !opts.dryRun {
-		u.Stamp("xynolog start")
+		u.Stamp("xynoros start")
 	}
 
 	// Codespace placement dispatches before anything local: no root
@@ -236,13 +236,13 @@ func start(u *UI, opts startOptions) int {
 			if len(cs) > 1 {
 				u.RefuseChoosing(api.ControlErrorCodeTargetRequired, stackChoices(nil, cs), "%d codespace stacks are recorded — say which:", len(cs))
 				for _, c := range cs {
-					fmt.Fprintf(os.Stderr, "    xynolog start --runtime codespace --repo %s\n", c.Codespace.Repo)
+					fmt.Fprintf(os.Stderr, "    xynoros start --runtime codespace --repo %s\n", c.Codespace.Repo)
 				}
 				return 1
 			}
 			if !onPath("gh") {
 				u.Refuse(api.ControlErrorCodeDependencyUnavailable, "A codespace stack is recorded (per %s) but 'gh' is not on PATH.", statePath())
-				fmt.Fprintln(os.Stderr, "  Install the GitHub CLI, or forget the stack:  xynolog stop --delete")
+				fmt.Fprintln(os.Stderr, "  Install the GitHub CLI, or forget the stack:  xynoros stop --delete")
 				return 1
 			}
 			// Name the stack being resumed: the repo IS the identity, and the
@@ -314,7 +314,7 @@ func start(u *UI, opts startOptions) int {
 	if configNeeded && !opts.configSet {
 		if rec := recordedConfig(root); rec != "" {
 			opts.configName = rec
-			// Not "from last start": `xynolog init` records the config it
+			// Not "from last start": `xynoros init` records the config it
 			// wrote, so a KB's FIRST start reads this too. The banner says
 			// what is true of every case — this KB has a recorded config.
 			configFrom = "this KB's recorded config; override with --config"
@@ -410,7 +410,7 @@ func start(u *UI, opts startOptions) int {
 		}
 		if rec := recordedRuntime(LoadStackSet(), kb.key()); rec != "" && rec != rt && !opts.dryRun {
 			u.Refuse(api.ControlErrorCodeStackRecorded, "A stack of it is recorded under %s (per %s).", rec, statePath())
-			fmt.Fprintln(os.Stderr, "  Stop it first (xynolog stop), or start with --runtime "+rec+".")
+			fmt.Fprintln(os.Stderr, "  Stop it first (xynoros stop), or start with --runtime "+rec+".")
 			return 1
 		}
 	}
@@ -609,7 +609,7 @@ func refuseOtherStacks(u *UI, ss *StackSet, kb kbRoot, st *stack.Stack, plan *la
 	}
 	if rec := localStack(ss, kb.key()); rec != nil && rec.KBRoot != kb.dir {
 		u.Refuse(api.ControlErrorCodeStackRecorded, "%s has a stack recorded from %s (per %s), and a machine runs one copy of a knowledge base.", kb.ident.didWeb(), rec.KBRoot, statePath())
-		fmt.Fprintln(os.Stderr, "  Stop that copy first:  xynolog stop --root "+rec.KBRoot)
+		fmt.Fprintln(os.Stderr, "  Stop that copy first:  xynoros stop --root "+rec.KBRoot)
 		return true
 	}
 	for _, other := range localStacks(ss) {
@@ -623,9 +623,9 @@ func refuseOtherStacks(u *UI, ss *StackSet, kb kbRoot, st *stack.Stack, plan *la
 			u.Fail("%s's stack holds port %d, which this start claims for the %s (per %s).", other.KBRoot, c.port, c.label, statePath())
 			if plan != nil && c.port == plan.GatewayPort {
 				fmt.Fprintf(os.Stderr, "  It is this knowledge base's gateway port, committed in %s: give it a port of its own there,\n", st.Files.KnowledgeBase)
-				fmt.Fprintln(os.Stderr, "  or stop the other first:  xynolog stop --root "+other.KBRoot)
+				fmt.Fprintln(os.Stderr, "  or stop the other first:  xynoros stop --root "+other.KBRoot)
 			} else {
-				fmt.Fprintln(os.Stderr, "  Stop it first:  xynolog stop --root "+other.KBRoot)
+				fmt.Fprintln(os.Stderr, "  Stop it first:  xynoros stop --root "+other.KBRoot)
 			}
 			return true
 		}
@@ -649,7 +649,7 @@ func refuseSharedBroker(u *UI, kb kbRoot, st *stack.Stack) bool {
 	}
 	u.Fail("%v", planErr(st.Files.KnowledgeBase, "spec.messaging.external.servers",
 		"is %q, which %s names too: a broker serves one knowledge base", external.Servers, filepath.Join(other.Path, servicetables.ArchivistLayout.Stack.KnowledgeBase)))
-	fmt.Fprintln(os.Stderr, "  Give one of them a broker of its own, or, if "+other.Path+" is gone for good:  xynolog forget "+other.Path)
+	fmt.Fprintln(os.Stderr, "  Give one of them a broker of its own, or, if "+other.Path+" is gone for good:  xynoros forget "+other.Path)
 	return true
 }
 
@@ -684,7 +684,7 @@ func runningFor(u *UI, kb kbRoot, rt string, plan *launchPlan) (func(role string
 // resolveUserEnv: the --env pairs of the user variables vars (the variables
 // the documents name, `fromEnv`), demanded where something reads them: a
 // service handed them, or the launcher reading them itself (secretsRead). The
-// environment always wins; a registered secret source (xynolog settings
+// environment always wins; a registered secret source (xynoros settings
 // secret) is consulted only for vars the environment doesn't provide, with the
 // reach announced BEFORE it happens. A dry run reaches for nothing. workers are
 // this start's, and ownVars the variables something else of it reads: one that
@@ -706,7 +706,7 @@ func resolveUserEnv(u *UI, vars []string, dryRun bool, workers workersPlan, ownV
 				// discard the answer, since custody appends its own value
 				// after this one.
 				u.Fail("%s is registered as %s, but the launcher mints and keeps that value itself.", v, refDisplay(ref))
-				fmt.Fprintf(os.Stderr, "  Forget the source (xynolog settings secret rm %s), or export %s yourself.\n", v, v)
+				fmt.Fprintf(os.Stderr, "  Forget the source (xynoros settings secret rm %s), or export %s yourself.\n", v, v)
 				return nil, false
 			} else if ok {
 				if !requireProviderBin(u, ref) {
@@ -718,7 +718,7 @@ func resolveUserEnv(u *UI, vars []string, dryRun bool, workers workersPlan, ownV
 				var err error
 				if val, err = resolveSecret(ref); err != nil {
 					u.Fail("%s: %v.", v, err)
-					fmt.Fprintf(os.Stderr, "  Fix the source (xynolog settings secret set %s ...), or export %s yourself — the environment always wins.\n", v, v)
+					fmt.Fprintf(os.Stderr, "  Fix the source (xynoros settings secret set %s ...), or export %s yourself — the environment always wins.\n", v, v)
 					return nil, false
 				}
 			}
@@ -726,12 +726,12 @@ func resolveUserEnv(u *UI, vars []string, dryRun bool, workers workersPlan, ownV
 		if val == "" {
 			if k, ok := workers.namer(v); ok && !contains(ownVars, v) {
 				u.Fail("%s is not set in the environment, and %s names it for an engine's key (fromEnv).", v, k.by)
-				fmt.Fprintf(os.Stderr, "  Export it, or register a secret source once:  xynolog settings secret set %s\n", v)
+				fmt.Fprintf(os.Stderr, "  Export it, or register a secret source once:  xynoros settings secret set %s\n", v)
 				fmt.Fprintf(os.Stderr, "  %s\n", k.remedy)
 				return nil, false
 			}
 			u.Fail("The knowledge base's documents name the variable %s (fromEnv), and it is not set in the environment.", v)
-			fmt.Fprintf(os.Stderr, "  Export it, or register a secret source once:  xynolog settings secret set %s\n", v)
+			fmt.Fprintf(os.Stderr, "  Export it, or register a secret source once:  xynoros settings secret set %s\n", v)
 			return nil, false
 		}
 		userEnv = append(userEnv, "--env", v+"="+val)
@@ -749,7 +749,7 @@ func startNetwork(u *UI, rt string, kb kbRoot, opts startOptions) (string, bool)
 	if rec := localStack(LoadStackSet(), kb.key()); opts.starts != nil && rec != nil && !opts.dryRun {
 		if (rec.LanAddr != "") != lan {
 			u.Fail("The network setting is %s, and the running stack was started otherwise.", networkSetting())
-			fmt.Fprintln(os.Stderr, "  Start the whole stack to change who reaches it: xynolog start")
+			fmt.Fprintln(os.Stderr, "  Start the whole stack to change who reaches it: xynoros start")
 			return "", false
 		}
 		return rec.LanAddr, true
@@ -759,7 +759,7 @@ func startNetwork(u *UI, rt string, kb kbRoot, opts startOptions) (string, bool)
 	}
 	if rt != "container" {
 		u.Fail("The network setting is lan, which is built for Apple container alone, and this start runs %s.", rt)
-		fmt.Fprintln(os.Stderr, "  Under Docker and Podman a stack answers every interface already. To start it here: xynolog settings network local")
+		fmt.Fprintln(os.Stderr, "  Under Docker and Podman a stack answers every interface already. To start it here: xynoros settings network local")
 		return "", false
 	}
 	if opts.dryRun {
@@ -778,7 +778,7 @@ func startNetwork(u *UI, rt string, kb kbRoot, opts startOptions) (string, bool)
 // it is plain HTTP — said at every such start.
 func printLANReach(u *UI, lan string, plan *launchPlan, e exposure) {
 	fmt.Println()
-	fmt.Printf("  %s\n", u.Wrap(AnsiBold+AnsiYellow, "Answering the network at "+lan+" (xynolog settings network lan):"))
+	fmt.Printf("  %s\n", u.Wrap(AnsiBold+AnsiYellow, "Answering the network at "+lan+" (xynoros settings network lan):"))
 	fmt.Printf("  Xynolog KB         http://%s:%d\n", lan, plan.GatewayPort)
 	if rp := plan.Roles["identity"]; rp.Presence == presenceLauncher {
 		fmt.Printf("  Issuer             %s   %s\n", identityEndpoint(rp, e), u.Dim("(through the issuer proxy, which passes the realms of the knowledge bases running here alone)"))
@@ -929,7 +929,7 @@ const kbMountTarget = "/kb"
 //
 // jwt is the token-signing key — gateway-only, deliberately handed to no
 // other service: each presents its own account's token from the issuer and
-// never signs anything. No admin password rides in here: `xynolog useradd`
+// never signs anything. No admin password rides in here: `xynoros useradd`
 // administers the realm itself, so none sits in the container's inspectable
 // env.
 func gatewayArgs(key string, stage string, e exposure, clientSecret, jwt, img, mem string, port int, userEnv, otel []string, state ...string) []string {
@@ -974,12 +974,12 @@ func withoutCapabilities(rt string) []string {
 	return nil
 }
 
-// superviseEnv is the per-run supervision opt-in: boot.sh wraps the image
-// CMD in the shared supervisor only when this is set. Local placement is the
-// one place with no orchestrator restart policy, so every service builder
-// passes it; user manifests never do — their platform restarts. Defined once
-// because each builder spelling the same pair is one more chance to update
-// all but one of them.
+// superviseEnv is the per-run supervision opt-in: the supervisor every image
+// starts with becomes the service itself unless this is set. Local placement
+// is the one place with no orchestrator restart policy, so every service
+// builder passes it; user manifests never do — their platform restarts.
+// Defined once because each builder spelling the same pair is one more chance
+// to update all but one of them.
 func superviseEnv() []string {
 	return []string{"--env", "XYNOLOG_SUPERVISE=1"}
 }
@@ -1195,7 +1195,7 @@ func runStart(u *UI, rt, lan string, kb kbRoot, opts startOptions, userEnv []str
 	// and, with no --rm, stays VISIBLE: status shows it exited and its logs
 	// survive for diagnosis until the next start or stop sweeps it
 	// (fail-fast is the design; recovery is the in-container supervisor's).
-	u.Stamp("xynolog start: containers ready")
+	u.Stamp("xynoros start: containers ready")
 	fmt.Println()
 	fmt.Printf("%s  %s\n", u.Wrap(AnsiBold+AnsiGreen, "🚀 Xynolog stack is up"), u.Dim("("+took(time.Since(t0))+")"))
 	fmt.Println()
@@ -1209,7 +1209,7 @@ func runStart(u *UI, rt, lan string, kb kbRoot, opts startOptions, userEnv []str
 	}
 	fmt.Printf("  Neo4j Browser      http://localhost:%d   %s\n", plan.AuxPorts("graph")[0].port, neo4jLogin)
 	if store, ok := custodyFor(u, kb.key()); ok {
-		fmt.Printf("  Secrets            %s   %s\n", store.describe(), u.Dim("(xynolog settings secret-store)"))
+		fmt.Printf("  Secrets            %s   %s\n", store.describe(), u.Dim("(xynoros settings secret-store)"))
 	}
 	// Shared, whichever start ran them: --no-observe leaves running
 	// ones alone.
@@ -1228,10 +1228,10 @@ func runStart(u *UI, rt, lan string, kb kbRoot, opts startOptions, userEnv []str
 	}
 	fmt.Println()
 	fmt.Printf("  Add a user:    %s\n", u.Bold(useraddHint("")))
-	fmt.Printf("  Sign in:       %s\n", u.Bold("xynolog login"))
-	fmt.Printf("  Check health:  %s\n", u.Bold("xynolog status"))
-	fmt.Printf("  Follow logs:   %s\n", u.Bold("xynolog logs"))
-	fmt.Printf("  Stop stack:    %s\n", u.Bold("xynolog stop"))
+	fmt.Printf("  Sign in:       %s\n", u.Bold("xynoros login"))
+	fmt.Printf("  Check health:  %s\n", u.Bold("xynoros status"))
+	fmt.Printf("  Follow logs:   %s\n", u.Bold("xynoros logs"))
+	fmt.Printf("  Stop stack:    %s\n", u.Bold("xynoros stop"))
 	fmt.Println()
 	return 0
 }
@@ -1427,7 +1427,7 @@ func describeProcs(pids []string) string {
 }
 
 // refuseDaemonCredentialNames: the daemon-credential names are the launcher's.
-// A document may not name one where it is read — `xynolog settings secret`
+// A document may not name one where it is read — `xynoros settings secret`
 // registrations are machine-wide, so a name cannot be the launcher's in one KB
 // and the user's in another — and an exported one is refused, not honoured,
 // for a daemon the launcher runs: it could only disagree with the store it was
@@ -1452,9 +1452,9 @@ func refuseDaemonCredentialNames(p placement) error {
 			where = "the machine's state dir"
 		}
 		if d.kept {
-			rotate = "run xynolog clean --store " + role
+			rotate = "run xynoros clean --store " + role
 			if plan.machineKeeps(role) {
-				rotate = "run xynolog clean --shared --store " + role
+				rotate = "run xynoros clean --shared --store " + role
 			}
 		}
 		for _, name := range names {

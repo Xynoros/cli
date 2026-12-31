@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 
 	"github.com/xynolog/sdk/go/servicetables"
 )

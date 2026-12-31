@@ -11,11 +11,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // The realm's ACCOUNT surface. `identitysync.go` reconciles clients,
-// mappers and realm settings; these four calls are the rest of what `xynolog
+// mappers and realm settings; these four calls are the rest of what `xynoros
 // useradd` needs, so the launcher administers the realm through one client
 // instead of exec-ing a second one written in TypeScript.
 //
@@ -308,7 +308,7 @@ func TestUserCallsReportARefusedPut(t *testing.T) {
 	_ = fmt.Sprint(s.requests)
 }
 
-// The flag decision tree `xynolog useradd` applies through the admin client,
+// The flag decision tree `xynoros useradd` applies through the admin client,
 // against a stub realm. What an operator gets wrong is which flag they needed,
 // so each refusal is pinned by the message it gives rather than by its exit
 // code alone.
@@ -343,14 +343,14 @@ func TestUseraddNamesTheIdentityItCreated(t *testing.T) {
 // with a command that names it the way it was selected.
 func TestUseraddNextStepsNameTheSelectedStack(t *testing.T) {
 	local := strings.Join(useraddNextSteps(nil, &StackState{Runtime: "docker"}), "\n")
-	for _, want := range []string{"Next: sign in with this email and password:  xynolog login --runtime docker", "first and last name"} {
+	for _, want := range []string{"Next: sign in with this email and password:  xynoros login --runtime docker", "first and last name"} {
 		if !strings.Contains(local, want) {
 			t.Errorf("local next steps missing %q:\n%s", want, local)
 		}
 	}
 	cs := &StackState{Codespace: &codespacePlacement{Repo: "owner/kb"}}
 	remote := strings.Join(useraddNextSteps(cs, nil), "\n")
-	if !strings.Contains(remote, "xynolog login --repo owner/kb") || strings.Contains(remote, "--runtime") {
+	if !strings.Contains(remote, "xynoros login --repo owner/kb") || strings.Contains(remote, "--runtime") {
 		t.Errorf("codespace next steps must name --repo owner/kb:\n%s", remote)
 	}
 }

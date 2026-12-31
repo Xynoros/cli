@@ -1,6 +1,6 @@
 package launcher
 
-// identitycmd.go — `xynolog identity sync`, `workers`, `grant` and `revoke`,
+// identitycmd.go — `xynoros identity sync`, `workers`, `grant` and `revoke`,
 // the operator-facing half of identitysync.go and identitygrant.go, and the
 // control API's methods that do the last three.
 //
@@ -19,13 +19,13 @@ import (
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
-const identityUsage = `Usage: xynolog identity sync [--root <path>] [--config <name>]
-       xynolog identity workers [--root <path>] [--config <name>]
-       xynolog identity grant <name> --key <file> [--root <path>] [--config <name>]
-       xynolog identity revoke <name> [--root <path>] [--config <name>]
+const identityUsage = `Usage: xynoros identity sync [--root <path>] [--config <name>]
+       xynoros identity workers [--root <path>] [--config <name>]
+       xynoros identity grant <name> --key <file> [--root <path>] [--config <name>]
+       xynoros identity revoke <name> [--root <path>] [--config <name>]
 
 sync
   Reconcile a running realm against what this knowledge base needs. A realm is
@@ -37,13 +37,13 @@ sync
     and each token comes to say what it must. A service's carries the
     services' role; a worker's carries no role, and says what the worker is
     called. The account of a worker of this machine's holds that worker's
-    key, and is locked where the worker is off (` + "`xynolog worker list`" + `).
+    key, and is locked where the worker is off (` + "`xynoros worker list`" + `).
 
     the loopback redirect URIs that let an application take the answer to a
     sign-in on any port, the implicit flow (off), and the access-token
     lifetime.
 
-  Every ` + "`xynolog start`" + ` does the first by itself. The second is this
+  Every ` + "`xynoros start`" + ` does the first by itself. The second is this
   command's alone.
 
   It reconciles CONFIGURATION ONLY: no secret is touched, no client is deleted,
@@ -55,17 +55,17 @@ sync
 workers
   The workers other people run that this knowledge base lets in: what each is
   called here, the identity it acts under, and whether its account is locked.
-  This machine's own are ` + "`xynolog worker list`" + `'s.
+  This machine's own are ` + "`xynoros worker list`" + `'s.
 
 grant
   Let in a worker someone else runs, by its key: the public half that
-  ` + "`xynolog worker key`" + ` prints on the worker's machine, as a JWK Set or
+  ` + "`xynoros worker key`" + ` prints on the worker's machine, as a JWK Set or
   a PEM, in <file>. <name> is what the worker is called here: one to forty
   lowercase letters, digits and inner hyphens. It creates one client,
   xynolog-worker-<name>, that proves itself with that key, and prints what the
   worker's owner needs: this knowledge base's domain, its client id, and where
   the gateway is, which names the issuer to sign in at, and the one
-  ` + "`xynolog worker kb add`" + ` line that adds this knowledge base to their
+  ` + "`xynoros worker kb add`" + ` line that adds this knowledge base to their
   worker. None is secret. Granting the same key again changes nothing; another
   key under the same name replaces the old on the same client, so the worker
   keeps its account. A name one of this machine's own workers has is refused,
@@ -75,9 +75,9 @@ revoke
   Delete the client granted as <name>, and no other. The worker's next sign-in
   is refused; a token it already holds stays good until it expires, within the
   realm's access-token lifetime. One of this machine's own workers is switched
-  off instead: ` + "`xynolog worker kb remove`" + `.
+  off instead: ` + "`xynoros worker kb remove`" + `.
 
-Each needs Keycloak's bootstrap admin password, the same one ` + "`xynolog start`" + `
+Each needs Keycloak's bootstrap admin password, the same one ` + "`xynoros start`" + `
 reports: $KC_BOOTSTRAP_ADMIN_PASSWORD, else the value persisted for this root.
 None will generate one — a fresh password cannot open the realm an existing
 database already holds.
@@ -154,7 +154,7 @@ func openAdminRealm(u *UI, rootArg, configName, elsewhere string) (adminRealm, b
 	// The RUNNING stack's config, else the sticky one: changing the realm of a
 	// config the operator does not actually start with would change the wrong
 	// realm — and asking only the sticky preference blocks the ordinary case,
-	// since a bare `xynolog start` records no preference at all.
+	// since a bare `xynoros start` records no preference at all.
 	if configName == "" {
 		if rec := configForRealm(root); rec != "" {
 			configName = rec
@@ -272,7 +272,7 @@ func identitySync(u *UI, args []string) int {
 	u.Ok("identity — %d created, %d updated, %d already correct",
 		len(rep.created), len(rep.updated), len(rep.present))
 	fmt.Fprintf(os.Stderr, "  A token already issued says what it said until it expires, within %d seconds.\n", r.rp.AccessTokenLifespan)
-	fmt.Fprintln(os.Stderr, "  If a start was refused, run `xynolog start` again.")
+	fmt.Fprintln(os.Stderr, "  If a start was refused, run `xynoros start` again.")
 	return 0
 }
 
@@ -360,7 +360,7 @@ func identityWorkers(u *UI, args []string) int {
 		return 1
 	}
 	if len(list.Workers) == 0 {
-		fmt.Fprintln(os.Stderr, "This knowledge base lets in no worker that somebody else runs (xynolog identity grant).")
+		fmt.Fprintln(os.Stderr, "This knowledge base lets in no worker that somebody else runs (xynoros identity grant).")
 		return 0
 	}
 	for _, w := range list.Workers {
@@ -522,12 +522,12 @@ func identityGrant(u *UI, args []string) int {
 		}
 	}
 	if len(f.positional) != 1 {
-		u.Fail("grant takes one name, the worker's: xynolog identity grant <name> --key <file>")
+		u.Fail("grant takes one name, the worker's: xynoros identity grant <name> --key <file>")
 		return 1
 	}
 	name := f.positional[0]
 	if f.key == "" {
-		u.Fail("grant needs --key <file>: the public key `xynolog worker key` prints on the worker's machine.")
+		u.Fail("grant needs --key <file>: the public key `xynoros worker key` prints on the worker's machine.")
 		return 1
 	}
 	b, err := os.ReadFile(f.key)
@@ -553,7 +553,7 @@ func identityGrant(u *UI, args []string) int {
 	fmt.Printf("  Client id:  %s\n", granted.ClientId)
 	fmt.Printf("  Gateway:    %s\n", granted.Gateway)
 	fmt.Printf("  On the worker's machine, where it is called %s too, else by its name there:\n", name)
-	fmt.Printf("    xynolog worker kb add %s --worker %s --gateway %s --client-id %s\n", domain, name, granted.Gateway, granted.ClientId)
+	fmt.Printf("    xynoros worker kb add %s --worker %s --gateway %s --client-id %s\n", domain, name, granted.Gateway, granted.ClientId)
 	// Not the issuer: the gateway names the one it trusts in its protected
 	// resource metadata, and a second statement of it here could only be wrong.
 	fmt.Fprintln(os.Stderr, "  Send these to whoever runs the worker. None is secret; the gateway names the issuer to sign in at.")
@@ -587,7 +587,7 @@ func revokeOtherWorker(u *UI, root, config, name string) (remain api.IdentityWor
 		if len(names) > 0 {
 			fmt.Fprintf(os.Stderr, "  It lets in: %s\n", strings.Join(names, ", "))
 		}
-		fmt.Fprintf(os.Stderr, "  One of this machine's own is switched off:  xynolog worker kb remove --worker %s\n", name)
+		fmt.Fprintf(os.Stderr, "  One of this machine's own is switched off:  xynoros worker kb remove --worker %s\n", name)
 		return remain, 0, false
 	}
 	if _, err := revokeWorker(r.base, r.realm, token, name); err != nil {
@@ -622,7 +622,7 @@ func identityRevoke(u *UI, args []string) int {
 		}
 	}
 	if len(f.positional) != 1 {
-		u.Fail("revoke takes one name, the worker's: xynolog identity revoke <name>")
+		u.Fail("revoke takes one name, the worker's: xynoros identity revoke <name>")
 		return 1
 	}
 	name := f.positional[0]

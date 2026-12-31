@@ -18,13 +18,13 @@ spec:
     model: nomic-embed-text
     chunking: { chunkSize: 512, overlap: 64 }
   librarian:
-    image: ghcr.io/xynolog/xynolog-librarian:latest
+    image: ghcr.io/xynoros/xynolog-librarian:latest
     resources: { limits: { memory: 2G } }
     gather: { settleTimeoutMs: 15000 }
     search: { semanticFloor: 0.6 }
   smelter:
-    image: ghcr.io/xynolog/xynolog-smelter:latest
+    image: ghcr.io/xynoros/xynolog-smelter:latest
     resources: { limits: { memory: 2G } }
   weaver:
-    image: ghcr.io/xynolog/xynolog-weaver:latest
+    image: ghcr.io/xynoros/xynolog-weaver:latest
     resources: { limits: { memory: 2G } }

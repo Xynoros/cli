@@ -6,7 +6,7 @@
     "sha256": "d608b2897c80449f80ee9e507be7da005db9739220811dd1ae4527da9d00d65a"
   },
   "images": {
-    "version": "26.12.2",
-    "commit": "813c855e94136c4c0be0dff10b4a291656442f73"
+    "version": "26.12.3",
+    "commit": "346f055a9e8e17541f02b0574afe8a02f63cbcc4"
   }
 }

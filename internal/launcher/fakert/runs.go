@@ -1,6 +1,6 @@
 package main
 
-// runs.go — a run's instance (xynolog run, service.run): the runtime's `run`
+// runs.go — a run's instance (xynoros run, service.run): the runtime's `run`
 // attached, with --cidfile, as Apple container 0.11.0 was measured to run
 // one. The client carries the instance's stdout and stderr apart and exits
 // with its status; a bootstrap failure (a published port in use) exits 1 and

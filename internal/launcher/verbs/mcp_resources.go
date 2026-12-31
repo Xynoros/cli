@@ -20,7 +20,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
@@ -267,18 +267,18 @@ func listMCPResources(ctx context.Context, sessions *launcher.Sessions) (*mcp.Li
 	listed := &mcp.ListResourcesResult{Resources: []*mcp.Resource{}, Cacheable: mcp.Cacheable{CacheScope: "private"}}
 	for _, kb := range known {
 		if why := unlinked(known, kb); why != "" {
-			fmt.Fprintf(os.Stderr, "xynolog mcp: %s's resources are not listed: %s\n", kb.Key, why)
+			fmt.Fprintf(os.Stderr, "xynoros mcp: %s's resources are not listed: %s\n", kb.Key, why)
 			continue
 		}
 		session, err := mcpSession(sessions, kb.Key)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "xynolog mcp: %s's resources are not listed: %v\n", kb.Key, err)
+			fmt.Fprintf(os.Stderr, "xynoros mcp: %s's resources are not listed: %v\n", kb.Key, err)
 			continue
 		}
 		c := session.Client()
 		page, err := c.Browse.Resources(&api.BrowseResourcesRequest{}).Fresh(ctx)
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "xynolog mcp: %s's resources are not listed: %v\n", kb.Key, c.Refusal(err))
+			fmt.Fprintf(os.Stderr, "xynoros mcp: %s's resources are not listed: %v\n", kb.Key, c.Refusal(err))
 			continue
 		}
 		for _, descriptor := range page.Resources {

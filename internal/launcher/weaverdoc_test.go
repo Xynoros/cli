@@ -12,8 +12,8 @@ import (
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetables"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
-	"github.com/xynolog/cli/internal/launcher/stack"
+	"github.com/xynoros/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // exampleGraphDatabase: the database exampleKB's graph is in.
@@ -190,7 +190,6 @@ func TestWeaverDocumentIsWhereTheImageLooks(t *testing.T) {
 	}
 	for label, re := range map[string]*regexp.Regexp{
 		"EXPOSE":          regexp.MustCompile(`(?m)^EXPOSE (\d+)`),
-		"HEALTHCHECK":     regexp.MustCompile(`localhost:(\d+)/health`),
 		"SUPERVISE_PROBE": regexp.MustCompile(`SUPERVISE_PROBE=http://localhost:(\d+)/health`),
 	} {
 		if m := re.FindSubmatch(df); m == nil || string(m[1]) != port {

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	xynolog "github.com/xynolog/sdk/go"
 )

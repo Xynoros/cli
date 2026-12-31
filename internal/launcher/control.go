@@ -1,6 +1,6 @@
 package launcher
 
-// control.go — `xynolog control`: the launcher's control API, for Desktop.
+// control.go — `xynoros control`: the launcher's control API, for Desktop.
 //
 // JSON-RPC 2.0, one message per line, requests on stdin and answers on
 // stdout (protocol/contract/LAUNCHER-CONTROL.md). Every method is one of the
@@ -37,7 +37,7 @@ import (
 	"github.com/xynolog/sdk/go/control"
 )
 
-const controlUsage = `Usage: xynolog control
+const controlUsage = `Usage: xynoros control
 
 Serve the launcher's control API on stdin and stdout: JSON-RPC 2.0, one
 message per line. It is for a program, Desktop, that drives the launcher the
@@ -46,7 +46,7 @@ contract. It serves until stdin ends, then waits for every request in flight
 to end, and exits.
 `
 
-// Control implements `xynolog control`.
+// Control implements `xynoros control`.
 func Control(args []string) int {
 	for _, a := range args {
 		switch a {

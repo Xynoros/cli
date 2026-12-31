@@ -1,10 +1,10 @@
 package verbs
 
-// match.go — `xynolog match`: search the knowledge base. Two forms, one
+// match.go — `xynoros match`: search the knowledge base. Two forms, one
 // per question:
 //
-//	xynolog match --search <text>               resources by text
-//	xynolog match <resourceId> <annotationId>   candidates an annotation could bind to
+//	xynoros match --search <text>               resources by text
+//	xynoros match <resourceId> <annotationId>   candidates an annotation could bind to
 //
 // The text form is one exchange (match:resources-requested). The annotation
 // form is two, in order: gather the annotation's context first, then hand
@@ -18,15 +18,15 @@ import (
 	"strconv"
 	"strings"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
+	launcher "github.com/xynoros/cli/internal/launcher"
 
 	"github.com/xynolog/sdk/go/api"
 )
 
-const matchIDs = "xynolog match [options] -- <resourceId> <annotationId>"
+const matchIDs = "xynoros match [options] -- <resourceId> <annotationId>"
 
-const matchUsage = `Usage: xynolog match --search <text> [options]
-       xynolog match <resourceId> <annotationId> [options]
+const matchUsage = `Usage: xynoros match --search <text> [options]
+       xynoros match <resourceId> <annotationId> [options]
 
 Search the knowledge base. Give one of the two forms:
 
@@ -54,7 +54,7 @@ Options:
 ` + idsNote + `
   ` + matchIDs + `
 
-Requires a session:  xynolog login
+Requires a session:  xynoros login
 `
 
 func Match(args []string) int {
@@ -140,14 +140,14 @@ options:
 		u.Fail("--search wants the text to search for.")
 		return 1
 	case searching && noSemantic:
-		u.Fail("--no-semantic only applies to: xynolog match <resourceId> <annotationId>")
+		u.Fail("--no-semantic only applies to: xynoros match <resourceId> <annotationId>")
 		return 1
 	case !searching && entityType != "":
 		u.Fail("--entity-type only applies with --search.")
 		return 1
 	case !searching && (resourceID == "" || annotationID == ""):
 		u.Fail("match needs --search <text>, or <resourceId> <annotationId> (--resource and --annotation, or bare).")
-		fmt.Fprintln(os.Stderr, "  xynolog match --help")
+		fmt.Fprintln(os.Stderr, "  xynoros match --help")
 		return 1
 	}
 	var rid api.ResourceId
@@ -226,7 +226,7 @@ options:
 		}
 		fmt.Printf("  %-28s %-40s %s\n", r.Id, r.Name, u.Dim(trailer))
 	}
-	fmt.Printf("\n  %s\n", u.Dim(fmt.Sprintf("%d candidate(s) — bind one with: xynolog bind %s %s <resourceId>",
+	fmt.Printf("\n  %s\n", u.Dim(fmt.Sprintf("%d candidate(s) — bind one with: xynoros bind %s %s <resourceId>",
 		len(rows), resourceID, annotationID)))
 	return 0
 }

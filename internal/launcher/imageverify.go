@@ -5,12 +5,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher/provenance"
+	"github.com/xynoros/cli/internal/launcher/provenance"
 )
 
 // xynologRelease: the release that builds and attests every image of Xynolog's
 // own.
-var xynologRelease = provenance.Release{Repository: "xynolog/images", Workflow: "publish-service-images.yml"}
+var xynologRelease = provenance.Release{Repository: "Xynoros/images", Workflow: "publish-service-images.yml"}
 
 // pinnedImage: img as it runs once verified, by the digest its attestation is
 // of, the tag kept for a reader. An image its document already pins is run

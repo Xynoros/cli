@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // statefile_test.go — the record is either read or refused, never silently

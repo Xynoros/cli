@@ -8,7 +8,7 @@ import "github.com/xynolog/sdk/go/api"
 // belongs to no knowledge base, so its document is one of the state home's
 // (statehomedoc.go).
 
-import "github.com/xynolog/cli/internal/launcher/stack"
+import "github.com/xynoros/cli/internal/launcher/stack"
 
 // sharedVectorStorePort: where the catalog publishes the machine's Qdrant.
 // A port block places a knowledge base's own Qdrant at 6333 and every tenth

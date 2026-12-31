@@ -11,7 +11,7 @@
 //	FAKERT_LOG               append-one-line-per-invocation argv log (the golden seam)
 //	FAKERT_DIR               scratch dir for serve pidfiles
 //	FAKERT_GIT_ROOT          `git rev-parse --show-toplevel` output; unset = not a repo
-//	FAKERT_IMAGES            a checkout of xynolog/images, whose Dockerfiles say what
+//	FAKERT_IMAGES            a checkout of Xynoros/images, whose Dockerfiles say what
 //	                         each of Xynolog's services serves
 //	FAKERT_LSOF_<port>       newline-separated PIDs "holding" the port, for lsof
 //	                         and for netstat; UNSET = answer for real, because
@@ -28,7 +28,7 @@
 //	FAKERT_OLLAMA_PULL_FAILS  /api/pull answers with an error
 //	FAKERT_SKIP_SERVE        host ports to leave unbound (crashed-after-start containers)
 //	FAKERT_RUN_HOLD          a container name, whose `run -d` parks, or a codespace name, whose
-//	                         `xynolog start` over ssh parks, until FAKERT_DIR/release-<name> exists,
+//	                         `xynoros start` over ssh parks, until FAKERT_DIR/release-<name> exists,
 //	                         after writing FAKERT_DIR/holding-<name> — a start held mid-flight
 //	FAKERT_REMOTE_STACK_READY_AFTER  the nth ssh stack-readiness probe is the first to answer READY,
 //	                         while the codespace's gateway already answers through its forward
@@ -88,10 +88,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/images"
 	"github.com/xynolog/sdk/go/bus"
 	"github.com/xynolog/sdk/go/servicetables"
 	"github.com/xynolog/sdk/go/servicetexts"
+	"github.com/xynoros/cli/internal/launcher/images"
 )
 
 func main() {
@@ -181,7 +181,7 @@ func git(args []string) {
 		return
 	}
 	if len(args) >= 1 && (args[0] == "init" || args[0] == "add") {
-		// The birth flow (xynolog init): idempotent no-ops here — the argv
+		// The birth flow (xynoros init): idempotent no-ops here — the argv
 		// log is the observable.
 		return
 	}
@@ -324,7 +324,7 @@ func codespaceKeycloakPort(name string) string {
 //	FAKERT_GH_CS_SHUTTING_DOWN_LISTS  the first n `codespace list` calls report a Shutdown
 //	                        codespace as ShuttingDown — a stop GitHub has not finished
 //	FAKERT_GH_CS_KEYCLOAK_PORT  the port the codespace's Keycloak starts on (default 8080;
-//	                        an ssh `xynolog settings keycloak-port <n> && xynolog start` moves it)
+//	                        an ssh `xynoros settings keycloak-port <n> && xynoros start` moves it)
 //	FAKERT_GH_CS_ISSUER     an issuer the codespace does NOT run, advertised instead
 func ghCmd(args []string) {
 	joined := strings.Join(args, " ")
@@ -577,7 +577,7 @@ func ghCodespace(args []string, joined string) {
 		// several lines above the devcontainer's own announcement, which is
 		// why the launcher must print the run-up and not just the marker.
 		if os.Getenv("FAKERT_GH_HOOKS_FAIL") != "" {
-			fmt.Println("xynolog-gateway  | JWT_SECRET is not set. `xynolog start` generates one per knowledge base and injects it; set JWT_SECRET explicitly to override.")
+			fmt.Println("xynolog-gateway  | JWT_SECRET is not set. `xynoros start` generates one per knowledge base and injects it; set JWT_SECRET explicitly to override.")
 			fmt.Println("2026-01-01 00:00:02.000Z: Retry after fixing with:  bash .devcontainer/post-start.sh")
 			fmt.Println("2026-01-01 00:00:02.100Z: postStartCommand from devcontainer.json failed with exit code 1. Skipping any further user-provided commands.")
 			fmt.Println("2026-01-01 00:00:02.200Z: devcontainer process exited with exit code 1")
@@ -637,7 +637,7 @@ func ghCodespace(args []string, joined string) {
 			// only way to ask "is the stack up?" without destroying the
 			// forward while it is still coming up. Each call is tallied so a
 			// test can say "ready on the nth probe".
-			// The launcher's probe is `xynolog status … && echo READY ||
+			// The launcher's probe is `xynoros status … && echo READY ||
 			// echo WAIT`, so the sentinel — not the exit code — is the answer.
 			// A vanished sentinel is how it detects that ssh itself failed.
 			bumpRemoteProbe()
@@ -655,19 +655,19 @@ func ghCodespace(args []string, joined string) {
 		case strings.Contains(joined, servicetables.ArchivistLayout.ProjectFile):
 			fmt.Println(remoteKBConfig())
 		case strings.Contains(joined, "tar czf -"):
-			// `xynolog export --repo`: the codespace's KB, streamed as its tar
+			// `xynoros export --repo`: the codespace's KB, streamed as its tar
 			// writes it, without .git when the command excludes it.
 			if err := writeRemoteKB(os.Stdout, !strings.Contains(joined, "--exclude=./.git")); err != nil {
 				fmt.Fprintf(os.Stderr, "fakert gh ssh: %v\n", err)
 				os.Exit(1)
 			}
-		case strings.Contains(joined, "xynolog start"):
+		case strings.Contains(joined, "xynoros start"):
 			// The codespace's own launcher, rerun with the issuer on a new
 			// port: it records it, and the gateway advertises it afterwards.
 			// Held, it is the window in which the laptop's allocated port can
 			// be taken by something else.
 			holdIfNamed(codespaceArg(args))
-			if m := regexp.MustCompile(`xynolog settings keycloak-port (\d+)`).FindStringSubmatch(joined); m != nil {
+			if m := regexp.MustCompile(`xynoros settings keycloak-port (\d+)`).FindStringSubmatch(joined); m != nil {
 				if dir := os.Getenv("FAKERT_DIR"); dir != "" {
 					_ = os.WriteFile(filepath.Join(dir, "cs-keycloak-port-"+codespaceArg(args)), []byte(m[1]), 0o644)
 				}
@@ -676,7 +676,7 @@ func ghCodespace(args []string, joined string) {
 			// view, whose ports are wrong from the laptop.
 			fmt.Println("🚀 Xynolog stack is up  (70s)")
 			fmt.Println("  Xynolog KB         http://localhost:4000")
-		case strings.Contains(joined, "xynolog useradd"):
+		case strings.Contains(joined, "xynoros useradd"):
 			// The remote side is a SHELL, so echo back what the shell would
 			// actually receive — that is what proves quoting works.
 			fmt.Println("remote-cmd: " + args[len(args)-1])
@@ -1347,7 +1347,7 @@ func runtimeCmd(base string, args []string) {
 		fmt.Println(name + " out")
 		fmt.Fprintln(os.Stderr, name+" err")
 	case "exec":
-		// The launcher's useradd bridge: exec <handle> xynolog useradd <args…>.
+		// The launcher's useradd bridge: exec <handle> xynoros useradd <args…>.
 		// Drain stdin and record it: the password crosses THERE, never in argv,
 		// so a test can only prove the secret arrived by reading what the pipe
 		// carried. Draining also keeps the writer from seeing EPIPE.
@@ -2627,7 +2627,7 @@ func serveOn(container string, routes func(string) bool, listeners []net.Listene
 					// Only a real device-authorization request is recorded. The
 					// identity preflight also probes this endpoint, sending
 					// `client_id` alone — recording that too would overwrite what
-					// `xynolog login` wrote and the login assertions would read
+					// `xynoros login` wrote and the login assertions would read
 					// the probe instead of the grant.
 					if dir := os.Getenv("FAKERT_DIR"); dir != "" && r.PostForm.Get("scope") != "" {
 						_ = os.WriteFile(filepath.Join(dir, "device-auth.txt"), []byte(r.PostForm.Encode()+"\n"), 0o644)

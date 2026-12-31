@@ -19,7 +19,7 @@ import (
 	xynolog "github.com/xynolog/sdk/go"
 )
 
-// `xynolog identity sync` — the repair the identity preflight's refusals name.
+// `xynoros identity sync` — the repair the identity preflight's refusals name.
 //
 // The preflight says "this realm has no xynolog-weaver client"; sync is what
 // adds it. These drive a STUB admin API for the same reason the preflight
@@ -480,7 +480,7 @@ func TestAdminLoginRefusalsSayWhichRefusal(t *testing.T) {
 	if err == nil {
 		t.Fatal("want an error when the master realm demands HTTPS")
 	}
-	for _, want := range []string{"HTTPS required", "xynolog start"} {
+	for _, want := range []string{"HTTPS required", "xynoros start"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("an HTTPS refusal should say %q, got: %v", want, err)
 		}
@@ -997,7 +997,7 @@ func TestIdentityVerbRejectsAnUnknownSubcommand(t *testing.T) {
 }
 
 func TestIdentityVerbWithNoArgumentsIsAnError(t *testing.T) {
-	// Printing usage and exiting 0 would make `xynolog identity` in a script
+	// Printing usage and exiting 0 would make `xynoros identity` in a script
 	// look like a successful reconciliation.
 	if code := Identity(nil); code != 1 {
 		t.Fatalf("exit %d for no subcommand, want 1", code)

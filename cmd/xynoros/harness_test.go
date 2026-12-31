@@ -20,7 +20,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // heldPort: a loopback port this test holds open until it ends.

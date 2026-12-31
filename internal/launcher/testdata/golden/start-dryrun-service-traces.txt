@@ -1,4 +1,4 @@
-# xynolog start --service traces --dry-run — the exact runtime commands a real
+# xynoros start --service traces --dry-run — the exact runtime commands a real
 # run would execute, in order. Values known only at runtime appear as <placeholders>.
 # preflight, before any secret is read: refused unless container answers within 10s, and each image built on this machine is here
 container system status

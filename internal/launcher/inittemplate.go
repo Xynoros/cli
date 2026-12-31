@@ -1,6 +1,6 @@
 package launcher
 
-// inittemplate.go — `xynolog init`'s explicit template-copy paths.
+// inittemplate.go — `xynoros init`'s explicit template-copy paths.
 // The mechanism is a shallow `git clone` (git is already a launcher
 // requirement; there is no listing API over raw fetches, and a clone is an
 // atomic ref) — or a local directory used directly, which is also the
@@ -20,7 +20,7 @@ import (
 	"github.com/xynolog/sdk/go/servicetables"
 )
 
-const defaultTemplateRepo = "https://github.com/xynolog/kb-template"
+const defaultTemplateRepo = "https://github.com/xynoros/kb-template"
 
 // materializeTemplate returns a local directory holding the template tree:
 // the source itself when it is a directory, else a shallow clone in a temp

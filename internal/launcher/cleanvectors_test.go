@@ -7,7 +7,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // A clean deletes a knowledge base's collections at the shared Qdrant by

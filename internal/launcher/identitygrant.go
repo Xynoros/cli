@@ -1,10 +1,10 @@
 package launcher
 
-// identitygrant.go — `xynolog identity workers`, `grant` and `revoke`: the
+// identitygrant.go — `xynoros identity workers`, `grant` and `revoke`: the
 // workers other people run that a realm the launcher runs lets in, letting one
 // in by the public half of its key, and taking it back.
 //
-// Admitting a participant is one act, whoever it is: `xynolog useradd` admits
+// Admitting a participant is one act, whoever it is: `xynoros useradd` admits
 // a person by an account; a grant admits a worker by its key. The client is
 // called what the operator calls the worker, and the key is registered on it.
 // A new key for the same name replaces the old on the same client, so the
@@ -59,7 +59,7 @@ func machineAccounts(u *UI, domain string, names []string) (realmAccounts, bool)
 	return accounts, true
 }
 
-// readGrantedKey: the key a grant registers, from what `xynolog worker key`
+// readGrantedKey: the key a grant registers, from what `xynoros worker key`
 // prints on the worker's machine — its JWK Set, or with --pem its PEM. RSA
 // only, since the worker signs RS256. A private key is refused before
 // anything is sent: what is registered is public, and a private key handed
@@ -69,7 +69,7 @@ func machineAccounts(u *UI, domain string, names []string) (realmAccounts, bool)
 func readGrantedKey(b []byte) (registeredKey, error) {
 	if block, _ := pem.Decode(b); block != nil {
 		if strings.Contains(block.Type, "PRIVATE") {
-			return registeredKey{}, fmt.Errorf("this is a private key; give the public half, which `xynolog worker key` prints")
+			return registeredKey{}, fmt.Errorf("this is a private key; give the public half, which `xynoros worker key` prints")
 		}
 		if block.Type != "PUBLIC KEY" {
 			return registeredKey{}, fmt.Errorf("a PEM %q, not a PUBLIC KEY", block.Type)
@@ -95,7 +95,7 @@ func readGrantedKey(b []byte) (registeredKey, error) {
 	}
 	jwk := set.Keys[0]
 	if _, private := jwk["d"]; private {
-		return registeredKey{}, fmt.Errorf("this is a private key; give the public half, which `xynolog worker key` prints")
+		return registeredKey{}, fmt.Errorf("this is a private key; give the public half, which `xynoros worker key` prints")
 	}
 	if jwk["kty"] != "RSA" {
 		return registeredKey{}, fmt.Errorf("not an RSA key: the worker signs its assertions with RS256")

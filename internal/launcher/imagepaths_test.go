@@ -9,31 +9,35 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // serviceDockerfile: the image recipe of a service that ships as an image, in
-// the checkout of xynolog/images the lock names.
+// the checkout of Xynoros/images the lock names.
 func serviceDockerfile(t *testing.T, service string) string {
 	t.Helper()
 	return harness.ImagesFile(t, service, "Dockerfile")
 }
 
 // The Archivist's image names the KB mount twice — as git's one trusted
-// directory, and as the directory the process starts in — and the launcher
+// directory, in the image it is built FROM, and as the directory the process
+// starts in — and the launcher
 // names it in the mount and in the document's `root`. git refuses a tree it
 // was not told to trust, so a mismatch is an Archivist that cannot stage.
 func TestTheArchivistImageTrustsTheKBMount(t *testing.T) {
-	df, err := os.ReadFile(serviceDockerfile(t, "archivist"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for label, re := range map[string]*regexp.Regexp{
-		"git's safe.directory": regexp.MustCompile(`safe\.directory (\S+)`),
-		"WORKDIR":              regexp.MustCompile(`(?m)^WORKDIR (\S+)`),
+	for label, stated := range map[string]struct {
+		file string
+		re   *regexp.Regexp
+	}{
+		"git's safe.directory": {"runtime.Dockerfile", regexp.MustCompile(`\[safe\]\\n\\tdirectory = ([^\\\s]+)\\n`)},
+		"WORKDIR":              {"Dockerfile", regexp.MustCompile(`(?m)^WORKDIR (\S+)`)},
 	} {
+		df, err := os.ReadFile(harness.ImagesFile(t, "archivist", stated.file))
+		if err != nil {
+			t.Fatal(err)
+		}
 		// The last one stated: the runtime stage's, after the builder's.
-		all := re.FindAllSubmatch(df, -1)
+		all := stated.re.FindAllSubmatch(df, -1)
 		if len(all) == 0 {
 			t.Errorf("the archivist image declares no %s", label)
 		} else if got := string(all[len(all)-1][1]); got != kbMountTarget {
@@ -129,8 +133,8 @@ func TestExactlyOneContainerMountsTheKB(t *testing.T) {
 // An in-container supervisor restarts the archivist on crash and on hang —
 // the only mechanism that can be true on all three runtimes (Apple container
 // has no --restart at all). Supervision is a per-run opt-in (the launcher
-// passes XYNOLOG_SUPERVISE and boot.sh wraps the CMD), so this asserts the
-// image half — the Rust supervisor on board where boot.sh runs it,
+// passes XYNOLOG_SUPERVISE, and without it the supervisor becomes the CMD), so
+// this asserts the image half — the Rust supervisor on board as the entry point,
 // parameterized for the archivist — against the files, never by running
 // anything. What the supervisor does is held by images' own tests of it
 // (packages/rust/supervisor). The launcher half is
@@ -141,10 +145,10 @@ func TestArchivistRunsUnderTheSupervisor(t *testing.T) {
 		t.Fatalf("reading the archivist Dockerfile: %v", err)
 	}
 	for what, want := range map[string]string{
-		"the supervisor, where boot.sh runs it": "COPY --from=supervisor /xynolog-supervisor /usr/local/bin/supervise",
-		"the boot entrypoint that arms it":      "shared/boot.sh",
-		"the entry point, stated once (CMD)":    "/usr/local/bin/xynolog-archivist",
-		"the supervisor's probe target":         "SUPERVISE_PROBE=http://localhost:24103/health",
+		"the supervisor":                "COPY --from=supervisor --chmod=0711 /xynolog-supervisor /usr/local/bin/supervise",
+		"the entry point that runs it":  `ENTRYPOINT ["/sbin/tini", "--", "/usr/local/bin/supervise"]`,
+		"the service it starts (CMD)":   `CMD ["/usr/local/bin/xynolog-archivist"`,
+		"the supervisor's probe target": "SUPERVISE_PROBE=http://localhost:24103/health",
 	} {
 		if !strings.Contains(string(df), want) {
 			t.Errorf("the archivist Dockerfile is missing %s (expected to find %q) — a crashed or hung Archivist stays down, and its absence looks like a frontend hang", what, want)
@@ -152,13 +156,13 @@ func TestArchivistRunsUnderTheSupervisor(t *testing.T) {
 	}
 }
 
-// The Archivist's health port is hand-written in four homes (Dockerfile
-// EXPOSE, Dockerfile HEALTHCHECK, Dockerfile SUPERVISE_PROBE, launcher
-// portNeed). They cannot be derived across languages, so this gate keeps them
-// agreeing. The Archivist listens where its configuration document says, which
-// the launcher writes from the portNeed. The dispatcher, the worker, the
-// Smelter, the Weaver and the Librarian listen where theirs say too, and their
-// images are held to the port those documents carry
+// The Archivist's health port is hand-written in three homes (Dockerfile
+// EXPOSE, Dockerfile SUPERVISE_PROBE, launcher portNeed). They cannot be
+// derived across languages, so this gate keeps them agreeing. The Archivist
+// listens where its configuration document says, which the launcher writes
+// from the portNeed. The dispatcher, the worker, the Smelter, the Weaver and
+// the Librarian listen where theirs say too, and their images are held to the
+// port those documents carry
 // (TestDispatcherDocumentIsWhereTheImageLooks,
 // TestWorkerDocumentIsWhereTheImageLooks,
 // TestSmelterDocumentIsWhereTheImageLooks,
@@ -173,7 +177,6 @@ func TestServiceHealthPortsAgreeAcrossAllHomes(t *testing.T) {
 	}
 	for label, re := range map[string]*regexp.Regexp{
 		"EXPOSE":          regexp.MustCompile(`(?m)^EXPOSE (\d+)`),
-		"HEALTHCHECK":     regexp.MustCompile(`localhost:(\d+)/health`),
 		"SUPERVISE_PROBE": regexp.MustCompile(`SUPERVISE_PROBE=http://localhost:(\d+)/health`),
 	} {
 		if m := re.FindSubmatch(df); m == nil || string(m[1]) != want {

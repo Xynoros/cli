@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // controlAPIVersion: the version the spec's ApiVersion.json fixes.
@@ -35,7 +35,7 @@ func controlAPIVersion(t *testing.T) string {
 	return schema.Const
 }
 
-// controlMessage: any line xynolog control writes.
+// controlMessage: any line xynoros control writes.
 type controlMessage struct {
 	JSONRPC string          `json:"jsonrpc"`
 	ID      json.RawMessage `json:"id"`
@@ -49,7 +49,7 @@ type controlMessage struct {
 	} `json:"error"`
 }
 
-// wireLog: what xynolog control writes on stderr, kept for a failure to show.
+// wireLog: what xynoros control writes on stderr, kept for a failure to show.
 type wireLog struct {
 	mu sync.Mutex
 	b  strings.Builder
@@ -67,7 +67,7 @@ func (l *wireLog) String() string {
 	return l.b.String()
 }
 
-// controlClient: one xynolog control process, spoken to a line at a time.
+// controlClient: one xynoros control process, spoken to a line at a time.
 type controlClient struct {
 	t          *testing.T
 	apiVersion string
@@ -78,7 +78,7 @@ type controlClient struct {
 	lastID     int
 }
 
-// fail ends the test with what xynolog control wrote on stderr.
+// fail ends the test with what xynoros control wrote on stderr.
 func (c *controlClient) fail(format string, a ...any) {
 	c.t.Helper()
 	c.t.Fatalf(format+"\nstderr:\n%s", append(a, c.stderr)...)
@@ -101,7 +101,7 @@ func startControl(t *testing.T, s *scenario) *controlClient {
 	stderr := &wireLog{}
 	cmd.Stderr = stderr
 	if err := cmd.Start(); err != nil {
-		t.Fatalf("starting xynolog control: %v", err)
+		t.Fatalf("starting xynoros control: %v", err)
 	}
 	c := &controlClient{t: t, apiVersion: controlAPIVersion(t), stdin: stdin, stderr: stderr, lines: make(chan string), exited: make(chan error, 1)}
 	go func() {
@@ -136,11 +136,11 @@ func (c *controlClient) call(method string, params map[string]any) (json.RawMess
 			c.fail("%s: no answer in five minutes; progress so far: %v", method, progress)
 		case text, open := <-c.lines:
 			if !open {
-				c.fail("%s: xynolog control ended before answering; progress: %v", method, progress)
+				c.fail("%s: xynoros control ended before answering; progress: %v", method, progress)
 			}
 			var m controlMessage
 			if err := json.Unmarshal([]byte(text), &m); err != nil || m.JSONRPC != "2.0" {
-				c.fail("%s: xynolog control wrote a line that is not a JSON-RPC message: %q", method, text)
+				c.fail("%s: xynoros control wrote a line that is not a JSON-RPC message: %q", method, text)
 			}
 			if m.Method == "notifications/progress" {
 				var p struct {
@@ -191,11 +191,11 @@ func (c *controlClient) end() error {
 				lines = nil
 				continue
 			}
-			c.t.Errorf("xynolog control wrote %q after its last request was answered", text)
+			c.t.Errorf("xynoros control wrote %q after its last request was answered", text)
 		case err := <-c.exited:
 			return err
 		case <-deadline:
-			c.fail("xynolog control did not end within a minute of its stdin closing")
+			c.fail("xynoros control did not end within a minute of its stdin closing")
 		}
 	}
 }
@@ -210,7 +210,7 @@ type wireStatus struct {
 	Shared []json.RawMessage `json:"shared"`
 }
 
-// A client drives a whole lifecycle over xynolog control's stdio: what the
+// A client drives a whole lifecycle over xynoros control's stdio: what the
 // launcher is, a start, the snapshot of the stack it started, a stop, and the
 // snapshot after. Each operation's narration arrives as its progress, and
 // nothing else reaches stdout but JSON-RPC messages; closing stdin ends the
@@ -272,11 +272,11 @@ func TestControlDrivesALifecycleOverStdio(t *testing.T) {
 	}
 
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v when its stdin closed, want exit 0", err)
+		t.Errorf("xynoros control ended with %v when its stdin closed, want exit 0", err)
 	}
 }
 
-// A client gives a machine its second worker over xynolog control's stdio, and
+// A client gives a machine its second worker over xynoros control's stdio, and
 // is told of the two apart everywhere: in the list, in the snapshot's rows, in
 // the logs. One worker is started and stopped by its name, a name taken is
 // refused as such, and another's worker is let in beside them and listed as
@@ -398,7 +398,7 @@ func TestControlRunsTwoWorkers(t *testing.T) {
 		t.Errorf("without cloud, the workers are %+v", remain.Workers)
 	}
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v when its stdin closed, want exit 0", err)
+		t.Errorf("xynoros control ended with %v when its stdin closed, want exit 0", err)
 	}
 }
 
@@ -434,7 +434,7 @@ func statusSnapshot(t *testing.T, s *scenario) api.StatusSnapshotResult {
 	c := startControl(t, s)
 	answer, _ := c.call("status.snapshot", map[string]any{})
 	if err := c.end(); err != nil {
-		t.Errorf("xynolog control ended with %v when its stdin closed, want exit 0", err)
+		t.Errorf("xynoros control ended with %v when its stdin closed, want exit 0", err)
 	}
 	var snapshot api.StatusSnapshotResult
 	if err := json.Unmarshal(answer, &snapshot); err != nil {
@@ -543,7 +543,7 @@ func TestTheStatusGivesAKnowledgeBaseItsAddress(t *testing.T) {
 func TestTheStatusSaysWhichContainerEachServiceRunsIn(t *testing.T) {
 	s := newScenario(t, "container")
 	// A ceiling of the document's own, which is not the launcher's default.
-	const smelter = "    image: ghcr.io/xynolog/xynolog-smelter:latest\n    resources: { limits: { memory: "
+	const smelter = "    image: ghcr.io/xynoros/xynolog-smelter:latest\n    resources: { limits: { memory: "
 	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeIndex, smelter+"2G", smelter+"8G")
 	began := time.Now().Add(-time.Second)
 	start := func(label string) (stdout string) {

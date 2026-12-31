@@ -1,4 +1,4 @@
-// Golden tests for the xynolog launcher — the executable spec of its flags,
+// Golden tests for the xynoros launcher — the executable spec of its flags,
 // runtime selection, required-env extraction and the rest.
 //
 // Everything external is faked: a private PATH holds one binary (fakert)
@@ -48,7 +48,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/api"
@@ -67,7 +67,7 @@ var launcherCoverDir = flag.String("launcher-coverdir", "", "build the launcher 
 var (
 	launcherBin string
 	fakertBin   string
-	// imagesCheckout: xynolog/images at the commit upstream.lock.json locks,
+	// imagesCheckout: Xynoros/images at the commit upstream.lock.json locks,
 	// so a fake service can read what its own image declares it serves.
 	imagesCheckout string
 )
@@ -76,7 +76,7 @@ var (
 // import path.
 var libraries = filepath.Join("..", "..", "internal", "launcher")
 
-const librariesImportPath = "github.com/xynolog/cli/internal/launcher"
+const librariesImportPath = "github.com/xynoros/cli/internal/launcher"
 
 // libraryTestdata: a file of the launcher libraries' testdata: the fixture
 // knowledge base (kb/) and the goldens (golden/).
@@ -92,7 +92,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	defer os.RemoveAll(binDir)
-	launcherBin = filepath.Join(binDir, harness.Exe("xynolog"))
+	launcherBin = filepath.Join(binDir, harness.Exe("xynoros"))
 	fakertBin = filepath.Join(binDir, harness.Exe("fakert"))
 	if imagesCheckout, err = harness.Images(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -913,9 +913,9 @@ func TestStartDefaultBoot(t *testing.T) {
 		"http://localhost:16686",
 		// The collector's readout is the containers', at the bridge address.
 		"http://192.168.64.1:24110/metrics",
-		"xynolog status",
-		"xynolog logs",
-		"xynolog stop",
+		"xynoros status",
+		"xynoros logs",
+		"xynoros stop",
 	)
 	if strings.Contains(stdout, "Qdrant Dashboard") {
 		t.Errorf("the summary offers Qdrant's dashboard, which no person dials:\n%s", stdout)
@@ -975,7 +975,7 @@ func TestStartGivesOurOwnImagesNoCapabilityOnDocker(t *testing.T) {
 				if !strings.HasPrefix(line, rt+" run ") {
 					continue
 				}
-				own := strings.Contains(line, " ghcr.io/xynolog/")
+				own := strings.Contains(line, " ghcr.io/xynoros/")
 				if own {
 					ours++
 				} else {
@@ -1059,7 +1059,7 @@ func TestConcurrentStartsOnOneRootQueue(t *testing.T) {
 	if r1.code != 0 || r2.code != 0 {
 		t.Fatalf("both starts must succeed: first %d, second %d\nfirst:\n%s\nsecond:\n%s", r1.code, r2.code, r1.out, r2.out)
 	}
-	mustContain(t, "the second start says what it waits for", r2.out, "Another xynolog start is running for this KB")
+	mustContain(t, "the second start says what it waits for", r2.out, "Another xynoros start is running for this KB")
 	// No interleaving: the second start's first container command (the host
 	// probe) comes after the first start has run its last service.
 	lines := strings.Split(s.argv(t), "\n")
@@ -1104,7 +1104,7 @@ func TestStatusRootSaysNotReadyWhileAStartRuns(t *testing.T) {
 	if code == 0 {
 		t.Fatal("status --root reported a stack ready while its start was still running")
 	}
-	mustContain(t, "status names the start in progress", stderr, "A xynolog start is running for this KB")
+	mustContain(t, "status names the start in progress", stderr, "A xynoros start is running for this KB")
 }
 
 func TestStartRuntimeDockerBoot(t *testing.T) {
@@ -1117,7 +1117,7 @@ func TestStartRuntimeDockerBoot(t *testing.T) {
 	checkGolden(t, "start-docker-boot.argv", s.argv(t))
 }
 
-// `xynolog settings network` is local unless set to lan, refuses anything
+// `xynoros settings network` is local unless set to lan, refuses anything
 // else, and `local` returns it to the default (LOCAL-ONLY-STACK D3).
 func TestNetworkSettingIsLocalOrLAN(t *testing.T) {
 	s := newScenario(t, "container")
@@ -1191,7 +1191,7 @@ func TestStartNetworkLANRefusesDocker(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("a lan start under Docker: exit %d, want 1\nstderr:\n%s", code, stderr)
 	}
-	mustContain(t, "stderr", stderr, "built for Apple container alone", "xynolog settings network local")
+	mustContain(t, "stderr", stderr, "built for Apple container alone", "xynoros settings network local")
 }
 
 // A `network lan` start, live: the issuer proxy runs (the scenario build puts
@@ -1332,7 +1332,7 @@ func recordedIssuerProxyPID(t *testing.T, s *scenario) int {
 }
 
 // The issuer's port is its document's, like the rest of the issuer: one
-// Keycloak for every knowledge base here, on 8080 unless `xynolog settings
+// Keycloak for every knowledge base here, on 8080 unless `xynoros settings
 // keycloak-port` writes another into the document. A codespace's post-start
 // runs a bare start on every resume, which is why the port a laptop moved it
 // to is written down rather than passed. The port reaches each service as
@@ -1940,7 +1940,7 @@ func TestStartLocalImagesBoot(t *testing.T) {
 	// No release built them, so nothing vouches for them, and every start
 	// says so, naming each.
 	mustContain(t, "the start's warning", stdout+stderr,
-		"Unverified: ghcr.io/xynolog/xynolog-gateway:local, ghcr.io/xynolog/xynolog-archivist:local, ghcr.io/xynolog/xynolog-librarian:local",
+		"Unverified: ghcr.io/xynoros/xynolog-gateway:local, ghcr.io/xynoros/xynolog-archivist:local, ghcr.io/xynoros/xynolog-librarian:local",
 		"For development only")
 }
 
@@ -1963,13 +1963,13 @@ func fakeAttestations(t *testing.T, s *scenario, said map[string]map[string]any)
 	}
 }
 
-const servicesRelease = "https://github.com/xynolog/images/.github/workflows/publish-service-images.yml@refs/tags/v0.7.0"
+const servicesRelease = "https://github.com/Xynoros/images/.github/workflows/publish-service-images.yml@refs/tags/v0.7.0"
 
 // An image of Xynolog's runs only when a release built it, and a start that
 // would run one no release built refuses before it touches anything: the
 // running stack stays as it was.
 func TestAnImageNoReleaseBuiltIsRefusedBeforeAnythingIsTornDown(t *testing.T) {
-	const worker = "ghcr.io/xynolog/xynolog-worker:" + imagesRelease
+	const worker = "ghcr.io/xynoros/xynolog-worker:" + imagesRelease
 	for _, c := range []struct {
 		name string
 		said map[string]any
@@ -2008,7 +2008,7 @@ func TestStartMissingEnvVar(t *testing.T) {
 	}
 	mustContain(t, "stderr", stderr,
 		"The knowledge base's documents name the variable ANTHROPIC_API_KEY (fromEnv), and it is not set in the environment.",
-		"register a secret source once:  xynolog settings secret set ANTHROPIC_API_KEY")
+		"register a secret source once:  xynoros settings secret set ANTHROPIC_API_KEY")
 	checkGolden(t, "start-missing-env.argv", s.argv(t))
 }
 
@@ -2058,7 +2058,7 @@ func TestStartUnknownArg(t *testing.T) {
 }
 
 func TestStartCredentialValidation(t *testing.T) {
-	// Admin seeding is `xynolog useradd`'s; start does not know these flags
+	// Admin seeding is `xynoros useradd`'s; start does not know these flags
 	// at all.
 	s := newScenario(t, "container")
 	for _, tc := range []struct {
@@ -2595,7 +2595,7 @@ func TestAStartThatKeycloaksAdminRefuses(t *testing.T) {
 		t.Fatalf("a start on an older realm went on without its admin\nstdout:\n%s\nstderr:\n%s", stdout, stderr)
 	}
 	mustContain(t, "a start on an older realm", stderr, "xynolog-worker-local", "xynolog-service", "KC_BOOTSTRAP_ADMIN_PASSWORD")
-	mustNotContain(t, "a start on an older realm", stderr, "xynolog identity sync")
+	mustNotContain(t, "a start on an older realm", stderr, "xynoros identity sync")
 }
 
 // sharedVectorsBlock: the fixture KnowledgeIndex document's vector store, the
@@ -2876,7 +2876,7 @@ func TestAStartRefusesASharedQdrantUnderALostKeyThatAnotherKnowledgeBaseUses(t *
 	}
 	mustContain(t, "the refusal", stderr, "did not answer the machine's API key", "it keeps the index of "+first+":",
 		"listing its collections: 401 Unauthorized: Invalid API key or JWT")
-	mustContain(t, "the refusal", stdout, "Stop them first (xynolog stop --root <its path>), then start each again after this one.")
+	mustContain(t, "the refusal", stdout, "Stop them first (xynoros stop --root <its path>), then start each again after this one.")
 	if got := argvStops(strings.TrimPrefix(s.argv(t), before)); slices.Contains(got, "xynolog-qdrant") {
 		t.Errorf("the refused start stopped the shared Qdrant: %q", got)
 	}
@@ -2932,8 +2932,8 @@ func qdrantRunsUnderTheMachinesKey(t *testing.T, s *scenario) string {
 	return key
 }
 
-// `xynolog stop --service vectors` stops the shared Qdrant alone, and
-// `xynolog clean --shared --store vectors` removes its store and its stamp.
+// `xynoros stop --service vectors` stops the shared Qdrant alone, and
+// `xynoros clean --shared --store vectors` removes its store and its stamp.
 // The clean is refused while a recorded stack keeps its index there, and
 // while a record says the shared Qdrant runs, removing nothing.
 func TestCleanSharedRemovesTheSharedQdrantsStore(t *testing.T) {
@@ -2975,7 +2975,7 @@ func TestCleanSharedRemovesTheSharedQdrantsStore(t *testing.T) {
 	if err := os.WriteFile(statePathFor(s.home), []byte(`{"schema":3,"stacks":{},"shared":{"xynolog-qdrant":{"container":"xynolog-qdrant","provided":"launcher","runtime":"container"}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	refused("beside the shared Qdrant's record", "Stop it first: xynolog stop --service vectors")
+	refused("beside the shared Qdrant's record", "Stop it first: xynoros stop --service vectors")
 	if _, stderr, code := s.run(t, "stop", "--service", "vectors"); code != 0 {
 		t.Fatalf("stop --service vectors with no stack recorded: exit %d\nstderr:\n%s", code, stderr)
 	}
@@ -3118,19 +3118,19 @@ func TestTwoKnowledgeBasesRunSideBySide(t *testing.T) {
 	s.noGitRoot = false
 
 	argv, _, stderr := run("a stop standing in neither", 1, "stop")
-	mustContain(t, "a stop standing in neither", stderr, "xynolog stop --root "+first, "xynolog stop --root "+other)
+	mustContain(t, "a stop standing in neither", stderr, "xynoros stop --root "+first, "xynoros stop --root "+other)
 	mustNotContain(t, "a stop standing in neither", argv, " stop ", " rm ")
 	s.cwd = ""
 
 	twin := asTheSystemNamesIt(t, mkKB(t))
 	s.kb = twin
 	argv, _, stderr = run("a second copy's start", 1, "start")
-	mustContain(t, "a second copy's start", stderr, testKBDid+" has a stack recorded from "+first, "xynolog stop --root "+first)
+	mustContain(t, "a second copy's start", stderr, testKBDid+" has a stack recorded from "+first, "xynoros stop --root "+first)
 	mustNotContain(t, "a second copy's start", argv, "run -d")
 	// A stop of the twin clone, standing in it or naming it, is no stop of
 	// the copy that runs: that one is stopped from its own clone.
 	argv, _, stderr = run("a stop standing in the twin", 1, "stop")
-	mustContain(t, "a stop standing in the twin", stderr, "stack is recorded from "+first+", not "+twin, "xynolog stop --root "+first)
+	mustContain(t, "a stop standing in the twin", stderr, "stack is recorded from "+first+", not "+twin, "xynoros stop --root "+first)
 	mustNotContain(t, "a stop standing in the twin", argv, " stop ", " rm ")
 	s.cwd = t.TempDir()
 	argv, _, stderr = run("a stop naming the twin", 1, "stop", "--root", twin)
@@ -3145,7 +3145,7 @@ func TestTwoKnowledgeBasesRunSideBySide(t *testing.T) {
 	withDomain(t, third, "example.github.io:third-kb")
 	s.kb = third
 	argv, _, stderr = run("a start on a held gateway port", 1, "start")
-	mustContain(t, "a start on a held gateway port", stderr, first+"'s stack holds port 4000", "knowledge-base.yaml", "xynolog stop --root "+first)
+	mustContain(t, "a start on a held gateway port", stderr, first+"'s stack holds port 4000", "knowledge-base.yaml", "xynoros stop --root "+first)
 	mustNotContain(t, "a start on a held gateway port", argv, "run -d")
 	// A stop standing in it sweeps its own names, which nothing runs, and
 	// leaves both stacks that do.
@@ -3258,8 +3258,8 @@ func TestStatusAsksARecordedStackOnlyWhereItsRecordSays(t *testing.T) {
 // block's ports. The shared issuer is on no block: its document places it,
 // for every knowledge base here. Each container listens where it always does. A dry run plans
 // on the block a start would take and keeps none; a re-run keeps its block;
-// `xynolog forget` frees one, and the next knowledge base's first start takes
-// it. `xynolog init` writes a gateway port no known knowledge base commits.
+// `xynoros forget` frees one, and the next knowledge base's first start takes
+// it. `xynoros init` writes a gateway port no known knowledge base commits.
 func TestEachKnowledgeBaseRunsOnAPortBlockOfItsOwn(t *testing.T) {
 	s := newScenario(t, "container")
 	first := s.kb
@@ -3434,7 +3434,7 @@ func TestAStartOnTheBrokerAnotherKnowledgeBaseHereNamesIsRefused(t *testing.T) {
 		}
 		mustContain(t, label, stderr,
 			`spec.messaging.external.servers is "nats://nats.example.com:4223", which `+filepath.Join(first, servicetables.ArchivistLayout.Stack.KnowledgeBase)+" names too: a broker serves one knowledge base",
-			"xynolog forget "+first)
+			"xynoros forget "+first)
 		mustNotContain(t, label, strings.TrimPrefix(s.argv(t), before), "run -d")
 	}
 	externalBroker(t, s, "nats.example.com:4224")
@@ -3577,7 +3577,7 @@ func TestStateImageMismatchRefuses(t *testing.T) {
 	mustContain(t, "refusal", stdout+stderr,
 		"postgres:14.9-alpine",  // what wrote the data
 		"postgres:15.18-alpine", // what the plan wants
-		"It is every knowledge base's here; to start afresh: xynolog clean --shared --store identity-store") // the way out
+		"It is every knowledge base's here; to start afresh: xynoros clean --shared --store identity-store") // the way out
 	if _, err := os.Stat(filepath.Join(pg, "PG_VERSION")); err != nil {
 		t.Error("a refusal must not touch the data dir")
 	}
@@ -3614,7 +3614,7 @@ func TestStoreClearResolvesBeforeFirstRun(t *testing.T) {
 	if err := os.WriteFile(sentinel, []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	meta := `{"kbRoot":"` + inJSON(s.kb) + `","stores":{"state":{"image":"ghcr.io/xynolog/xynolog-archivist:0.0.0-old"}}}`
+	meta := `{"kbRoot":"` + inJSON(s.kb) + `","stores":{"state":{"image":"ghcr.io/xynoros/xynolog-archivist:0.0.0-old"}}}`
 	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(meta), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -3657,7 +3657,7 @@ func TestStoreClearKeepsMountRootDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sd, "stale-view"), []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	meta := `{"kbRoot":"` + inJSON(s.kb) + `","stores":{"state":{"image":"ghcr.io/xynolog/xynolog-archivist:0.0.0-old"}}}`
+	meta := `{"kbRoot":"` + inJSON(s.kb) + `","stores":{"state":{"image":"ghcr.io/xynoros/xynolog-archivist:0.0.0-old"}}}`
 	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(meta), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -3925,7 +3925,7 @@ func TestCleanRefusesRunningStack(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("clean under a recorded stack must refuse\nstdout:\n%s", stdout)
 	}
-	mustContain(t, "refusal", stdout+stderr, "xynolog stop")
+	mustContain(t, "refusal", stdout+stderr, "xynoros stop")
 	if _, err := os.Stat(stateRootFor(s.home, testKBKey)); err != nil {
 		t.Error("refusal must not remove anything")
 	}
@@ -4205,7 +4205,7 @@ func TestCleanOfARealmRefusesAnIssuerRecordedAsRunningThatDoesNotAnswer(t *testi
 		t.Fatalf("clean of a realm at an issuer that does not answer: exit %d, want 1\nstdout:\n%s", code, stdout)
 	}
 	mustContain(t, "the refusal", stderr, "The shared issuer at http://127.0.0.1:9:",
-		"Once it is stopped (xynolog stop --group issuer), this clean runs it for the delete.")
+		"Once it is stopped (xynoros stop --group issuer), this clean runs it for the delete.")
 	mustNotContain(t, "the refusal's runtime calls", strings.TrimPrefix(s.argv(t), before), "--name xynolog-keycloak", "stop xynolog-keycloak")
 	realmOf(t, s, testKBKey)
 }
@@ -4459,7 +4459,7 @@ func TestCleanOfAnIndexRefusesAQdrantRecordedAsRunningThatDoesNotAnswer(t *testi
 				t.Fatalf("clean of an index at %s: exit %d, want 1\nstdout:\n%s", c.why, code, stdout)
 			}
 			mustContain(t, "the refusal", stderr, "The shared Qdrant at http://127.0.0.1:9: ", c.says,
-				"Once it is stopped (xynolog stop --service vectors), this clean runs it for the delete.")
+				"Once it is stopped (xynoros stop --service vectors), this clean runs it for the delete.")
 			mustNotContain(t, "the refusal's runtime calls", strings.TrimPrefix(s.argv(t), before), "--name xynolog-qdrant", "stop xynolog-qdrant")
 			if !indexHeld(t, s, ours) {
 				t.Error("the refused clean deleted the index")
@@ -4494,7 +4494,7 @@ func TestCleanOfAnOwnIndexLeavesTheSharedQdrant(t *testing.T) {
 	}
 }
 
-// `xynolog clean --shared --store identity-store` removes the shared issuer's
+// `xynoros clean --shared --store identity-store` removes the shared issuer's
 // PostgreSQL store, every realm in it, and its stamp, and keeps the issuer's
 // passwords for its next boot. It is refused beside --root, for a store the
 // machine does not keep, while a recorded stack signs in at the shared
@@ -4541,7 +4541,7 @@ func TestCleanSharedRemovesTheIssuersStore(t *testing.T) {
 	if err := os.WriteFile(statePathFor(s.home), []byte(`{"schema":3,"stacks":{},"shared":{"xynolog-postgres":{"container":"xynolog-postgres","provided":"launcher","runtime":"container"}}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	refused("beside the issuer's record", "Stop it first: xynolog stop --group issuer")
+	refused("beside the issuer's record", "Stop it first: xynoros stop --group issuer")
 	if _, stderr, code := s.run(t, "stop", "--group", "issuer"); code != 0 {
 		t.Fatalf("stop --group issuer: exit %d\nstderr:\n%s", code, stderr)
 	}
@@ -4665,7 +4665,7 @@ func TestStatusVerboseDiskUsage(t *testing.T) {
 		"did:web:example.github.io:test-kb",
 		"its stores "+dir,
 		"on disk, in these directories beneath it:",
-		"and 1 kept secret (xynolog settings secret-store lists it)")
+		"and 1 kept secret (xynoros settings secret-store lists it)")
 	// Each store by its own directory, what it takes, and what it holds: the
 	// issuer's among what the machine keeps for every knowledge base, the
 	// knowledge base's own beneath its directory.
@@ -4691,7 +4691,7 @@ func TestStatusVerboseDiskUsage(t *testing.T) {
 	}
 	mustContain(t, "every knowledge base's row", stdout,
 		"all KBs    "+filepath.Dir(dir),
-		"2 knowledge bases", "1 orphaned", "xynolog clean --root gone.example.org-old-kb")
+		"2 knowledge bases", "1 orphaned", "xynoros clean --root gone.example.org-old-kb")
 }
 
 // A knowledge base's stores are keyed by its identity, so another clone of it
@@ -4803,7 +4803,7 @@ func uploadBearerTag(t *testing.T, fakertDir string) string {
 	return tagOf(captured.Authorization)
 }
 
-// `xynolog login` is the device authorization grant (RFC 8628). The launcher
+// `xynoros login` is the device authorization grant (RFC 8628). The launcher
 // learns the issuer from the knowledge base's resource metadata, asks it for
 // a code as the launcher's own public client, and stores the tokens the
 // issuer returns — no --email, no stdin, no password anywhere in this
@@ -4882,7 +4882,7 @@ func TestLoginWithoutStackRefuses(t *testing.T) {
 	if code == 0 {
 		t.Fatal("login with no running stack must refuse")
 	}
-	mustContain(t, "fix-it", stderr, "xynolog start")
+	mustContain(t, "fix-it", stderr, "xynoros start")
 }
 
 // --- yield (sdk-go glue) ---
@@ -4983,7 +4983,7 @@ func TestYieldWithoutSessionAdvisesLogin(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("yield without a session must refuse\nstdout:\n%s", stdout)
 	}
-	mustContain(t, "fix-it", stdout+stderr, "xynolog login")
+	mustContain(t, "fix-it", stdout+stderr, "xynoros login")
 }
 
 func TestYieldAutoRefreshesExpiredToken(t *testing.T) {
@@ -5017,7 +5017,7 @@ func TestYieldPostRefreshRejectionSaysSo(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("yield must fail when every token is rejected\nstdout:\n%s", stdout)
 	}
-	mustContain(t, "post-refresh rejection", stdout+stderr, "after a successful refresh", "xynolog login")
+	mustContain(t, "post-refresh rejection", stdout+stderr, "after a successful refresh", "xynoros login")
 	if strings.Contains(stdout+stderr, "could not renew") {
 		t.Errorf("claimed the refresh failed when it succeeded:\n%s\n%s", stdout, stderr)
 	}
@@ -5055,7 +5055,7 @@ func TestStatusVerboseShowsSessions(t *testing.T) {
 	}
 	// Before any login: the section says so, without inventing a session.
 	stdout, _, _ := s.run(t, "status", "--verbose")
-	mustContain(t, "no sessions yet", stdout, "SESSIONS", "none — xynolog login")
+	mustContain(t, "no sessions yet", stdout, "SESSIONS", "none — xynoros login")
 	if _, stderr, code := s.run(t, "login"); code != 0 {
 		t.Fatalf("login: exit %d\nstderr:\n%s", code, stderr)
 	}
@@ -5265,7 +5265,7 @@ func TestStatusMixed(t *testing.T) {
 	mustContain(t, "worker", statusLine(t, stdout, "worker"), "docker", "✗ running", "http://localhost:24100/health")
 	mustContain(t, "inference", statusLine(t, stdout, "inference"), "host", "✓ reachable")
 	mustContain(t, "collector", statusLine(t, stdout, "collector"), "✗ absent")
-	mustContain(t, "stdout", stdout, "SERVICE", "RUNTIME", "STATUS", "xynolog roots")
+	mustContain(t, "stdout", stdout, "SERVICE", "RUNTIME", "STATUS", "xynoros roots")
 	// A knowledge base's own services name no address: one is a --service
 	// away, with its runtime and the endpoint asked. A shared one's row
 	// names where it is asked; with no stack recorded, the knowledge base
@@ -5543,10 +5543,10 @@ func TestInvocationLog(t *testing.T) {
 	}
 	log := string(b)
 	mustContain(t, "invocation log", log,
-		"invoke xynolog version (version dev",
-		"exit 0 xynolog version",
-		"invoke xynolog useradd --email a@b.co --password <redacted>",
-		"exit 1 xynolog useradd",
+		"invoke xynoros version (version dev",
+		"exit 0 xynoros version",
+		"invoke xynoros useradd --email a@b.co --password <redacted>",
+		"exit 1 xynoros useradd",
 	)
 	if strings.Contains(log, "supersecretpw") {
 		t.Error("password leaked into the invocation log")
@@ -5569,7 +5569,7 @@ func TestUseradd(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("no-stack useradd: want exit 1, got %d", code)
 	}
-	mustContain(t, "stderr", stderr, "xynolog start")
+	mustContain(t, "stderr", stderr, "xynoros start")
 	if strings.Contains(stderr, "gateway") {
 		t.Errorf("the refusal blames the gateway, which this path does not use:\n%s", stderr)
 	}
@@ -5675,7 +5675,7 @@ func TestUseradd(t *testing.T) {
 // --- secret sources ---
 
 func TestSecretCommand(t *testing.T) {
-	// `xynolog settings secret` stores POINTERS (provider + path) in
+	// `xynoros settings secret` stores POINTERS (provider + path) in
 	// roots.json — never a value. set verifies with one read (discarded);
 	// list shows pointers; rm forgets.
 	s := newScenario(t, "container", "op")
@@ -5741,7 +5741,7 @@ func TestSecretIsNotATopLevelCommand(t *testing.T) {
 	s := newScenario(t, "container", "op")
 	_, stderr, code := s.run(t, "secret", "set", "ANTHROPIC_API_KEY", "op://OSS/Anthropic/credential")
 	if code == 0 {
-		t.Fatal("`xynolog secret` runs as a top-level verb")
+		t.Fatal("`xynoros secret` runs as a top-level verb")
 	}
 	mustContain(t, "stderr", stderr, "Unknown command: secret")
 }
@@ -5889,7 +5889,7 @@ func TestSecretPush(t *testing.T) {
 		t.Error("push without a source should fail")
 	} else {
 		mustContain(t, "stderr", stderr, "No secret source registered for NOPE_KEY",
-			"xynolog settings secret set NOPE_KEY")
+			"xynoros settings secret set NOPE_KEY")
 	}
 	if _, stderr, code := s3.run(t, "settings", "secret", "push", "ANTHROPIC_API_KEY", "--repo", "notaslug"); code != 1 {
 		t.Error("bad slug should fail")
@@ -5930,7 +5930,7 @@ func TestCodespaceSecretMissingPointsAtPush(t *testing.T) {
 	}
 	mustContain(t, "stderr", stderr,
 		"You have a local source registered (op://OSS/Anthropic/credential)",
-		"xynolog settings secret push ANTHROPIC_API_KEY --repo "+csRepo)
+		"xynoros settings secret push ANTHROPIC_API_KEY --repo "+csRepo)
 }
 
 // A secret value never rides a container's command line, where any process on
@@ -6242,8 +6242,8 @@ func TestCodespaceStartCreates(t *testing.T) {
 		"Xynolog KB         http://localhost:4000",
 		// Nothing auto-creates an account, so the summary leads the
 		// follow-ups with the command that makes the first one.
-		"First user:", "xynolog useradd --repo "+csRepo,
-		"Sign in:", "xynolog login --repo "+csRepo,
+		"First user:", "xynoros useradd --repo "+csRepo,
+		"Sign in:", "xynoros login --repo "+csRepo,
 		"local uncommitted changes don't travel",
 		"Halt compute:")
 	// The stack runs in the codespace, and nothing of it here.
@@ -6362,7 +6362,7 @@ func TestCodespaceHookFailureFailsFastWithTheCause(t *testing.T) {
 	}
 	// The advice names this repo, and works as printed: a failed setup leaves
 	// a codespace no record names, and stop finds it the way start did.
-	advice := "xynolog stop --repo " + csRepo + " --delete"
+	advice := "xynoros stop --repo " + csRepo + " --delete"
 	mustContain(t, "cleanup advice", both, advice)
 	if _, stderr, code := s.run(t, strings.Fields(advice)[1:]...); code != 0 {
 		t.Errorf("the printed cleanup advice fails: exit %d\n%s", code, stderr)
@@ -6401,14 +6401,14 @@ func TestCodespaceForwardDeathFailsFast(t *testing.T) {
 		t.Fatalf("start must fail when the forward dies\nstdout:\n%s", stdout)
 	}
 	mustContain(t, "diagnosis", stdout+stderr,
-		"port forward", "died", "xynolog start")
+		"port forward", "died", "xynoros start")
 	if strings.Contains(stdout+stderr, "did not become ready") {
 		t.Errorf("forward death misblamed the KB:\n%s\n%s", stdout, stderr)
 	}
 }
 
 func TestCodespaceBareResumeRootless(t *testing.T) {
-	// After a create, a BARE `xynolog start` from any directory resumes the
+	// After a create, a BARE `xynoros start` from any directory resumes the
 	// recorded codespace: no --repo, no clone, no root discovery, no create.
 	s := newCodespaceScenario(t)
 	if _, stderr, code := s.run(t, "start", "--runtime", "codespace"); code != 0 {
@@ -6705,7 +6705,7 @@ func TestUseraddCodespace(t *testing.T) {
 	remote = remote[:strings.IndexByte(remote, '\n')]
 	mustContain(t, "remote command", remote,
 		"cd /workspaces/* &&", // the KB clone; the remote shell expands the glob
-		"xynolog useradd",     // the codespace's OWN launcher, not a container
+		"xynoros useradd",     // the codespace's OWN launcher, not a container
 		"'alice$NAME@example.com'", "'--upsert'", "'--password-stdin'")
 	if strings.Contains(remote, "rm -rf") {
 		t.Fatalf("the password reached the remote COMMAND LINE:\n%s", remote)
@@ -6741,7 +6741,7 @@ func TestUseraddCodespace(t *testing.T) {
 	if _, stderr, code := s.run(t, "useradd", "--repo", "no/such", "--email", "b@c.co"); code != 1 {
 		t.Error("unknown --repo should fail")
 	} else {
-		mustContain(t, "stderr", stderr, "no/such has no codespace", "xynolog start --runtime codespace --repo no/such")
+		mustContain(t, "stderr", stderr, "no/such has no codespace", "xynoros start --runtime codespace --repo no/such")
 	}
 }
 
@@ -6788,7 +6788,7 @@ func TestRepoVerbsAdoptAnUnrecordedCodespace(t *testing.T) {
 		if code != 1 {
 			t.Fatalf("login with no forward: want exit 1, got %d\n%s", code, stderr)
 		}
-		mustContain(t, "stderr", stderr, "orphan-cs", "not forwarded", "xynolog start --runtime codespace --repo "+csRepo)
+		mustContain(t, "stderr", stderr, "orphan-cs", "not forwarded", "xynoros start --runtime codespace --repo "+csRepo)
 	})
 }
 
@@ -6883,7 +6883,7 @@ func TestUseraddAdministersTheStackItSelectedNotTheCwd(t *testing.T) {
 	if code != 1 {
 		t.Errorf("useradd standing in a knowledge base nothing started: exit %d, want 1", code)
 	}
-	mustContain(t, "useradd standing in a knowledge base nothing started", stderr, "xynolog start --root "+s.cwd)
+	mustContain(t, "useradd standing in a knowledge base nothing started", stderr, "xynoros start --root "+s.cwd)
 }
 
 func TestUseraddAmbiguousStacks(t *testing.T) {
@@ -6908,7 +6908,7 @@ func TestUseraddAmbiguousStacks(t *testing.T) {
 		t.Fatalf("ambiguous useradd: want exit 1, got %d", code)
 	}
 	mustContain(t, "stderr", stderr, "Multiple stacks are recorded",
-		"xynolog useradd --root "+s.kb, "xynolog useradd --repo "+csRepo)
+		"xynoros useradd --root "+s.kb, "xynoros useradd --repo "+csRepo)
 
 	// Naming the codespace resolves it; the local stack is reachable by
 	// simply omitting --repo is NOT true here, so it must still refuse —
@@ -6970,7 +6970,7 @@ func TestCodespaceWithoutGh(t *testing.T) {
 	if strings.Contains(all, "deleted?") || strings.Contains(all, "no longer exists") {
 		t.Errorf("an unqueryable codespace was reported as deleted:\n%s", all)
 	}
-	if strings.Contains(all, "xynolog stop --delete") {
+	if strings.Contains(all, "xynoros stop --delete") {
 		t.Errorf("suggested discarding the record of a possibly-live codespace:\n%s", all)
 	}
 }
@@ -7084,7 +7084,7 @@ func TestCodespaceDidRefreshConfirmsAndReportsDrift(t *testing.T) {
 }
 
 // The reaped-record advice must work where people actually run it — beside a
-// local stack. A second recorded stack turns a bare `xynolog stop --delete`
+// local stack. A second recorded stack turns a bare `xynoros stop --delete`
 // into a refusal, so status names the stack, and the refusal's menu keeps the
 // --delete it was given: without it, following the menu would run
 // `gh codespace stop` against a codespace GitHub has deleted.
@@ -7100,7 +7100,7 @@ func TestReapedCodespaceAdviceWorksBesideOtherStacks(t *testing.T) {
 	if err := os.WriteFile(statePathFor(s.home), []byte(both), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	advice := "xynolog stop --repo " + csRepo + " --delete"
+	advice := "xynoros stop --repo " + csRepo + " --delete"
 
 	// A bare stop cannot choose; its menu must keep the --delete it was given.
 	_, stderr, _ := s.run(t, "stop", "--delete")
@@ -7135,7 +7135,7 @@ func TestStartFailsFastOnReapedCodespace(t *testing.T) {
 	all := stdout + stderr
 	mustContain(t, "fail-fast reason and remedy", all,
 		"no longer exists",
-		"xynolog stop --repo "+csRepo+" --delete")
+		"xynoros stop --repo "+csRepo+" --delete")
 	if strings.Contains(all, "Waiting for the codespace VM") {
 		t.Errorf("start polled a ghost instead of failing fast:\n%s", all)
 	}
@@ -7180,7 +7180,7 @@ func TestPlainStopOnReapedCodespaceNamesTheForget(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("stop on a reaped codespace succeeded\nstdout:\n%s\nstderr:\n%s", stdout, stderr)
 	}
-	mustContain(t, "stop output", stdout+stderr, "no longer exists", "xynolog stop --repo "+csRepo+" --delete")
+	mustContain(t, "stop output", stdout+stderr, "no longer exists", "xynoros stop --repo "+csRepo+" --delete")
 	if strings.Contains(string(mustLogOrEmpty(s)), "gh codespace stop") {
 		t.Errorf("stop ran gh codespace stop against a codespace GitHub no longer has")
 	}
@@ -7250,7 +7250,7 @@ func TestCodespaceForwardsItsIssuer(t *testing.T) {
 		}
 		log, _ := os.ReadFile(s.log)
 		mustContain(t, "argv log", string(log),
-			"xynolog settings keycloak-port 8081 && xynolog start",
+			"xynoros settings keycloak-port 8081 && xynoros start",
 			"gh codespace ports forward 8081:8081 -c fake-cs-1")
 		mustContain(t, "stack.json", record(t, s), `"keycloakPort": 8081`)
 		// The codespace's own summary names ITS ports, which are wrong from
@@ -7428,11 +7428,11 @@ func TestCodespaceMovesOnlyAfterItsOwnStartFinishes(t *testing.T) {
 	lines := strings.Split(s.argv(t), "\n")
 	move, stackProbes, lastProbe := -1, 0, -1
 	for i, l := range lines {
-		if strings.Contains(l, "xynolog status") && strings.Contains(l, "XYNOLOG_KB_READY") {
+		if strings.Contains(l, "xynoros status") && strings.Contains(l, "XYNOLOG_KB_READY") {
 			stackProbes++
 			lastProbe = i
 		}
-		if move < 0 && strings.Contains(l, "xynolog settings keycloak-port 8081 && xynolog start") {
+		if move < 0 && strings.Contains(l, "xynoros settings keycloak-port 8081 && xynoros start") {
 			move = i
 		}
 	}
@@ -7486,7 +7486,7 @@ func TestCodespaceStopKeepsRecordDeleteForgets(t *testing.T) {
 		t.Fatalf("stop: exit %d\nstderr:\n%s", code, stderr)
 	}
 	mustContain(t, "stop stdout", stdout, "billing halted", "state and credentials persist",
-		"xynolog start --runtime codespace --repo "+csRepo, "xynolog stop --repo "+csRepo+" --delete")
+		"xynoros start --runtime codespace --repo "+csRepo, "xynoros stop --repo "+csRepo+" --delete")
 	log, _ := os.ReadFile(s.log)
 	mustContain(t, "argv log", string(log), "gh codespace stop -c fake-cs-1")
 	b, err := os.ReadFile(statePathFor(s.home))
@@ -7538,13 +7538,13 @@ func TestCodespaceStatus(t *testing.T) {
 	// forward, credentials read fresh.
 	s.extraEnv = append(s.extraEnv,
 		`FAKERT_GH_CS_LIST=[{"name":"fake-cs-1","state":"Available","repository":"pingel-org/foo-kb"}]`)
-	// The default report POINTS at the catalog; `xynolog roots` lists the
+	// The default report POINTS at the catalog; `xynoros roots` lists the
 	// remote repos.
 	stdout, _, code := s.run(t, "status")
 	if code != 0 {
 		t.Fatalf("status: exit %d\nstdout:\n%s", code, stdout)
 	}
-	mustContain(t, "status stdout", stdout, "KNOWLEDGE BASES", "xynolog roots")
+	mustContain(t, "status stdout", stdout, "KNOWLEDGE BASES", "xynoros roots")
 	// The forward is dead (killServes above): a record without a live
 	// tunnel is history, not activity.
 	if strings.Contains(stdout, "active: https://github.com/"+csRepo) {
@@ -7568,7 +7568,7 @@ func TestCodespaceStatus(t *testing.T) {
 		"the codespace's own launcher runs the stack inside it; only the KB is forwarded",
 		// No credentials: status reports where to connect and how to make a
 		// user, never an account it cannot vouch for.
-		"connect at Host localhost, Port 4000", "xynolog useradd --repo "+csRepo)
+		"connect at Host localhost, Port 4000", "xynoros useradd --repo "+csRepo)
 
 	// The respawned forward makes it ACTIVE — bare status says so, with the
 	// local port that answers.
@@ -7585,7 +7585,7 @@ func TestCodespaceStatus(t *testing.T) {
 		t.Fatalf("stopped status --repo: want exit 1, got %d\n%s", code, stdout)
 	}
 	mustContain(t, "stopped status stdout", stdout,
-		"state: Shutdown", "stopped — state and credentials persist", "xynolog start")
+		"state: Shutdown", "stopped — state and credentials persist", "xynoros start")
 }
 
 func TestCodespaceGuardsAndScoping(t *testing.T) {
@@ -7748,7 +7748,7 @@ func TestMultiStackCodespaces(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("fleet status: exit %d\n%s", code, stdout)
 	}
-	mustContain(t, "status stdout", stdout, "KNOWLEDGE BASES", "xynolog roots",
+	mustContain(t, "status stdout", stdout, "KNOWLEDGE BASES", "xynoros roots",
 		"active: https://github.com/"+csRepo, "http://localhost:4000)",
 		"active: https://github.com/other/bar", "http://localhost:4001)")
 	stdout, _, code = s.run(t, "roots")
@@ -7790,7 +7790,7 @@ func TestMultiStackCodespaces(t *testing.T) {
 		t.Fatalf("ambiguous stop: want exit 1, got %d", code)
 	}
 	mustContain(t, "stderr", stderr, "Multiple stacks are recorded",
-		"xynolog stop --repo "+csRepo, "xynolog stop --repo other/bar")
+		"xynoros stop --repo "+csRepo, "xynoros stop --repo other/bar")
 	s.cwd = prevCwd
 
 	// stop --repo targets exactly one; the other stack keeps its forward.
@@ -7886,7 +7886,7 @@ func TestTheWorkerRunsWhatItsDocumentSays(t *testing.T) {
 	mustContain(t, path, string(text),
 		"kind: WorkerPool",
 		"logLevel: info",
-		"image: ghcr.io/xynolog/xynolog-worker:"+imagesRelease,
+		"image: ghcr.io/xynoros/xynolog-worker:"+imagesRelease,
 		"memory: 2G")
 	mustContain(t, "argv log", s.argv(t), "run -d --name xynolog-worker-local --memory 2G")
 
@@ -7899,8 +7899,8 @@ func TestTheWorkerRunsWhatItsDocumentSays(t *testing.T) {
 		t.Fatalf("start after the edit: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	mustContain(t, "argv log", s.argv(t), "run -d --name xynolog-worker-local --memory 3G")
-	mustContain(t, "argv log", s.argv(t), "ghcr.io/xynolog/xynolog-worker:local")
-	mustNotContain(t, "argv log", s.argv(t), "pull ghcr.io/xynolog/xynolog-worker:local")
+	mustContain(t, "argv log", s.argv(t), "ghcr.io/xynoros/xynolog-worker:local")
+	mustNotContain(t, "argv log", s.argv(t), "pull ghcr.io/xynoros/xynolog-worker:local")
 	var doc api.WorkerConfig
 	if err := json.Unmarshal([]byte(sharedFile(t, s, "worker-local.json")), &doc); err != nil {
 		t.Fatal(err)
@@ -7975,7 +7975,7 @@ func TestMultiStackLocalPlusCodespace(t *testing.T) {
 		t.Fatalf("ambiguous stop: want exit 1, got %d", code)
 	}
 	mustContain(t, "stderr", stderr, "Multiple stacks are recorded",
-		"xynolog stop --root "+s.kb, "xynolog stop --repo "+csRepo)
+		"xynoros stop --root "+s.kb, "xynoros stop --repo "+csRepo)
 
 	// useradd will not GUESS between stacks; --runtime names the local one.
 	if _, stderr, code := s.run(t, "useradd", "--email", "a@b.co", "--generate-password"); code != 1 {
@@ -8897,7 +8897,7 @@ func TestStartRefusesRecordedRuntimeMismatch(t *testing.T) {
 		}
 		mustContain(t, "stderr", stderr,
 			"A stack of it is recorded under docker",
-			"Stop it first (xynolog stop), or start with --runtime docker.")
+			"Stop it first (xynoros stop), or start with --runtime docker.")
 	}
 }
 
@@ -8912,7 +8912,7 @@ func TestStartPrefersRecordedRuntime(t *testing.T) {
 		t.Fatalf("exit %d\nstderr:\n%s", code, stderr)
 	}
 	mustContain(t, "stdout", stdout,
-		"docker pull ghcr.io/xynolog/xynolog-gateway:latest",
+		"docker pull ghcr.io/xynoros/xynolog-gateway:latest",
 		"docker run --log-opt max-size=10m --log-opt max-file=3 -d --name xynolog-example.github.io-test-kb-gateway")
 	// The main flow must plan against docker; `container` may appear only in
 	// the cross-runtime stray sweep, never as the launching runtime.
@@ -9615,9 +9615,9 @@ func TestCleanShowsEachSecretItDeletesFromTheFilesystem(t *testing.T) {
 	}
 }
 
-// --- xynolog settings ---
+// --- xynoros settings ---
 
-// settingRow: what `xynolog settings` prints for one setting, or "": its line,
+// settingRow: what `xynoros settings` prints for one setting, or "": its line,
 // and the line below when a wide value put its explanation there. A label may
 // carry its flag: "secret-store --default".
 func settingRow(out, label string) string {
@@ -9895,13 +9895,13 @@ func TestInitAndStartNameTheSecretsStore(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("init: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "init's summary", stdout, "Secrets", "op://Xynolog", "xynolog settings secret-store")
+	mustContain(t, "init's summary", stdout, "Secrets", "op://Xynolog", "xynoros settings secret-store")
 
 	stdout, stderr, code = s.run(t, "start")
 	if code != 0 {
 		t.Fatalf("start: exit %d\nstderr:\n%s", code, stderr)
 	}
-	mustContain(t, "start's summary", stdout, "Secrets", `1Password vault "Xynolog"`, "xynolog settings secret-store")
+	mustContain(t, "start's summary", stdout, "Secrets", `1Password vault "Xynolog"`, "xynoros settings secret-store")
 }
 
 // A setter validates as a start would, and a refused value records nothing.
@@ -9979,7 +9979,7 @@ func TestStartServiceWorker(t *testing.T) {
 		"OTel collector detected — export enabled",
 		"--env XYNOLOG_OIDC_CLIENT_KEY ",
 		"🚀 worker is up",
-		"xynolog status",
+		"xynoros status",
 	)
 	if strings.Contains(stdout, "PRIVATE KEY") {
 		t.Error("the worker's key leaked into stdout")
@@ -9988,7 +9988,7 @@ func TestStartServiceWorker(t *testing.T) {
 	mustContain(t, "argv", argv,
 		"stop -t 30 xynolog-worker-local",
 		"rm xynolog-worker-local",
-		"image pull ghcr.io/xynolog/xynolog-worker:"+imagesRelease,
+		"image pull ghcr.io/xynoros/xynolog-worker:"+imagesRelease,
 		"--env XYNOLOG_OIDC_CLIENT_KEY",
 		"--env OTEL_EXPORTER_OTLP_ENDPOINT=http://",
 		asThisSystemRuns("<state-home>/shared/worker-local.json:/etc/xynolog/worker.json:ro"),
@@ -10008,12 +10008,12 @@ func TestAWorkerIsNotStartedWithoutItsIssuer(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("exit %d, want 1\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stderr", stderr, "The shared Keycloak does not answer.", "xynolog start")
+	mustContain(t, "stderr", stderr, "The shared Keycloak does not answer.", "xynoros start")
 	mustNotContain(t, "argv", s.argv(t), "run -d --name xynolog-worker")
 }
 
 // otherKBGateway: a gateway someone else runs, naming its issuer as a
-// knowledge base's gateway does, for `xynolog worker kb add` to ask.
+// knowledge base's gateway does, for `xynoros worker kb add` to ask.
 func otherKBGateway(t *testing.T) string {
 	t.Helper()
 	gateway := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -10114,7 +10114,7 @@ func TestAMachineRunsTwoWorkersAtOneKnowledgeBase(t *testing.T) {
 	s := newScenario(t, "container")
 	mustRun(t, s, "start")
 	said, _ := mustRun(t, s, "worker", "add", "cloud", "--inference", "anthropic", "--model", "claude-haiku-4-5")
-	mustContain(t, "worker add", said, "added cloud", "xynolog worker kb add --worker cloud")
+	mustContain(t, "worker add", said, "added cloud", "xynoros worker kb add --worker cloud")
 	if _, held := clientsOf(t, s, testKBKey)["xynolog-worker-cloud"]; held {
 		t.Error("a worker that is on nowhere has an account")
 	}
@@ -10194,7 +10194,7 @@ func TestAMachineRunsTwoWorkersAtOneKnowledgeBase(t *testing.T) {
 		t.Error("want cloud's account locked and local's open")
 	}
 	said, _ = mustRefuse(t, s, "start", "--worker", "cloud")
-	mustContain(t, "a start of a worker that is off", said, "the worker cloud is off at this knowledge base", "xynolog worker kb add --worker cloud")
+	mustContain(t, "a start of a worker that is off", said, "the worker cloud is off at this knowledge base", "xynoros worker kb add --worker cloud")
 
 	mustRun(t, s, "worker", "kb", "add", "--worker", "cloud")
 	if now := workerAccountOf(t, s, "cloud"); now["enabled"] != true || now["id"] != account {
@@ -10325,7 +10325,7 @@ func TestAWorkerServesAKnowledgeBaseSomebodyElseRuns(t *testing.T) {
 	}
 	mustRun(t, s, "start")
 	said, _ := mustRefuse(t, s, add("local")...)
-	mustContain(t, "local at somebody else's", said, "has the models a knowledge base's own documents give it", "xynolog worker add")
+	mustContain(t, "local at somebody else's", said, "has the models a knowledge base's own documents give it", "xynoros worker add")
 
 	mustRun(t, s, "worker", "add", "cloud", "--inference", "anthropic", "--model", "claude-haiku-4-5")
 	mustRun(t, s, add("cloud")...)
@@ -10481,7 +10481,7 @@ func TestAWorkerStartedAloneHasItsModels(t *testing.T) {
 // alone while another worker does its jobs, else that and every job.
 func TestAStartSaysWhatGoesUndoneWhileLocalIsOff(t *testing.T) {
 	const reads, all = "workers — local is off at this knowledge base, so no worker reads its PDFs", "workers — every worker is off at this knowledge base, so none does its jobs or reads its PDFs"
-	const remedy = "(xynolog worker kb add --worker local)"
+	const remedy = "(xynoros worker kb add --worker local)"
 	s := newScenario(t, "container")
 	s.extraEnv = append(s.extraEnv, "ANTHROPIC_API_KEY=test-key")
 	mustRun(t, s, "start")
@@ -10534,7 +10534,7 @@ func TestStopServiceWorkerStopsTheWorkersFromAKnowledgeBaseTheyDoNotServe(t *tes
 	mustContain(t, "stop --service worker", argv, "stop -t 30 fid-xynolog-worker-local", "rm fid-xynolog-worker-local")
 }
 
-// An entry another xynolog wrote, which this one's worker does not take, stops
+// An entry another xynoros wrote, which this one's worker does not take, stops
 // no other knowledge base: the start leaves it out, saying whose it is and what
 // puts it back, and the worker serves the start's own.
 func TestAStartLeavesOutAnEntryTheWorkerDoesNotTakeAndSaysSo(t *testing.T) {
@@ -10551,7 +10551,7 @@ func TestAStartLeavesOutAnEntryTheWorkerDoesNotTakeAndSaysSo(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	const said, remedy = "worker local — example.github.io:other-kb goes unserved: what its last start kept for it is in a form this xynolog does not read", "its next start writes it again"
+	const said, remedy = "worker local — example.github.io:other-kb goes unserved: what its last start kept for it is in a form this xynoros does not read", "its next start writes it again"
 
 	// With what its job yields stated, the entry is one the worker takes.
 	keep(strings.Replace(entry, `{"jobType":"yield"}`, `{"jobType":"yield","params":{"yields":"resource"}}`, 1))
@@ -10593,7 +10593,7 @@ func TestAStartRefusesAKeyAnotherKnowledgeBaseOnTheListNames(t *testing.T) {
 	said, argv := mustRefuse(t, s, "start")
 	mustContain(t, "a start with a key the list names unset", said,
 		"ANTHROPIC_API_KEY is not set in the environment, and example.github.io:test-kb, which the worker local serves too, names it for an engine's key (fromEnv).",
-		"xynolog worker kb remove --worker local --root ")
+		"xynoros worker kb remove --worker local --root ")
 	mustNotContain(t, "a start with a key the list names unset", argv, "run -d")
 
 	s.extraEnv = []string{"ANTHROPIC_API_KEY=test-key"}
@@ -10618,7 +10618,7 @@ func TestAStartOfAKnowledgeBaseAddedAsAnothersIsRefused(t *testing.T) {
 	s.cwd = inside
 
 	said, argv := mustRefuse(t, s, "start")
-	mustContain(t, "its own start", said, "xynolog worker kb remove example.github.io:test-kb --worker cloud")
+	mustContain(t, "its own start", said, "xynoros worker kb remove example.github.io:test-kb --worker cloud")
 	mustNotContain(t, "its own start", argv, "run -d", " stop ")
 	mustRun(t, s, "worker", "kb", "remove", "example.github.io:test-kb", "--worker", "cloud")
 	mustRun(t, s, "start")
@@ -10753,9 +10753,9 @@ func TestStartServiceDryRunWorker(t *testing.T) {
 		t.Fatalf("want exit 0, got %d", code)
 	}
 	mustContain(t, "stdout", s.norm(stdout),
-		"xynolog start --service worker --dry-run",
+		"xynoros start --service worker --dry-run",
 		"container stop -t 30 xynolog-worker-local",
-		"container image pull ghcr.io/xynolog/xynolog-worker:"+imagesRelease,
+		"container image pull ghcr.io/xynoros/xynolog-worker:"+imagesRelease,
 		"# write <data-home>/shared/workers.json: the workers, local serves example.github.io:test-kb",
 		asThisSystemPrints("--volume <state-home>/shared/worker-local.json:/etc/xynolog/worker.json:ro"),
 		"wait: http://<host-addr>:24100/health (30s)",
@@ -11183,7 +11183,7 @@ func TestStartGroupDryRunAndRefusals(t *testing.T) {
 		t.Errorf("a dry run ran %q", got)
 	}
 	mustContain(t, "dry run", stdout,
-		"# xynolog start --group index --dry-run",
+		"# xynoros start --group index --dry-run",
 		"# gateway starts too: the weaver needs it",
 		"container run -d --name xynolog-"+testKBKey+"-gateway",
 		"container run -d --name xynolog-"+testKBKey+"-weaver")
@@ -11950,7 +11950,7 @@ func TestFailedGateDumpsContainerLogs(t *testing.T) {
 		"of xynolog-qdrant's logs:",
 		"qdrant out", // fakert's `logs` stdout — proof the tail is the container's own
 		"qdrant err",
-		"Full logs:  xynolog logs --service vectors")
+		"Full logs:  xynoros logs --service vectors")
 }
 
 func TestCrashedContainerStaysInspectable(t *testing.T) {
@@ -12081,7 +12081,7 @@ func TestStatusBilling(t *testing.T) {
 	}
 }
 
-// --- xynolog init ---
+// --- xynoros init ---
 
 func TestInitBirthsIdentity(t *testing.T) {
 	// Flag-driven birth, prompt-free: the project file carries the exact
@@ -12465,7 +12465,7 @@ func templateFixture(t *testing.T, includeBad bool) string {
 	files := map[string]string{
 		"devcontainer.json": `{"name": "Xynolog Template KB", "postStartCommand": ".devcontainer/post-start.sh"}`,
 		"post-create.sh":    "#!/bin/sh\necho hi\n",
-		"post-start.sh":     "#!/bin/sh\nxynolog start --runtime docker\n",
+		"post-start.sh":     "#!/bin/sh\nxynoros start --runtime docker\n",
 	}
 	for n, c := range files {
 		if err := os.WriteFile(filepath.Join(dc, n), []byte(c), 0o644); err != nil {
@@ -12577,7 +12577,7 @@ func TestInitFromTemplateURLClones(t *testing.T) {
 	s.cwd = t.TempDir()
 	s.extraEnv = append(s.extraEnv, "FAKERT_TEMPLATE_DIR="+tpl)
 	_, stderr, code := s.run(t, "init", "--name", "kb", "--domain", "d.io:kb", "--yes",
-		"--from-template", "https://github.com/xynolog/kb-template")
+		"--from-template", "https://github.com/xynoros/kb-template")
 	if code != 0 {
 		t.Fatalf("url template: exit %d\nstderr:\n%s", code, stderr)
 	}
@@ -12806,7 +12806,7 @@ func TestBareFlagsHintAtStart(t *testing.T) {
 	}
 	mustContain(t, "stderr", stderr,
 		"Unknown command: --config",
-		"did you mean:  xynolog start --config anthropic --no-observe")
+		"did you mean:  xynoros start --config anthropic --no-observe")
 }
 
 // --- about ---
@@ -12817,17 +12817,17 @@ func TestAbout(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("want exit 0, got %d", code)
 	}
-	if !strings.HasPrefix(stdout, "Xynolog · xynolog\n") {
+	if !strings.HasPrefix(stdout, "Xynolog · xynoros\n") {
 		t.Errorf("about must begin with the Xynolog title line, got:\n%s", stdout)
 	}
 	mustContain(t, "stdout", stdout,
 		"Xynolog's command-line tool",
 		"local Xynolog stacks",
-		"https://github.com/xynolog/cli",
-		"ghcr.io/xynolog",
+		"https://github.com/xynoros/cli",
+		"ghcr.io/xynoros",
 		"Apache-2.0",
 		"container, docker",
-		"xynolog start --help",
+		"xynoros start --help",
 	)
 }
 
@@ -12841,7 +12841,7 @@ func TestVersion(t *testing.T) {
 			t.Fatalf("%s: want exit 0, got %d", arg, code)
 		}
 		// Exactly one machine-friendly line — no header, no decoration.
-		if stdout != "xynolog dev (commit none, built unknown)\n" {
+		if stdout != "xynoros dev (commit none, built unknown)\n" {
 			t.Errorf("stdout for %s not a bare version line:\n%s", arg, stdout)
 		}
 	}
@@ -12895,7 +12895,7 @@ func TestBrowseAutoRefreshesExpiredToken(t *testing.T) {
 		t.Fatalf("browse with refreshable token: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	mustContain(t, "stderr", stderr, "Session refreshed")
-	if strings.Contains(stdout+stderr, "xynolog login") {
+	if strings.Contains(stdout+stderr, "xynoros login") {
 		t.Errorf("a renewed session was still sent to login:\n%s\n%s", stdout, stderr)
 	}
 	if signIn, _ := storedSignIn(t, s.home, localKey); tagOf(signIn.Token) != "fake-jwt-token-2" {
@@ -12912,7 +12912,7 @@ func TestBrowseWithoutSessionAdvisesLogin(t *testing.T) {
 	if code == 0 {
 		t.Fatal("browse without a session must refuse")
 	}
-	mustContain(t, "fix-it", stdout+stderr, "xynolog login")
+	mustContain(t, "fix-it", stdout+stderr, "xynoros login")
 }
 
 // WIRE SMOKE TEST (gather). This family's logic runs in process against a
@@ -13020,7 +13020,7 @@ func TestMatchGathersThenSearches(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("match: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "stdout", stdout, "res-7", "Acme MSA", "0.910", "title match", "2 candidate(s)", "xynolog bind res-1 ann-1")
+	mustContain(t, "stdout", stdout, "res-7", "Acme MSA", "0.910", "title match", "2 candidate(s)", "xynoros bind res-1 ann-1")
 	// Rendered as a table, not dumped: a raw-JSON fallback would mean the
 	// parser did not understand the reply.
 	if strings.Contains(stdout, `"@id":"res-7"`) {
@@ -13151,7 +13151,7 @@ func TestListenRefusesWithoutSession(t *testing.T) {
 	if code == 0 {
 		t.Fatal("listen without a session must refuse")
 	}
-	mustContain(t, "fix-it", stdout+stderr, "xynolog login")
+	mustContain(t, "fix-it", stdout+stderr, "xynoros login")
 }
 
 func TestListenHelpNamesTheBridgingConstraint(t *testing.T) {
@@ -13255,7 +13255,7 @@ func TestYieldDelegateRefusesTheResultOfAnotherKindOfJob(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("a yield job with the result of a mark job must fail the command\nstdout:\n%s", stdout)
 	}
-	mustContain(t, "refusal", stderr, "Job fake-job-1 completed with the result of another kind of job", "What the job did:  xynolog browse res-src")
+	mustContain(t, "refusal", stderr, "Job fake-job-1 completed with the result of another kind of job", "What the job did:  xynoros browse res-src")
 	if strings.Contains(stdout, "Yielded") {
 		t.Errorf("claimed a yield that never happened:\n%s", stdout)
 	}
@@ -13485,7 +13485,7 @@ func TestMarkDelegateRefusesTheResultOfAnotherKindOfJob(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("a mark job with the result of a yield job must fail the command\nstdout:\n%s", stdout)
 	}
-	mustContain(t, "refusal", stderr, "Job fake-job-1 completed with the result of another kind of job", "What the job did:  xynolog browse res-1 --annotations")
+	mustContain(t, "refusal", stderr, "Job fake-job-1 completed with the result of another kind of job", "What the job did:  xynoros browse res-1 --annotations")
 	if strings.Contains(stdout, "Marked") {
 		t.Errorf("claimed a mark that never happened:\n%s", stdout)
 	}
@@ -13537,7 +13537,7 @@ func TestForgetCorpseWithLiveTwinSuggestsNoClean(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("forget: exit %d\nstderr:\n%s", code, stderr)
 	}
-	if strings.Contains(stdout+stderr, "xynolog clean") {
+	if strings.Contains(stdout+stderr, "xynoros clean") {
 		t.Errorf("forgetting a corpse suggested cleaning state its live twin still owns:\n%s", stdout+stderr)
 	}
 }
@@ -13567,7 +13567,7 @@ func TestForgetRefusesAmbiguityAndRunningStack(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("forget of the recorded stack's root: want exit 1, got %d", code)
 	}
-	mustContain(t, "recorded-stack refusal", stderr, "the root of a recorded stack", "xynolog stop")
+	mustContain(t, "recorded-stack refusal", stderr, "the root of a recorded stack", "xynoros stop")
 	b, _ := os.ReadFile(rootsPathFor(s.home))
 	mustContain(t, "row kept", string(b), inJSON(s.kb))
 }
@@ -13585,7 +13585,7 @@ func seedRootsRegistry(t *testing.T, s *scenario, rows ...string) {
 	}
 }
 
-// `xynolog roots` owns the KNOWLEDGE BASES catalog, which is long enough to
+// `xynoros roots` owns the KNOWLEDGE BASES catalog, which is long enough to
 // push stack health out of view; status keeps the section header, a count +
 // pointer, and one contextual line when cwd is a DIFFERENT KB than the
 // running stack's root.
@@ -13609,7 +13609,7 @@ func TestRootsVerbOwnsTheCatalogStatusPoints(t *testing.T) {
 		"other-kb", "missing")
 
 	stdout, _, _ = s.run(t, "status")
-	mustContain(t, "status pointer", stdout, "KNOWLEDGE BASES", "2 known", "xynolog roots")
+	mustContain(t, "status pointer", stdout, "KNOWLEDGE BASES", "2 known", "xynoros roots")
 	for _, leak := range []string{"last used", "did:web:example.org:other"} {
 		if strings.Contains(stdout, leak) {
 			t.Errorf("status renders the catalog (%q):\n%s", leak, stdout)
@@ -13780,10 +13780,10 @@ func TestStoreWithoutItsPasswordRefusesNamingTheClean(t *testing.T) {
 	if code == 0 {
 		t.Fatal("started Neo4j over a store initialized with a password the launcher does not hold")
 	}
-	mustContain(t, "stderr", stderr, "xynolog clean --store graph")
+	mustContain(t, "stderr", stderr, "xynoros clean --store graph")
 }
 
-// The daemon names are the launcher's: `xynolog settings secret set` refuses
+// The daemon names are the launcher's: `xynoros settings secret set` refuses
 // them, as it refuses the other values custody owns.
 func TestSecretSetRefusesADaemonPassword(t *testing.T) {
 	s := newScenario(t, "container", "op")
@@ -13884,7 +13884,7 @@ func TestAStartWarnsOfARealmThatPinsTheLoopbackPort(t *testing.T) {
 	}
 	mustContain(t, "the start's warning", stdout+stderr, xynolog.BrowserClientID,
 		"the realm will not redirect to http://localhost:61234/callback (HTTP 400) or to http://127.0.0.1:61234/callback (HTTP 400)",
-		"Run `xynolog identity sync`")
+		"Run `xynoros identity sync`")
 }
 
 // externalIssuer: the fixture's KnowledgeBase trusting an issuer on a host the

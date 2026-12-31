@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/xynolog/cli/internal/launcher/harness"
+	"github.com/xynoros/cli/internal/launcher/harness"
 )
 
 // The bridge address the tests place Apple container's stack at.
@@ -277,7 +277,7 @@ func TestTheContainersDialTheirSideOfAPortAPersonDialsToo(t *testing.T) {
 }
 
 // The end-to-end suite runs in a container, and under Apple container its
-// bridge (xynolog/images' e2e/suite/localhost_bridge.py) forwards the suite's localhost
+// bridge (Xynoros/images' e2e/suite/localhost_bridge.py) forwards the suite's localhost
 // ports to the bridge address. Each must go where a container dials it: the
 // containers' side of a port a person dials too, on a role a container can
 // reach at all. A sign-in needs no forwarding: the issuer the gateway names is

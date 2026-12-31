@@ -1,6 +1,6 @@
 package launcher
 
-// settings.go — `xynolog settings`: every setting the launcher keeps, in one
+// settings.go — `xynoros settings`: every setting the launcher keeps, in one
 // place. Each row reads its value through the function the start itself uses,
 // so the listing cannot disagree with what a start does, and none reaches for
 // a secret.
@@ -15,12 +15,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetexts"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
-// setting: one setting `xynolog settings` lists.
+// setting: one setting `xynoros settings` lists.
 type setting struct {
 	name string
 	// flag distinguishes a machine-wide form of a knowledge-base setting:
@@ -70,7 +70,7 @@ var settingsTable = []setting{
 	{name: "network", appliesTo: api.SettingAppliesToMachine, show: showNetwork, saves: []string{"rootsRegistry.Network"},
 		set: setNetwork, unset: unsetNetwork},
 	{name: "secret", appliesTo: api.SettingAppliesToMachine, show: showSecretSources, saves: []string{"rootsRegistry.Secrets"},
-		changedBy: func() string { return "its own commands: xynolog settings secret --help" }},
+		changedBy: func() string { return "its own commands: xynoros settings secret --help" }},
 	{name: "secret-store", flag: "--default", appliesTo: api.SettingAppliesToMachine, show: showDefaultSecretStore,
 		saves: []string{"storeSettingsFile.Default"}, set: setDefaultSecretStore, unset: unsetDefaultSecretStore},
 	{name: "config", appliesTo: api.SettingAppliesToKnowledgeBase, show: showConfig, saves: []string{"rootEntry.Config"},
@@ -88,33 +88,33 @@ var registryBookkeeping = map[string]bool{
 	"rootEntry.LastUsed": true, "rootEntry.LastStarted": true, "rootEntry.PortBlock": true,
 }
 
-var settingsUsage = `Usage: xynolog settings [<name> [<value> | --unset]] [--root <path|name>]
-       xynolog settings worker|issuer|vectors --path
+var settingsUsage = `Usage: xynoros settings [<name> [<value> | --unset]] [--root <path|name>]
+       xynoros settings worker|issuer|vectors --path
 
 Every setting the launcher keeps: its value, and where the value came from.
 Machine settings apply to every knowledge base on this machine; knowledge-base
 settings to the one you are in, or the one --root names.
 
-  xynolog settings                   list every setting
-  xynolog settings <name>            show one
-  xynolog settings <name> <value>    set it (checked as a start would check it)
-  xynolog settings <name> --unset    return it to its default
-  xynolog settings worker --path     print where the workers' document is,
+  xynoros settings                   list every setting
+  xynoros settings <name>            show one
+  xynoros settings <name> <value>    set it (checked as a start would check it)
+  xynoros settings <name> --unset    return it to its default
+  xynoros settings worker --path     print where the workers' document is,
                                      and nothing else
-  xynolog settings issuer --path     print where the issuer's document is,
+  xynoros settings issuer --path     print where the issuer's document is,
                                      and nothing else
-  xynolog settings vectors --path    print where the vector store's document
+  xynoros settings vectors --path    print where the vector store's document
                                      is, and nothing else
 
 Settings:
   runtime         machine          The container runtime a start uses:
                                    container, podman or docker
   secret          machine          Where your own secrets come from (pointers,
-                                   never values): xynolog settings secret --help
+                                   never values): xynoros settings secret --help
   worker          machine          The workers' document: the image, memory
                                    and log level each worker of this machine
                                    runs with, and the workers it provides
-                                   (xynolog worker add), each with its models.
+                                   (xynoros worker add), each with its models.
                                    Edit it; the next start that runs a worker
                                    runs what it says. The first command that
                                    needs it writes it.
@@ -160,7 +160,7 @@ Showing a setting reads no secret and contacts no store. Changing the
 secret-store contacts both stores, and shows every read, write and delete.
 `
 
-// Settings implements `xynolog settings`.
+// Settings implements `xynoros settings`.
 func Settings(args []string) int {
 	u := NewUI(false)
 	if len(args) > 1 && args[0] == "secret" {
@@ -197,12 +197,12 @@ func Settings(args []string) int {
 	}
 	if pathOnly {
 		if flag != "" || value != "" || unset {
-			u.Fail("--path takes nothing else: xynolog settings worker|issuer|vectors --path")
+			u.Fail("--path takes nothing else: xynoros settings worker|issuer|vectors --path")
 			return 1
 		}
 		read, known := machineDocuments[name]
 		if !known {
-			u.Fail("--path is for the workers', the issuer's and the vector store's documents: xynolog settings worker|issuer|vectors --path")
+			u.Fail("--path is for the workers', the issuer's and the vector store's documents: xynoros settings worker|issuer|vectors --path")
 			return 1
 		}
 		path, ok := read(u.quieted(true))
@@ -311,7 +311,7 @@ func refuseUnrooted(u *UI, s setting, rootErr error) bool {
 	return false
 }
 
-// machineDocuments: where each machine document `xynolog settings <name>
+// machineDocuments: where each machine document `xynoros settings <name>
 // --path` names is, written from the launcher's catalog first when there is
 // none, as a start writes it. ok=false: the document does not hold, which was
 // said.
@@ -335,7 +335,7 @@ func showRuntime(u *UI, kb kbRoot) []settingLine {
 		if !onPath(rec) {
 			return []settingLine{{rec, "recorded, but not on PATH: a start auto-detects"}}
 		}
-		return []settingLine{{rec, "recorded by a start with --runtime, or xynolog settings"}}
+		return []settingLine{{rec, "recorded by a start with --runtime, or xynoros settings"}}
 	}
 	if found := installedRuntimes(); len(found) > 0 {
 		return []settingLine{{"auto-detect (" + found[0] + ")", "the default: the first of " + strings.Join(runtimeOrder, ", ") + " on PATH"}}
@@ -346,7 +346,7 @@ func showRuntime(u *UI, kb kbRoot) []settingLine {
 func showSecretSources(u *UI, kb kbRoot) []settingLine {
 	sources := loadRoots().Secrets
 	if len(sources) == 0 {
-		return []settingLine{{"none registered", "xynolog settings secret set <VAR>"}}
+		return []settingLine{{"none registered", "xynoros settings secret set <VAR>"}}
 	}
 	vars := make([]string, 0, len(sources))
 	for v := range sources {
@@ -362,7 +362,7 @@ func showSecretSources(u *UI, kb kbRoot) []settingLine {
 
 func showConfig(u *UI, kb kbRoot) []settingLine {
 	if rec := recordedConfig(kb.dir); rec != "" {
-		return []settingLine{{rec, "recorded by init, a start with --config, or xynolog settings"}}
+		return []settingLine{{rec, "recorded by init, a start with --config, or xynoros settings"}}
 	}
 	return []settingLine{{defaultConfigName, "the default"}}
 }
@@ -386,7 +386,7 @@ func showSecretStoreSetting(u *UI, kb kbRoot) []settingLine {
 	case err != nil:
 		return []settingLine{{"unknown", err.Error()}}
 	case configured:
-		return []settingLine{{custodyStoreNamed(key, ref, true).describe(), "set with xynolog settings, or adopted from the default"}}
+		return []settingLine{{custodyStoreNamed(key, ref, true).describe(), "set with xynoros settings, or adopted from the default"}}
 	}
 	source := "the default"
 	if def, set, _ := defaultStoreSetting(); set {

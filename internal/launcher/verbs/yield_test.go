@@ -8,15 +8,15 @@ import (
 	"testing"
 	"time"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
-	"github.com/xynolog/cli/internal/launcher/harness"
+	launcher "github.com/xynoros/cli/internal/launcher"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	xynolog "github.com/xynolog/sdk/go"
 	"github.com/xynolog/sdk/go/bus"
 	"github.com/xynolog/sdk/go/xynologtest"
 )
 
-// `xynolog yield --delegate`, in process against the faulty transport: it
+// `xynoros yield --delegate`, in process against the faulty transport: it
 // gathers the context, creates a yield job from it, and follows the job to
 // its end. The upload form sends bytes over the gateway's HTTP content route,
 // which the transport seam does not carry: it stays end-to-end, in
@@ -168,7 +168,7 @@ func TestYieldDelegateRefusesAnEndThatMadeNoResource(t *testing.T) {
 			if code == 0 || strings.Contains(out, "Yielded") {
 				t.Fatalf("exit %d, claiming a resource that is not there\n%s", code, out)
 			}
-			harness.MustContainAll(t, "end", out, c.says, "What the job did:  xynolog browse res-src")
+			harness.MustContainAll(t, "end", out, c.says, "What the job did:  xynoros browse res-src")
 		})
 	}
 }
@@ -227,7 +227,7 @@ func TestWhatWasMadeBeforeAJobFailedOrWasCancelledIsSaid(t *testing.T) {
 			if code == 0 {
 				t.Errorf("a job that %s did not fail the command\n%s", c.status, out)
 			}
-			harness.MustContainAll(t, "end", out, c.says, "It had made a resource, which is there: res-new Derived", "What the job did:  xynolog browse res-src")
+			harness.MustContainAll(t, "end", out, c.says, "It had made a resource, which is there: res-new Derived", "What the job did:  xynoros browse res-src")
 		})
 	}
 	for _, c := range []struct {
@@ -247,7 +247,7 @@ func TestWhatWasMadeBeforeAJobFailedOrWasCancelledIsSaid(t *testing.T) {
 			if code == 0 {
 				t.Errorf("a job that %s did not fail the command\n%s%s", c.status, out, errOut)
 			}
-			harness.MustContainAll(t, "end", errOut, "Annotation failed", c.says, "What the job did:  xynolog browse res-1 --annotations")
+			harness.MustContainAll(t, "end", errOut, "Annotation failed", c.says, "What the job did:  xynoros browse res-1 --annotations")
 			if c.made == 0 && strings.Contains(errOut, "It had made") {
 				t.Errorf("nothing was made, and something is said to be:\n%s", errOut)
 			}
@@ -332,7 +332,7 @@ func TestYieldDelegateHearsTheDispatcherEndItsJob(t *testing.T) {
 	if code == 0 {
 		t.Fatalf("a cancelled job made nothing, and the command succeeded\n%s", out)
 	}
-	harness.MustContainAll(t, "end", out, "The job was cancelled", "What the job did:  xynolog browse res-src")
+	harness.MustContainAll(t, "end", out, "The job was cancelled", "What the job did:  xynoros browse res-src")
 	if !slices.Contains(named, cancelled.Channel) {
 		t.Errorf("the stream names %v, and not %s", named, cancelled.Channel)
 	}

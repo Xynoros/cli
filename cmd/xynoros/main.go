@@ -1,4 +1,4 @@
-// Xynolog — host-installed launcher for local Xynolog stacks.
+// Xynoros — host-installed launcher for local Xynolog stacks.
 //
 // Drives the container runtime CLI (Apple `container`, podman or docker)
 // directly via subprocesses.
@@ -9,12 +9,12 @@ import (
 	"os"
 	"strings"
 
-	"github.com/xynolog/cli/internal/launcher"
-	"github.com/xynolog/cli/internal/launcher/verbs"
+	"github.com/xynoros/cli/internal/launcher"
+	"github.com/xynoros/cli/internal/launcher/verbs"
 )
 
 func usage(w *os.File) {
-	fmt.Fprint(w, `Usage: xynolog <command> [options]
+	fmt.Fprint(w, `Usage: xynoros <command> [options]
 
 Local Xynolog stack launcher — drives your container runtime
 (Apple container, Podman or Docker) directly.
@@ -73,7 +73,7 @@ Info:
   about     What Xynolog is, project links, and detected runtimes
   version   Print the launcher version
 
-Run 'xynolog <command> --help' for command options.
+Run 'xynoros <command> --help' for command options.
 `)
 }
 
@@ -161,7 +161,7 @@ func main() {
 		// A leading flag means the subcommand was left out: the launcher needs
 		// it first. Say where the flags go.
 		if strings.HasPrefix(cmd, "-") {
-			fmt.Fprintf(os.Stderr, "Flags go after a subcommand — did you mean:  xynolog start %s\n", strings.Join(os.Args[1:], " "))
+			fmt.Fprintf(os.Stderr, "Flags go after a subcommand — did you mean:  xynoros start %s\n", strings.Join(os.Args[1:], " "))
 		}
 		fmt.Fprintln(os.Stderr)
 		usage(os.Stderr)

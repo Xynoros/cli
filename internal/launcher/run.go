@@ -1,6 +1,6 @@
 package launcher
 
-// run.go — `xynolog run` and `xynolog signal`, and the control API's
+// run.go — `xynoros run` and `xynoros signal`, and the control API's
 // service.run, service.signal and service.host: one instance of one of a
 // knowledge base's own services, run once, unsupervised, on its caller's
 // document, arguments and environment, so that a program — the conformance
@@ -36,9 +36,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/xynolog/cli/internal/launcher/stack"
 	"github.com/xynolog/sdk/go/api"
 	"github.com/xynolog/sdk/go/servicetables"
+	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
 // runLabel: the label each run's container carries, valued with its target's
@@ -399,7 +399,7 @@ func runService(ctx context.Context, u *UI, spec runSpec, sink runSink) (runEnde
 		runsHere.Unlock()
 	}()
 	if state, _ := containerState([]string{rt}, container); state != "" {
-		u.Refuse(api.ControlErrorCodeInstanceInUse, "%s's container %s is %s under %s: another run has it, or one a launcher left (xynolog stop --root %s removes it).", spec.instance, container, state, rt, kb.dir)
+		u.Refuse(api.ControlErrorCodeInstanceInUse, "%s's container %s is %s under %s: another run has it, or one a launcher left (xynoros stop --root %s removes it).", spec.instance, container, state, rt, kb.dir)
 		return runEnded{}, false
 	}
 
@@ -602,7 +602,7 @@ func runService(ctx context.Context, u *UI, spec runSpec, sink runSink) (runEnde
 	// A container left holds the instance's name, and the next run of it is
 	// refused: said, though the run is answered with its exit all the same.
 	if _, why := captureWhy(rt, "rm", container); why != "" {
-		u.Warn("%s exited, and removing its container %s failed: %s. xynolog stop --root %s removes it.", spec.instance, container, why, kb.dir)
+		u.Warn("%s exited, and removing its container %s failed: %s. xynoros stop --root %s removes it.", spec.instance, container, why, kb.dir)
 	}
 	code := 0
 	var exit *exec.ExitError
@@ -746,13 +746,13 @@ func heldToMethod(u *UI, method string, params any) bool {
 	return true
 }
 
-const runUsage = `Usage: xynolog run <service> --root <path> --instance <name> [options]
+const runUsage = `Usage: xynoros run <service> --root <path> --instance <name> [options]
 
 Run one instance of one of the knowledge base's own services once, from the
 image its stack documents name, unsupervised, on your document, arguments and
 environment, and exit with its status. Its stdout and stderr are this
 command's, line for line. It is for holding a service to Protocol (the
-conformance harness); xynolog start runs a stack.
+conformance harness); xynoros start runs a stack.
 
   <service>             archivist, dispatcher, gateway, librarian, smelter,
                         weaver or worker
@@ -774,11 +774,11 @@ conformance harness); xynolog start runs a stack.
   --publish <port>      a port published at the same number on the host
                         address (repeated)
 
-Ctrl+C sends it SIGTERM, and SIGKILL 30 seconds later; xynolog signal
+Ctrl+C sends it SIGTERM, and SIGKILL 30 seconds later; xynoros signal
 signals it from elsewhere.
 `
 
-// Run implements `xynolog run`.
+// Run implements `xynoros run`.
 func Run(args []string) int {
 	u := NewUI(false)
 	p := api.ServiceRunParams{ApiVersion: api.ApiVersionControlXynologOrgV1alpha1, Target: api.LocalTarget{Kind: "local"},
@@ -881,9 +881,9 @@ func Run(args []string) int {
 	return ended.exitCode
 }
 
-const signalUsage = `Usage: xynolog signal <instance> term|kill [--root <path>] [--runtime <name>]
+const signalUsage = `Usage: xynoros signal <instance> term|kill [--root <path>] [--runtime <name>]
 
-Signal a run's instance (xynolog run). term sends SIGTERM, and SIGKILL if it
+Signal a run's instance (xynoros run). term sends SIGTERM, and SIGKILL if it
 has not exited 30 seconds later; kill sends SIGKILL, so nothing it would
 settle on the way out is settled. The run answers with the instance's exit.
 
@@ -892,7 +892,7 @@ settle on the way out is settled. The run answers with the instance's exit.
   --runtime <name>  container, podman or docker
 `
 
-// Signal implements `xynolog signal`.
+// Signal implements `xynoros signal`.
 func Signal(args []string) int {
 	u := NewUI(false)
 	p := api.ServiceSignalParams{ApiVersion: api.ApiVersionControlXynologOrgV1alpha1, Target: api.LocalTarget{Kind: "local"}}
@@ -923,7 +923,7 @@ func Signal(args []string) int {
 		}
 	}
 	if len(positionals) != 2 {
-		u.Fail("Name the instance and the signal: xynolog signal <instance> term|kill")
+		u.Fail("Name the instance and the signal: xynoros signal <instance> term|kill")
 		return 1
 	}
 	p.Instance, p.Signal = api.RunInstance(positionals[0]), api.ServiceSignalParamsSignal(positionals[1])

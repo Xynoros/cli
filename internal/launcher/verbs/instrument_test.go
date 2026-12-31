@@ -1,7 +1,7 @@
 package verbs
 
 // What each write says it was made with: the payload a verb or a tool of
-// `xynolog mcp` sends, read off the fake transport, and an upload's form, read
+// `xynoros mcp` sends, read off the fake transport, and an upload's form, read
 // off the gateway stub.
 
 import (
@@ -15,8 +15,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	launcher "github.com/xynolog/cli/internal/launcher"
-	"github.com/xynolog/cli/internal/launcher/harness"
+	launcher "github.com/xynoros/cli/internal/launcher"
+	"github.com/xynoros/cli/internal/launcher/harness"
 
 	"github.com/xynolog/sdk/go/bus"
 	"github.com/xynolog/sdk/go/mcptools"
@@ -40,7 +40,7 @@ func writtenWith(t *testing.T, fake *xynologtest.FaultyTransport) []string {
 	return stated
 }
 
-// itselfAs is the instrument xynolog states where nobody named another.
+// itselfAs is the instrument xynoros states where nobody named another.
 func itselfAs(name string) string {
 	return `[{"name":"` + name + `","version":"` + launcher.BuildVersion + `"}]`
 }
@@ -51,13 +51,13 @@ var namings = []struct {
 	flags  []string
 	stated string
 }{
-	{"nothing named", nil, itselfAs("xynolog")},
+	{"nothing named", nil, itselfAs("xynoros")},
 	{"one thing named", []string{"--instrument", "gemma2:27b"}, `[{"name":"gemma2:27b"}]`},
 	{"two things named", []string{"--instrument", "gemma2:27b", "--instrument", "a red pen"}, `[{"name":"gemma2:27b"},{"name":"a red pen"}]`},
 }
 
 // Every write a verb sends says what its caller named, each thing in the
-// order given, or xynolog and its version where the caller named nothing.
+// order given, or xynoros and its version where the caller named nothing.
 func TestAVerbsWriteStatesWhatItsCallerNamed(t *testing.T) {
 	for _, c := range []struct {
 		name    string
@@ -165,7 +165,7 @@ func TestEachWritingVerbsHelpAsksForTheInstrument(t *testing.T) {
 	for name, run := range map[string]func([]string) int{"mark": Mark, "bind": Bind, "frame": Frame, "yield": Yield} {
 		t.Run(name, func(t *testing.T) {
 			out := harness.CaptureStdout(t, func() { run([]string{"--help"}) })
-			harness.MustContainAll(t, "help", out, "--instrument <name>", "default: xynolog", "If you are an AI agent, give\nyour model")
+			harness.MustContainAll(t, "help", out, "--instrument <name>", "default: xynoros", "If you are an AI agent, give\nyour model")
 		})
 	}
 }
@@ -201,7 +201,7 @@ var mcpWrites = map[string]struct {
 const eachRequest, atInitialize = "2026-07-28", "2025-11-25"
 
 // Each write of a tool names the application that called it, as the
-// application named itself to MCP, or `xynolog mcp` for one that gave no name.
+// application named itself to MCP, or `xynoros mcp` for one that gave no name.
 func TestAToolsWriteNamesTheApplicationThatCalledIt(t *testing.T) {
 	named, nameless := mcp.Implementation{Name: "claude-code", Title: "Claude Code", Version: "2.1.0"}, mcp.Implementation{Version: "2.1.0"}
 	for _, application := range []struct {
@@ -213,9 +213,9 @@ func TestAToolsWriteNamesTheApplicationThatCalledIt(t *testing.T) {
 		{"a name and a version", eachRequest, &named, `[{"name":"claude-code","version":"2.1.0"}]`},
 		{"a name and a version, at initialize", atInitialize, &named, `[{"name":"claude-code","version":"2.1.0"}]`},
 		{"a name alone", eachRequest, &mcp.Implementation{Name: "claude-code"}, `[{"name":"claude-code"}]`},
-		{"a clientInfo with no name", eachRequest, &nameless, itselfAs("xynolog mcp")},
-		{"a clientInfo with no name, at initialize", atInitialize, &nameless, itselfAs("xynolog mcp")},
-		{"no clientInfo", eachRequest, nil, itselfAs("xynolog mcp")},
+		{"a clientInfo with no name", eachRequest, &nameless, itselfAs("xynoros mcp")},
+		{"a clientInfo with no name, at initialize", atInitialize, &nameless, itselfAs("xynoros mcp")},
+		{"no clientInfo", eachRequest, nil, itselfAs("xynoros mcp")},
 	} {
 		for tool, write := range mcpWrites {
 			t.Run(tool+", "+application.name, func(t *testing.T) {
