@@ -25,9 +25,9 @@ func About(args []string) int {
 		}
 	}
 
-	fmt.Println(u.Bold("Xynolog · xynoros"))
+	fmt.Println(u.Bold("Xynoros"))
 	fmt.Println()
-	fmt.Println("Xynolog's command-line tool for running and managing local Xynolog stacks.")
+	fmt.Println("The command-line tool that speaks Xynolog. It runs and manages local Xynolog stacks.")
 	fmt.Println()
 
 	runtimes := "none found — install Apple container, Podman or Docker"

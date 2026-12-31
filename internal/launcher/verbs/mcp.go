@@ -139,7 +139,7 @@ type mcpRefusal struct{ said string }
 func (r *mcpRefusal) Error() string { return r.said }
 
 func newMCPServer(sessions *launcher.Sessions) (*mcp.Server, error) {
-	server := mcp.NewServer(&mcp.Implementation{Name: "xynoros", Title: "Xynolog", Version: launcher.BuildVersion}, &mcp.ServerOptions{
+	server := mcp.NewServer(&mcp.Implementation{Name: "xynoros", Title: "Xynoros", Version: launcher.BuildVersion}, &mcp.ServerOptions{
 		Instructions: "Xynolog knowledge bases: resources, the annotations on them, and the links between them. " +
 			"knowledge_bases lists the ones this machine signed in to; every other tool takes one as kb.",
 		SetCacheable: mcpCacheable,

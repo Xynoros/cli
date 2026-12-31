@@ -12817,11 +12817,11 @@ func TestAbout(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("want exit 0, got %d", code)
 	}
-	if !strings.HasPrefix(stdout, "Xynolog · xynoros\n") {
-		t.Errorf("about must begin with the Xynolog title line, got:\n%s", stdout)
+	if !strings.HasPrefix(stdout, "Xynoros\n") {
+		t.Errorf("about must begin with the Xynoros title line, got:\n%s", stdout)
 	}
 	mustContain(t, "stdout", stdout,
-		"Xynolog's command-line tool",
+		"The command-line tool that speaks Xynolog.",
 		"local Xynolog stacks",
 		"https://github.com/xynoros/cli",
 		"ghcr.io/xynoros",

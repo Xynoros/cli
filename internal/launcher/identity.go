@@ -322,7 +322,7 @@ const natsConfPath = "/etc/nats/xynolog.conf"
 // broker that takes less than the gateway refuses the publish of an emit the
 // gateway accepted.
 func natsConf() []byte {
-	return []byte(`# Rendered by the Xynolog launcher. Contains no secret: the values are
+	return []byte(`# Rendered by xynoros. Contains no secret: the values are
 # interpolated from this daemon's own environment at startup.
 authorization {
   user: $NATS_USER
@@ -393,7 +393,7 @@ func loopbackRedirectUris() []string {
 }
 
 func cliClient(audience string) map[string]any {
-	c := publicClient(xynolog.ScriptClientID, "Xynolog launcher", audience)
+	c := publicClient(xynolog.ScriptClientID, "Xynoros", audience)
 	c["standardFlowEnabled"] = false
 	c["attributes"] = map[string]string{
 		"oauth2.device.authorization.grant.enabled": "true",

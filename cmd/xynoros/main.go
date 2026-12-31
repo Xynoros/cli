@@ -70,7 +70,7 @@ Data:
   import    Restore a KB from an export archive into a new root
 
 Info:
-  about     What Xynolog is, project links, and detected runtimes
+  about     What Xynoros is, project links, and detected runtimes
   version   Print the launcher version
 
 Run 'xynoros <command> --help' for command options.
