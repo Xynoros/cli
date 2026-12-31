@@ -285,7 +285,7 @@ func preflightImages(u *UI, rt string, images []string) bool {
 	if len(missing) == 0 {
 		return true
 	}
-	u.Refuse(api.ControlErrorCodeImageMissing, "Not on this machine under %s, which builds them and pulls none: %s. Build them in a checkout of xynolog/images: make build builds every image, or %s.",
+	u.Refuse(api.ControlErrorCodeImageMissing, "Not on this machine under %s, which builds them and pulls none: %s. Build them in a checkout of xynoros/images: make build builds every image, or %s.",
 		rt, strings.Join(missing, ", "), strings.Join(targets, ", "))
 	return false
 }

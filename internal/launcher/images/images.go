@@ -28,7 +28,7 @@ import (
 var probeURL = regexp.MustCompile(`http://localhost:\d+[^"' )]*`)
 
 // HealthURL returns the URL <root>/<service>/Dockerfile declares, root being a
-// checkout of xynolog/images, and fails when the image declares none or
+// checkout of xynoros/images, and fails when the image declares none or
 // declares two that differ — an image telling the runtime and its own
 // entrypoint different things is a defect before anybody reads it from here.
 func HealthURL(root, service string) (string, error) {

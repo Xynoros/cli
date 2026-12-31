@@ -2,7 +2,7 @@ package cli
 
 import "testing"
 
-// The launcher writes Xynolog's images at the images release the lock names,
+// The launcher writes Xynoros service images at the images release the lock names,
 // and, while it names images by commit alone, at local: no registry holds an
 // image of an unreleased commit.
 func TestTheImagesTagIsTheLockedImagesRelease(t *testing.T) {
