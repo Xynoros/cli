@@ -33,7 +33,7 @@ func besideUnplaced(t *testing.T, s *scenario, args ...string) {
 	editSharedRecords(t, s, func(shared map[string]any) {
 		shared[unplaced] = map[string]any{
 			"container": unplaced, "id": "fid-" + unplaced, "runtime": "container",
-			"image": "ghcr.io/xynolog/" + unplaced + ":26.12.1", "memory": "1G",
+			"image": "ghcr.io/xynoros/" + unplaced + ":26.12.1", "memory": "1G",
 			"endpoint": "http://localhost:3000", "ports": []int{3000}, "startedAt": "2026-12-20T00:00:00Z",
 		}
 	})

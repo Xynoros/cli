@@ -22,43 +22,31 @@ import (
 	"strings"
 )
 
-// probeURL matches the health URL a Dockerfile carries. It appears twice in
-// each image, and must agree with itself: once as the HEALTHCHECK the
-// container runtime runs, once as the SUPERVISE_PROBE the entrypoint watches.
-var probeURL = regexp.MustCompile(`http://localhost:\d+[^"' )]*`)
+// superviseProbe matches the health URL a Dockerfile declares, for the
+// supervisor that is its entry point. healthCheck matches the HEALTHCHECK that
+// has the supervisor ask that same URL for the container runtime.
+var (
+	superviseProbe = regexp.MustCompile(`\bSUPERVISE_PROBE=(http://localhost:\d+\S*)`)
+	healthCheck    = regexp.MustCompile(`(?m)^HEALTHCHECK .*\\\n\s+CMD \["/usr/local/bin/supervise", "--probe"\]$`)
+)
 
 // HealthURL returns the URL <root>/<service>/Dockerfile declares, root being a
-// checkout of xynolog/images, and fails when the image declares none or
-// declares two that differ — an image telling the runtime and its own
-// entrypoint different things is a defect before anybody reads it from here.
+// checkout of Xynoros/images, and fails when the image declares none, declares
+// more than one, or has no HEALTHCHECK that asks it.
 func HealthURL(root, service string) (string, error) {
 	p := filepath.Join(root, service, "Dockerfile")
 	b, err := os.ReadFile(p)
 	if err != nil {
 		return "", fmt.Errorf("%s declares no health route: %w", service, err)
 	}
-	seen := map[string]bool{}
-	var found []string
-	for _, line := range strings.Split(string(b), "\n") {
-		if !strings.Contains(line, "HEALTHCHECK") && !strings.Contains(line, "SUPERVISE_PROBE") &&
-			!strings.Contains(line, "localhost:") {
-			continue
-		}
-		for _, u := range probeURL.FindAllString(line, -1) {
-			if !seen[u] {
-				seen[u] = true
-				found = append(found, u)
-			}
-		}
+	found := superviseProbe.FindAllSubmatch(b, -1)
+	if len(found) != 1 {
+		return "", fmt.Errorf("%s/Dockerfile declares %d health URLs (SUPERVISE_PROBE), and its supervisor watches one", service, len(found))
 	}
-	switch len(found) {
-	case 0:
-		return "", fmt.Errorf("%s/Dockerfile declares no health URL — the image tells the runtime nothing about whether it is up", service)
-	case 1:
-		return found[0], nil
-	default:
-		return "", fmt.Errorf("%s/Dockerfile declares %v — its HEALTHCHECK and its entrypoint probe disagree", service, found)
+	if !healthCheck.Match(b) {
+		return "", fmt.Errorf("%s/Dockerfile has no HEALTHCHECK that runs supervise --probe — the image tells the runtime nothing about whether it is up", service)
 	}
+	return string(found[0][1]), nil
 }
 
 // HealthPath is HealthURL's path, which is what a server matches on. A URL that

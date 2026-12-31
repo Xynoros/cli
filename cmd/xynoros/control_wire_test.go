@@ -543,7 +543,7 @@ func TestTheStatusGivesAKnowledgeBaseItsAddress(t *testing.T) {
 func TestTheStatusSaysWhichContainerEachServiceRunsIn(t *testing.T) {
 	s := newScenario(t, "container")
 	// A ceiling of the document's own, which is not the launcher's default.
-	const smelter = "    image: ghcr.io/xynolog/xynolog-smelter:latest\n    resources: { limits: { memory: "
+	const smelter = "    image: ghcr.io/xynoros/xynolog-smelter:latest\n    resources: { limits: { memory: "
 	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeIndex, smelter+"2G", smelter+"8G")
 	began := time.Now().Add(-time.Second)
 	start := func(label string) (stdout string) {

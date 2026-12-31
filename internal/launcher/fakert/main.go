@@ -11,7 +11,7 @@
 //	FAKERT_LOG               append-one-line-per-invocation argv log (the golden seam)
 //	FAKERT_DIR               scratch dir for serve pidfiles
 //	FAKERT_GIT_ROOT          `git rev-parse --show-toplevel` output; unset = not a repo
-//	FAKERT_IMAGES            a checkout of xynolog/images, whose Dockerfiles say what
+//	FAKERT_IMAGES            a checkout of Xynoros/images, whose Dockerfiles say what
 //	                         each of Xynolog's services serves
 //	FAKERT_LSOF_<port>       newline-separated PIDs "holding" the port, for lsof
 //	                         and for netstat; UNSET = answer for real, because

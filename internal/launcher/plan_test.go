@@ -415,7 +415,7 @@ func TestThePlanRunsEachServiceAsItsDocumentSays(t *testing.T) {
 
 	st := fixtureStack(t, "anthropic")
 	st.KnowledgeIndex.Spec.Smelter.Resources.Limits.Memory = "8G"
-	st.KnowledgeBase.Spec.Gateway.Image = "ghcr.io/xynolog/xynolog-gateway:local"
+	st.KnowledgeBase.Spec.Gateway.Image = "ghcr.io/xynoros/xynolog-gateway:local"
 	after := mustPlan(t, st)
 	for svc := range before.Memory {
 		want := before.Memory[svc]

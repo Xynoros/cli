@@ -193,7 +193,7 @@ metadata:
   name: workers
 spec:
   worker:
-    image: ghcr.io/xynolog/xynolog-worker:1.0.0
+    image: ghcr.io/xynoros/xynolog-worker:1.0.0
     resources:
       limits:
         memory: 2G # what the largest PDF needs

@@ -278,7 +278,7 @@ func TestControlRunsAServiceUnsupervised(t *testing.T) {
 	if !regexp.MustCompile(` --volume \S+:/etc/xynolog/smelter\.json:ro `).MatchString(argv) {
 		t.Errorf("the document is not mounted read-only at the image's --config:\n%s", argv)
 	}
-	if !regexp.MustCompile(` ghcr\.io/xynolog/xynolog-smelter:latest@sha256:\S+ /usr/local/bin/xynolog-smelter --config /etc/xynolog/smelter\.json --verbose$`).MatchString(argv) {
+	if !regexp.MustCompile(` ghcr\.io/xynoros/xynolog-smelter:latest@sha256:\S+ /usr/local/bin/xynolog-smelter --config /etc/xynolog/smelter\.json --verbose$`).MatchString(argv) {
 		t.Errorf("the run is not the verified image's program given the run's arguments:\n%s", argv)
 	}
 	if b, err := os.ReadFile(filepath.Join(s.fakertDir, "document-"+container)); err != nil || string(b) != document {

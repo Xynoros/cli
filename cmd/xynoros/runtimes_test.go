@@ -87,13 +87,13 @@ func TestAStartWithoutAnImageBuiltHereReadsNoSecret(t *testing.T) {
 	s := newScenario(t, "container", "op")
 	localImages(t, s)
 	secretFromOp(t, s)
-	mark(t, s, "images-missing", "ghcr.io/xynolog/xynolog-gateway:local\nghcr.io/xynolog/xynolog-worker:local\n")
+	mark(t, s, "images-missing", "ghcr.io/xynoros/xynolog-gateway:local\nghcr.io/xynoros/xynolog-worker:local\n")
 	stdout, stderr, code := s.run(t, "start", "--config", "anthropic")
 	if code == 0 {
 		t.Fatalf("a start without its images must be refused\nstdout:\n%s\nstderr:\n%s", stdout, stderr)
 	}
 	mustContain(t, "the refusal", stdout+stderr,
-		"ghcr.io/xynolog/xynolog-gateway:local, ghcr.io/xynolog/xynolog-worker:local",
+		"ghcr.io/xynoros/xynolog-gateway:local, ghcr.io/xynoros/xynolog-worker:local",
 		"make build builds every image, or make gateway, make worker")
 	mustNotContain(t, "the start's commands", s.argv(t), "op read", "container run")
 }
@@ -103,7 +103,7 @@ func TestAStartWithoutAnImageBuiltHereReadsNoSecret(t *testing.T) {
 func TestControlRunRefusesAnImageBuiltHereThatIsNotHere(t *testing.T) {
 	s := newScenario(t, "container")
 	localImages(t, s)
-	mark(t, s, "images-missing", "ghcr.io/xynolog/xynolog-smelter:local\n")
+	mark(t, s, "images-missing", "ghcr.io/xynoros/xynolog-smelter:local\n")
 	c := startControl(t, s)
 	id := c.send("service.run", runParams(s, "smelter-1"))
 	read := c.readUntil("service.run's answer", answerTo(id))

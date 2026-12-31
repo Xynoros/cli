@@ -67,7 +67,7 @@ var launcherCoverDir = flag.String("launcher-coverdir", "", "build the launcher 
 var (
 	launcherBin string
 	fakertBin   string
-	// imagesCheckout: xynolog/images at the commit upstream.lock.json locks,
+	// imagesCheckout: Xynoros/images at the commit upstream.lock.json locks,
 	// so a fake service can read what its own image declares it serves.
 	imagesCheckout string
 )
@@ -975,7 +975,7 @@ func TestStartGivesOurOwnImagesNoCapabilityOnDocker(t *testing.T) {
 				if !strings.HasPrefix(line, rt+" run ") {
 					continue
 				}
-				own := strings.Contains(line, " ghcr.io/xynolog/")
+				own := strings.Contains(line, " ghcr.io/xynoros/")
 				if own {
 					ours++
 				} else {
@@ -1940,7 +1940,7 @@ func TestStartLocalImagesBoot(t *testing.T) {
 	// No release built them, so nothing vouches for them, and every start
 	// says so, naming each.
 	mustContain(t, "the start's warning", stdout+stderr,
-		"Unverified: ghcr.io/xynolog/xynolog-gateway:local, ghcr.io/xynolog/xynolog-archivist:local, ghcr.io/xynolog/xynolog-librarian:local",
+		"Unverified: ghcr.io/xynoros/xynolog-gateway:local, ghcr.io/xynoros/xynolog-archivist:local, ghcr.io/xynoros/xynolog-librarian:local",
 		"For development only")
 }
 
@@ -1963,13 +1963,13 @@ func fakeAttestations(t *testing.T, s *scenario, said map[string]map[string]any)
 	}
 }
 
-const servicesRelease = "https://github.com/xynolog/images/.github/workflows/publish-service-images.yml@refs/tags/v0.7.0"
+const servicesRelease = "https://github.com/Xynoros/images/.github/workflows/publish-service-images.yml@refs/tags/v0.7.0"
 
 // An image of Xynolog's runs only when a release built it, and a start that
 // would run one no release built refuses before it touches anything: the
 // running stack stays as it was.
 func TestAnImageNoReleaseBuiltIsRefusedBeforeAnythingIsTornDown(t *testing.T) {
-	const worker = "ghcr.io/xynolog/xynolog-worker:" + imagesRelease
+	const worker = "ghcr.io/xynoros/xynolog-worker:" + imagesRelease
 	for _, c := range []struct {
 		name string
 		said map[string]any
@@ -3614,7 +3614,7 @@ func TestStoreClearResolvesBeforeFirstRun(t *testing.T) {
 	if err := os.WriteFile(sentinel, []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	meta := `{"kbRoot":"` + inJSON(s.kb) + `","stores":{"state":{"image":"ghcr.io/xynolog/xynolog-archivist:0.0.0-old"}}}`
+	meta := `{"kbRoot":"` + inJSON(s.kb) + `","stores":{"state":{"image":"ghcr.io/xynoros/xynolog-archivist:0.0.0-old"}}}`
 	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(meta), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -3657,7 +3657,7 @@ func TestStoreClearKeepsMountRootDir(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(sd, "stale-view"), []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	meta := `{"kbRoot":"` + inJSON(s.kb) + `","stores":{"state":{"image":"ghcr.io/xynolog/xynolog-archivist:0.0.0-old"}}}`
+	meta := `{"kbRoot":"` + inJSON(s.kb) + `","stores":{"state":{"image":"ghcr.io/xynoros/xynolog-archivist:0.0.0-old"}}}`
 	if err := os.WriteFile(filepath.Join(dir, "meta.json"), []byte(meta), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -7886,7 +7886,7 @@ func TestTheWorkerRunsWhatItsDocumentSays(t *testing.T) {
 	mustContain(t, path, string(text),
 		"kind: WorkerPool",
 		"logLevel: info",
-		"image: ghcr.io/xynolog/xynolog-worker:"+imagesRelease,
+		"image: ghcr.io/xynoros/xynolog-worker:"+imagesRelease,
 		"memory: 2G")
 	mustContain(t, "argv log", s.argv(t), "run -d --name xynolog-worker-local --memory 2G")
 
@@ -7899,8 +7899,8 @@ func TestTheWorkerRunsWhatItsDocumentSays(t *testing.T) {
 		t.Fatalf("start after the edit: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	mustContain(t, "argv log", s.argv(t), "run -d --name xynolog-worker-local --memory 3G")
-	mustContain(t, "argv log", s.argv(t), "ghcr.io/xynolog/xynolog-worker:local")
-	mustNotContain(t, "argv log", s.argv(t), "pull ghcr.io/xynolog/xynolog-worker:local")
+	mustContain(t, "argv log", s.argv(t), "ghcr.io/xynoros/xynolog-worker:local")
+	mustNotContain(t, "argv log", s.argv(t), "pull ghcr.io/xynoros/xynolog-worker:local")
 	var doc api.WorkerConfig
 	if err := json.Unmarshal([]byte(sharedFile(t, s, "worker-local.json")), &doc); err != nil {
 		t.Fatal(err)
@@ -8912,7 +8912,7 @@ func TestStartPrefersRecordedRuntime(t *testing.T) {
 		t.Fatalf("exit %d\nstderr:\n%s", code, stderr)
 	}
 	mustContain(t, "stdout", stdout,
-		"docker pull ghcr.io/xynolog/xynolog-gateway:latest",
+		"docker pull ghcr.io/xynoros/xynolog-gateway:latest",
 		"docker run --log-opt max-size=10m --log-opt max-file=3 -d --name xynolog-example.github.io-test-kb-gateway")
 	// The main flow must plan against docker; `container` may appear only in
 	// the cross-runtime stray sweep, never as the launching runtime.
@@ -9988,7 +9988,7 @@ func TestStartServiceWorker(t *testing.T) {
 	mustContain(t, "argv", argv,
 		"stop -t 30 xynolog-worker-local",
 		"rm xynolog-worker-local",
-		"image pull ghcr.io/xynolog/xynolog-worker:"+imagesRelease,
+		"image pull ghcr.io/xynoros/xynolog-worker:"+imagesRelease,
 		"--env XYNOLOG_OIDC_CLIENT_KEY",
 		"--env OTEL_EXPORTER_OTLP_ENDPOINT=http://",
 		asThisSystemRuns("<state-home>/shared/worker-local.json:/etc/xynolog/worker.json:ro"),
@@ -10755,7 +10755,7 @@ func TestStartServiceDryRunWorker(t *testing.T) {
 	mustContain(t, "stdout", s.norm(stdout),
 		"xynoros start --service worker --dry-run",
 		"container stop -t 30 xynolog-worker-local",
-		"container image pull ghcr.io/xynolog/xynolog-worker:"+imagesRelease,
+		"container image pull ghcr.io/xynoros/xynolog-worker:"+imagesRelease,
 		"# write <data-home>/shared/workers.json: the workers, local serves example.github.io:test-kb",
 		asThisSystemPrints("--volume <state-home>/shared/worker-local.json:/etc/xynolog/worker.json:ro"),
 		"wait: http://<host-addr>:24100/health (30s)",
@@ -12824,7 +12824,7 @@ func TestAbout(t *testing.T) {
 		"Xynolog's command-line tool",
 		"local Xynolog stacks",
 		"https://github.com/xynoros/cli",
-		"ghcr.io/xynolog",
+		"ghcr.io/xynoros",
 		"Apache-2.0",
 		"container, docker",
 		"xynoros start --help",

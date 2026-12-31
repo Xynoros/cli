@@ -8,9 +8,8 @@ import (
 )
 
 // The launcher's health probe for one of Xynolog's own services is a MIRROR
-// of that service's image, which declares the same route twice — as the
-// HEALTHCHECK the container runtime runs, and as the SUPERVISE_PROBE its
-// entrypoint watches.
+// of that service's image, which declares the route as SUPERVISE_PROBE, for the
+// supervisor and for the HEALTHCHECK the container runtime runs.
 //
 // Nothing checked it. Eight images, eight probes, agreeing by hand — and the
 // suite could not have noticed them disagreeing, because the fake answered

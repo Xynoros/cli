@@ -174,7 +174,7 @@ metadata:
 spec:
   logLevel: info
   worker:
-    imgae: ghcr.io/xynolog/xynolog-worker:latest
+    imgae: ghcr.io/xynoros/xynolog-worker:latest
     resources: { limits: { memory: 2G } }
 `)
 	refusals, err := Check("WorkerPool", text)
@@ -203,7 +203,7 @@ metadata:
 spec:
   logLevel: info
   worker:
-    image: ghcr.io/xynolog/xynolog-worker:latest
+    image: ghcr.io/xynoros/xynolog-worker:latest
     resources: { limits: { memory: 2G } }
 `
 	index := documentOf(t, stackCase{

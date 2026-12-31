@@ -131,5 +131,5 @@ func (f *fake) said(image string) (fakeAttestation, error) {
 			return said, nil
 		}
 	}
-	return fakeAttestation{Identity: "https://github.com/xynolog/images/.github/workflows/publish-service-images.yml@refs/tags/v0.7.0"}, nil
+	return fakeAttestation{Identity: "https://github.com/Xynoros/images/.github/workflows/publish-service-images.yml@refs/tags/v0.7.0"}, nil
 }

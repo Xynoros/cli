@@ -91,8 +91,8 @@ func TestWorkloadStatusOmitsUnavailableReadings(t *testing.T) {
 // or not at all, and never of a service that runs in none.
 func TestServiceStatusSaysTheContainerItRunsIn(t *testing.T) {
 	started := time.Date(2026, 12, 22, 4, 45, 54, 0, time.UTC)
-	recorded := ServiceState{Container: "xynolog-kb-smelter", Image: "ghcr.io/xynolog/xynolog-smelter:26.12.1@sha256:ab", Memory: "8G", StartedAt: started}
-	said := &api.ServiceContainer{Name: "xynolog-kb-smelter", Image: "ghcr.io/xynolog/xynolog-smelter:26.12.1@sha256:ab", Memory: "8G", StartedAt: "2026-12-22T04:45:54Z"}
+	recorded := ServiceState{Container: "xynolog-kb-smelter", Image: "ghcr.io/xynoros/xynolog-smelter:26.12.1@sha256:ab", Memory: "8G", StartedAt: started}
+	said := &api.ServiceContainer{Name: "xynolog-kb-smelter", Image: "ghcr.io/xynoros/xynolog-smelter:26.12.1@sha256:ab", Memory: "8G", StartedAt: "2026-12-22T04:45:54Z"}
 	noMemory, replaced := recorded, recorded
 	noMemory.Memory = ""
 	replaced.forgetContainer()

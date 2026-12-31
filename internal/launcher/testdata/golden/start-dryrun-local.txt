@@ -2,15 +2,15 @@
 # execute, in order. Values known only at runtime appear as <placeholders>.
 # preflight, before any secret is read: refused unless container answers within 10s, and each image built on this machine is here
 container system status
-container image inspect ghcr.io/xynolog/xynolog-gateway:local
-container image inspect ghcr.io/xynolog/xynolog-archivist:local
-container image inspect ghcr.io/xynolog/xynolog-librarian:local
-container image inspect ghcr.io/xynolog/xynolog-dispatcher:local
-container image inspect ghcr.io/xynolog/xynolog-smelter:local
-container image inspect ghcr.io/xynolog/xynolog-weaver:local
-container image inspect ghcr.io/xynolog/xynolog-worker:local
+container image inspect ghcr.io/xynoros/xynolog-gateway:local
+container image inspect ghcr.io/xynoros/xynolog-archivist:local
+container image inspect ghcr.io/xynoros/xynolog-librarian:local
+container image inspect ghcr.io/xynoros/xynolog-dispatcher:local
+container image inspect ghcr.io/xynoros/xynolog-smelter:local
+container image inspect ghcr.io/xynoros/xynolog-weaver:local
+container image inspect ghcr.io/xynoros/xynolog-worker:local
 # probe: container run --rm busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e sh -c "ip route | awk '/default/{print $3}'" → <host-addr>
-# unverified: ghcr.io/xynolog/xynolog-gateway:local, ghcr.io/xynolog/xynolog-archivist:local, ghcr.io/xynolog/xynolog-librarian:local, ghcr.io/xynolog/xynolog-dispatcher:local, ghcr.io/xynolog/xynolog-smelter:local, ghcr.io/xynolog/xynolog-weaver:local, ghcr.io/xynolog/xynolog-worker:local — built on this machine (:local) and never pulled; for development only
+# unverified: ghcr.io/xynoros/xynolog-gateway:local, ghcr.io/xynoros/xynolog-archivist:local, ghcr.io/xynoros/xynolog-librarian:local, ghcr.io/xynoros/xynolog-dispatcher:local, ghcr.io/xynoros/xynolog-smelter:local, ghcr.io/xynoros/xynolog-weaver:local, ghcr.io/xynoros/xynolog-worker:local — built on this machine (:local) and never pulled; for development only
 # snapshot container logs into <state-root>/logs/<timestamp>/ before removal
 container stop xynolog-example.github.io-test-kb-weaver
 container rm xynolog-example.github.io-test-kb-weaver
@@ -111,7 +111,7 @@ container run -d --name xynolog-example.github.io-test-kb-nats --memory 512M -p 
 # wait: tcp <host-addr>:4222 (15s)
 # probe: container run --rm busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e nc -z -w 2 <host-addr> 4222
 # mount gateway state (no image stamps it: an image change clears nothing)
-container run -d --name xynolog-example.github.io-test-kb-gateway --publish 127.0.0.1:4000:4000 --publish <host-addr>:14000:4000 --memory 2G --volume <config-stage>/gateway.json:/etc/xynolog/gateway.json:ro -v <data-home>/roots/example.github.io-test-kb/gateway:/xynolog-state --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-gateway --env XYNOLOG_OIDC_CLIENT_SECRET --env JWT_SECRET --env XYNOLOG_SUPERVISE=1 ghcr.io/xynolog/xynolog-gateway:local
+container run -d --name xynolog-example.github.io-test-kb-gateway --publish 127.0.0.1:4000:4000 --publish <host-addr>:14000:4000 --memory 2G --volume <config-stage>/gateway.json:/etc/xynolog/gateway.json:ro -v <data-home>/roots/example.github.io-test-kb/gateway:/xynolog-state --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-gateway --env XYNOLOG_OIDC_CLIENT_SECRET --env JWT_SECRET --env XYNOLOG_SUPERVISE=1 ghcr.io/xynoros/xynolog-gateway:local
 # wait: http://localhost:4000/api/health (120s)
 # probe: container run --rm busybox:1.38.0@sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e sh -c "wget -q -O- http://<host-addr>:14000/api/health" (up to 20 tries)
 # graph state: <data-home>/roots/example.github.io-test-kb/neo4j (created if absent; reused across restarts)
@@ -141,23 +141,23 @@ container run -d --name xynolog-ollama --memory 24G -p <host-addr>:11434:11434 -
 # ensure inference, embedding models present at http://<host-addr>:11434 (pull each missing one): gemma4:26b, gemma4:e2b, nomic-embed-text
 # embedding: externally provided at localhost:11434 — verify reachability, launch nothing
 # state state: <data-home>/roots/example.github.io-test-kb/state (created if absent; reused across restarts)
-container run -d --name xynolog-example.github.io-test-kb-archivist --memory 2G --publish <host-addr>:24103:24103 --volume <kb-root>:/kb --volume <config-stage>/archivist.json:/etc/xynolog/archivist.json:ro -v <data-home>/roots/example.github.io-test-kb/state:/xynolog-state --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-archivist --env XYNOLOG_OIDC_CLIENT_SECRET --env XYNOLOG_SUPERVISE=1 ghcr.io/xynolog/xynolog-archivist:local
+container run -d --name xynolog-example.github.io-test-kb-archivist --memory 2G --publish <host-addr>:24103:24103 --volume <kb-root>:/kb --volume <config-stage>/archivist.json:/etc/xynolog/archivist.json:ro -v <data-home>/roots/example.github.io-test-kb/state:/xynolog-state --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-archivist --env XYNOLOG_OIDC_CLIENT_SECRET --env XYNOLOG_SUPERVISE=1 ghcr.io/xynoros/xynolog-archivist:local
 # wait: http://<host-addr>:24103/health (30s)
 # mount librarian state (no image stamps it: an image change clears nothing)
-container run -d --name xynolog-example.github.io-test-kb-librarian --memory 2G --publish <host-addr>:24104:24104 --volume <config-stage>/librarian.json:/etc/xynolog/librarian.json:ro -v <data-home>/roots/example.github.io-test-kb/librarian:/xynolog-state --env NEO4J_PASSWORD --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-librarian --env XYNOLOG_OIDC_CLIENT_SECRET --env QDRANT_TOKEN --env XYNOLOG_SUPERVISE=1 ghcr.io/xynolog/xynolog-librarian:local
+container run -d --name xynolog-example.github.io-test-kb-librarian --memory 2G --publish <host-addr>:24104:24104 --volume <config-stage>/librarian.json:/etc/xynolog/librarian.json:ro -v <data-home>/roots/example.github.io-test-kb/librarian:/xynolog-state --env NEO4J_PASSWORD --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-librarian --env XYNOLOG_OIDC_CLIENT_SECRET --env QDRANT_TOKEN --env XYNOLOG_SUPERVISE=1 ghcr.io/xynoros/xynolog-librarian:local
 # wait: http://<host-addr>:24104/health (30s)
-container run -d --name xynolog-example.github.io-test-kb-dispatcher --memory 2G --publish <host-addr>:24105:24105 --volume <config-stage>/dispatcher.json:/etc/xynolog/dispatcher.json:ro --env NATS_USER --env NATS_PASSWORD --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-dispatcher --env XYNOLOG_OIDC_CLIENT_SECRET --env XYNOLOG_SUPERVISE=1 ghcr.io/xynolog/xynolog-dispatcher:local
+container run -d --name xynolog-example.github.io-test-kb-dispatcher --memory 2G --publish <host-addr>:24105:24105 --volume <config-stage>/dispatcher.json:/etc/xynolog/dispatcher.json:ro --env NATS_USER --env NATS_PASSWORD --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-dispatcher --env XYNOLOG_OIDC_CLIENT_SECRET --env XYNOLOG_SUPERVISE=1 ghcr.io/xynoros/xynolog-dispatcher:local
 # wait: http://<host-addr>:24105/health (30s)
 # write <data-home>/shared/workers.json: the workers, local serves example.github.io:test-kb
-# worker local: keep xynolog-worker-local if its record says http://<host-addr>:24100/health under container with 2G, its worker-local.json is what this start writes, and it runs ghcr.io/xynolog/xynolog-worker:local; else stop/rm it, then run it
+# worker local: keep xynolog-worker-local if its record says http://<host-addr>:24100/health under container with 2G, its worker-local.json is what this start writes, and it runs ghcr.io/xynoros/xynolog-worker:local; else stop/rm it, then run it
 # else:
 container stop -t 30 xynolog-worker-local
 container rm xynolog-worker-local
 # require free ports: 24100
 # write <state-home>/shared/worker-local.json (the launcher's own; only as its container (re)starts)
-container run -d --name xynolog-worker-local --memory 2G --publish <host-addr>:24100:24100 --volume <state-home>/shared/worker-local.json:/etc/xynolog/worker.json:ro --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_KEY --env OTEL_SERVICE_NAME --env XYNOLOG_SUPERVISE=1 ghcr.io/xynolog/xynolog-worker:local
+container run -d --name xynolog-worker-local --memory 2G --publish <host-addr>:24100:24100 --volume <state-home>/shared/worker-local.json:/etc/xynolog/worker.json:ro --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_KEY --env OTEL_SERVICE_NAME --env XYNOLOG_SUPERVISE=1 ghcr.io/xynoros/xynolog-worker:local
 # wait: http://<host-addr>:24100/health (30s)
-container run -d --name xynolog-example.github.io-test-kb-smelter --memory 2G --publish <host-addr>:24101:24101 --volume <config-stage>/smelter.json:/etc/xynolog/smelter.json:ro --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-smelter --env XYNOLOG_OIDC_CLIENT_SECRET --env QDRANT_TOKEN --env XYNOLOG_SUPERVISE=1 ghcr.io/xynolog/xynolog-smelter:local
+container run -d --name xynolog-example.github.io-test-kb-smelter --memory 2G --publish <host-addr>:24101:24101 --volume <config-stage>/smelter.json:/etc/xynolog/smelter.json:ro --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-smelter --env XYNOLOG_OIDC_CLIENT_SECRET --env QDRANT_TOKEN --env XYNOLOG_SUPERVISE=1 ghcr.io/xynoros/xynolog-smelter:local
 # wait: http://<host-addr>:24101/health (30s)
-container run -d --name xynolog-example.github.io-test-kb-weaver --memory 2G --publish <host-addr>:24102:24102 --volume <config-stage>/weaver.json:/etc/xynolog/weaver.json:ro --env NEO4J_PASSWORD --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-weaver --env XYNOLOG_OIDC_CLIENT_SECRET --env XYNOLOG_SUPERVISE=1 ghcr.io/xynolog/xynolog-weaver:local
+container run -d --name xynolog-example.github.io-test-kb-weaver --memory 2G --publish <host-addr>:24102:24102 --volume <config-stage>/weaver.json:/etc/xynolog/weaver.json:ro --env NEO4J_PASSWORD --env OTEL_EXPORTER_OTLP_ENDPOINT=http://<host-addr>:4318 --env XYNOLOG_OIDC_CLIENT_ID=xynolog-weaver --env XYNOLOG_OIDC_CLIENT_SECRET --env XYNOLOG_SUPERVISE=1 ghcr.io/xynoros/xynolog-weaver:local
 # wait: http://<host-addr>:24102/health (30s)

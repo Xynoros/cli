@@ -58,7 +58,7 @@ func ProtocolSpecs() (string, error) {
 	return specs, nil
 }
 
-// Images is xynolog/images, checked out at the commit upstream.lock.json locks:
+// Images is Xynoros/images, checked out at the commit upstream.lock.json locks:
 // scripts/checkout-images.sh puts it at the repository's .local/images, as make
 // test and CI do. Its Dockerfiles, scripts and workflows are the images the
 // launcher runs, so the tests hold the launcher to them there. The error says
@@ -70,13 +70,13 @@ func Images() (string, error) {
 	}
 	images := filepath.Join(dir, "images")
 	if _, err := os.Stat(images); err != nil {
-		return "", fmt.Errorf("xynolog/images is not checked out at %s: make test checks out the commit upstream.lock.json locks (scripts/checkout-images.sh): %w", images, err)
+		return "", fmt.Errorf("Xynoros/images is not checked out at %s: make test checks out the commit upstream.lock.json locks (scripts/checkout-images.sh): %w", images, err)
 	}
 	return images, nil
 }
 
 // ImagesFile is the path of path under Images. A test that reads an image's
-// files fails when xynolog/images is not checked out.
+// files fails when Xynoros/images is not checked out.
 func ImagesFile(t testing.TB, path ...string) string {
 	t.Helper()
 	images, err := Images()

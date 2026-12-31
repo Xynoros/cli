@@ -678,7 +678,7 @@ xynoros stop
   and before it reads a secret, a start asks its runtime whether it runs, and
   refuses, naming how to start it (`xynoros runtime start`), when it does
   not; and it refuses an image tagged `:local` that is not on this machine,
-  naming the `make` target in xynolog/images that builds it, as nothing
+  naming the `make` target in Xynoros/images that builds it, as nothing
   pulls one. `xynoros run` and a `clean` that runs the issuer ask the same.
 - `start` records what it believes the stack IS — the runtime, and each
   service's container name, runtime-reported ID, and image — in `stack.json`
@@ -703,8 +703,8 @@ xynoros stop
 - **The images are the documents'**: each service runs the `image` its
   document names, and the launcher writes Xynolog's images at the images
   release this CLI was released with (`upstream.lock.json`):
-  `xynoros init` names `ghcr.io/xynolog/xynolog-gateway:26.12.1` when that
-  release is 26.12.1, and the worker, which no KB owns, runs the image its
+  `xynoros init` names `ghcr.io/xynoros/xynolog-gateway:26.12.3` when that
+  release is 26.12.3, and the worker, which no KB owns, runs the image its
   own document names, written the same way. An image tagged `:local`, built
   on this machine by the images repository's `make build`, is never pulled; a
   KB runs one by naming it, and a development build of the CLI, whose lock

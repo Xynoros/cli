@@ -32,7 +32,7 @@ func TestContainerCurrentKnowsTheImageInEveryRuntimesForm(t *testing.T) {
 		{name: "a Hub library image, pinned", running: "postgres:15.18-alpine" + pinned, desired: "postgres:15.18-alpine" + pinned, current: true},
 		{name: "a Hub image, pinned", running: "prom/prometheus:v3.9.1" + pinned, desired: "prom/prometheus:v3.9.1" + pinned, current: true},
 		{name: "another registry's image, pinned", running: "quay.io/keycloak/keycloak:26.7.4" + pinned, desired: "quay.io/keycloak/keycloak:26.7.4" + pinned, current: true},
-		{name: "another tag of the pinned digest", running: "ghcr.io/xynolog/xynolog-worker:26.12.1" + pinned, desired: "ghcr.io/xynolog/xynolog-worker:latest" + pinned, current: true},
+		{name: "another tag of the pinned digest", running: "ghcr.io/xynoros/xynolog-worker:26.12.1" + pinned, desired: "ghcr.io/xynoros/xynolog-worker:latest" + pinned, current: true},
 		{name: "another digest under the same tag", running: "postgres:15.18-alpine" + other, desired: "postgres:15.18-alpine" + pinned},
 		{name: "a tag, where a digest is wanted", running: "postgres:15.18-alpine", desired: "postgres:15.18-alpine" + pinned},
 		{name: "a Hub image by its tag", running: "qdrant/qdrant:v1.19.1", desired: "qdrant/qdrant:v1.19.1", current: true},
@@ -41,7 +41,7 @@ func TestContainerCurrentKnowsTheImageInEveryRuntimesForm(t *testing.T) {
 		{name: "another tag", running: "qdrant/qdrant:v1.19.0", desired: "qdrant/qdrant:v1.19.1"},
 		{name: "another image of the same tag", running: "example/qdrant:v1.19.1", desired: "qdrant/qdrant:v1.19.1"},
 		{name: "another registry's image of the same name", running: "ghcr.io/qdrant/qdrant:v1.19.1", desired: "qdrant/qdrant:v1.19.1"},
-		{name: "a tag that has moved", running: "ghcr.io/xynolog/xynolog-worker:local", desired: "ghcr.io/xynolog/xynolog-worker:local", marker: "images-moved"},
+		{name: "a tag that has moved", running: "ghcr.io/xynoros/xynolog-worker:local", desired: "ghcr.io/xynoros/xynolog-worker:local", marker: "images-moved"},
 		{name: "a tag the runtime no longer has", running: "qdrant/qdrant:v1.19.1", desired: "qdrant/qdrant:v1.19.1", marker: "images-missing", current: true},
 		{name: "an image the runtime does not state", desired: "postgres:15.18-alpine" + pinned},
 	} {

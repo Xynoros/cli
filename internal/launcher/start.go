@@ -15,7 +15,7 @@ import (
 	"github.com/xynoros/cli/internal/launcher/stack"
 )
 
-const imageRegistry = "ghcr.io/xynolog"
+const imageRegistry = "ghcr.io/xynoros"
 
 // configFreeService: services that read no KB config — a start of them
 // alone needs neither a config nor a root.
@@ -974,12 +974,12 @@ func withoutCapabilities(rt string) []string {
 	return nil
 }
 
-// superviseEnv is the per-run supervision opt-in: boot.sh wraps the image
-// CMD in the shared supervisor only when this is set. Local placement is the
-// one place with no orchestrator restart policy, so every service builder
-// passes it; user manifests never do — their platform restarts. Defined once
-// because each builder spelling the same pair is one more chance to update
-// all but one of them.
+// superviseEnv is the per-run supervision opt-in: the supervisor every image
+// starts with becomes the service itself unless this is set. Local placement
+// is the one place with no orchestrator restart policy, so every service
+// builder passes it; user manifests never do — their platform restarts.
+// Defined once because each builder spelling the same pair is one more chance
+// to update all but one of them.
 func superviseEnv() []string {
 	return []string{"--env", "XYNOLOG_SUPERVISE=1"}
 }

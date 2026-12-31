@@ -124,7 +124,7 @@ metadata:
 spec:
   logLevel: info
   worker:
-    image: ghcr.io/xynolog/xynolog-worker:latest
+    image: ghcr.io/xynoros/xynolog-worker:latest
     resources:
       limits: { memory: 2GB }
 `

@@ -155,11 +155,11 @@ func bundleOf(t *testing.T, a *authority, identity, subject string) []byte {
 // path.
 func serve(t *testing.T, p publication, tamper func(path string, body []byte) []byte) (*httptest.Server, string) {
 	t.Helper()
-	repo := "/v2/xynolog/xynolog-gateway"
+	repo := "/v2/xynoros/xynolog-gateway"
 	var srv *httptest.Server
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/token" {
-			if r.URL.Query().Get("scope") != "repository:xynolog/xynolog-gateway:pull" {
+			if r.URL.Query().Get("scope") != "repository:xynoros/xynolog-gateway:pull" {
 				http.Error(w, "wrong scope", http.StatusBadRequest)
 				return
 			}
@@ -186,7 +186,7 @@ func serve(t *testing.T, p publication, tamper func(path string, body []byte) []
 		w.Write(body)
 	}))
 	t.Cleanup(srv.Close)
-	return srv, strings.TrimPrefix(srv.URL, "http://") + "/xynolog/xynolog-gateway:latest"
+	return srv, strings.TrimPrefix(srv.URL, "http://") + "/xynoros/xynolog-gateway:latest"
 }
 
 // rooted: the registry, checked against the authority that signed what it
@@ -255,7 +255,7 @@ func TestAnImageWithNoAttestationsTagHasNone(t *testing.T) {
 func TestADigestInTheImageIsTheDigest(t *testing.T) {
 	r := registry{client: &http.Client{Transport: noNetwork{}}}
 	pinned := "sha256:" + strings.Repeat("2b", 32)
-	digest, err := r.digest("ghcr.io/xynolog/xynolog-gateway:latest@" + pinned)
+	digest, err := r.digest("ghcr.io/xynoros/xynolog-gateway:latest@" + pinned)
 	if err != nil || digest != pinned {
 		t.Fatalf("got %q, %v: an image pinned by its digest needs no registry to name it", digest, err)
 	}
@@ -269,7 +269,7 @@ func (noNetwork) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func TestAReferenceNamesItsRegistry(t *testing.T) {
 	for _, c := range []struct{ image, base, tag, digest string }{
-		{"ghcr.io/xynolog/xynolog-gateway:latest", "https://ghcr.io/v2/xynolog/xynolog-gateway", "latest", ""},
+		{"ghcr.io/xynoros/xynolog-gateway:latest", "https://ghcr.io/v2/xynoros/xynolog-gateway", "latest", ""},
 		{"busybox:1.38.0", "https://registry-1.docker.io/v2/library/busybox", "1.38.0", ""},
 		{"qdrant/qdrant:v1.19.1", "https://registry-1.docker.io/v2/qdrant/qdrant", "v1.19.1", ""},
 		{"docker.io/library/busybox:1.38.0", "https://registry-1.docker.io/v2/library/busybox", "1.38.0", ""},
@@ -285,7 +285,7 @@ func TestAReferenceNamesItsRegistry(t *testing.T) {
 		}
 	}
 	r := registry{client: &http.Client{Transport: noNetwork{}}}
-	if digest, err := r.digest("ghcr.io/xynolog/xynolog-gateway"); err == nil || !strings.Contains(err.Error(), "names no tag and no digest") {
+	if digest, err := r.digest("ghcr.io/xynoros/xynolog-gateway"); err == nil || !strings.Contains(err.Error(), "names no tag and no digest") {
 		t.Errorf("an image with neither tag nor digest: got %q, %v; want it refused", digest, err)
 	}
 }
