@@ -139,10 +139,10 @@ func attestedImages(t *testing.T) map[string][]string {
 	return attested
 }
 
-// THE GATE ON THE SIGNER THE LAUNCHER TRUSTS: the launcher runs an image of
-// from Xynoros only when the workflow xynorosRelease names signed its build
+// THE GATE ON THE SIGNER THE LAUNCHER TRUSTS: the launcher runs an Xynoros
+// service image only when the workflow xynorosRelease names signed its build
 // provenance, and a compiled launcher cannot read the workflows to ask. So
-// they are asked here: each of Xynoros service images is attested by exactly one
+// they are asked here: each image is attested by exactly one
 // workflow, the one the launcher names. A publish workflow renamed, an image
 // moved to another workflow, or a second workflow attesting it fails here,
 // not as a launcher that refuses the release's images.
