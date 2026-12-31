@@ -142,7 +142,7 @@ func attestedImages(t *testing.T) map[string][]string {
 // THE GATE ON THE SIGNER THE LAUNCHER TRUSTS: the launcher runs an image of
 // Xynolog's only when the workflow xynologRelease names signed its build
 // provenance, and a compiled launcher cannot read the workflows to ask. So
-// they are asked here: each of Xynolog's images is attested by exactly one
+// they are asked here: each of Xynoros service images is attested by exactly one
 // workflow, the one the launcher names. A publish workflow renamed, an image
 // moved to another workflow, or a second workflow attesting it fails here,
 // not as a launcher that refuses the release's images.
@@ -161,6 +161,6 @@ func TestEachImageIsAttestedByTheWorkflowTheLauncherTrusts(t *testing.T) {
 		}
 	}
 	if images == 0 {
-		t.Fatal("the table names none of Xynolog's images: the census read nothing")
+		t.Fatal("the table names none of Xynoros service images: the census read nothing")
 	}
 }
