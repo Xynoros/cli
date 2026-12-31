@@ -1412,7 +1412,7 @@ func (x *planExec) stageOne(svc string, _ flowCtx, _ string) (string, bool) {
 func (x *planExec) initStack(kbRoot, string, string, string) {}
 
 func (x *planExec) verifyImage(img string) (string, bool) {
-	x.c("verify %s: its build provenance, signed by %s at a release tag (refs/tags/v…); then pull and run it by its digest", img, xynologRelease.Workflow)
+	x.c("verify %s: its build provenance, signed by %s at a release tag (refs/tags/v…); then pull and run it by its digest", img, xynorosRelease.Workflow)
 	return pinnedImage(img, "sha256:<verified>"), true
 }
 

@@ -28,7 +28,7 @@ func verifiedImage(u *UI, img string) (string, bool) {
 	digest, err := imageVerifier().Verify(img, xynorosRelease)
 	if err != nil {
 		u.Fail("%s does not run: %v", img, err)
-		fmt.Fprintf(os.Stderr, "  An image of Xynolog's runs only when Xynoros published it: %s, run at a release tag (refs/tags/v…).\n", xynorosRelease.Workflow)
+		fmt.Fprintf(os.Stderr, "  An image used by Xynolog runs only when Xynoros published it: %s, run at a release tag (refs/tags/v…).\n", xynorosRelease.Workflow)
 		fmt.Fprintln(os.Stderr, "  Name a released image in the document, or build it on this machine as :local, which runs unverified.")
 		return "", false
 	}
