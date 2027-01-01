@@ -217,7 +217,7 @@ jobs:
         run: go test -timeout ${{ matrix.budget }} ./...
       - name: Upload Go coverage to Codecov
         if: matrix.os == 'ubuntu-latest'
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage.out
