@@ -207,7 +207,7 @@ spec:
     resources: { limits: { memory: 2G } }
 `
 	index := documentOf(t, stackCase{
-		Base: "internal/launcher/testdata/kb/" + servicetables.ArchivistLayout.Stack.KnowledgeIndex,
+		Base: "internal/launcher/testdata/kb/" + servicetables.ArchivistLayout.Files.KnowledgeIndex.Path,
 		Patch: map[string]any{"spec": map[string]any{"vectors": map[string]any{
 			"image":     nil,
 			"resources": nil,
@@ -242,7 +242,7 @@ spec:
 func TestARefusalDoesNotRepeatTheValueRefused(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "index.yaml")
 	document := documentOf(t, stackCase{
-		Base: "internal/launcher/testdata/kb/" + servicetables.ArchivistLayout.Stack.KnowledgeIndex,
+		Base: "internal/launcher/testdata/kb/" + servicetables.ArchivistLayout.Files.KnowledgeIndex.Path,
 		Patch: map[string]any{"spec": map[string]any{"graph": map[string]any{
 			"image":     nil,
 			"resources": nil,
@@ -273,14 +273,14 @@ func TestARefusalDoesNotRepeatTheValueRefused(t *testing.T) {
 func TestTheFixtureDocumentsReadIntoTheirTypes(t *testing.T) {
 	committed := func(path string) string { return fixturePath("internal/launcher/testdata/kb/" + path) }
 
-	kb, err := Read[api.StackKnowledgeBase](committed(servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase")
+	kb, err := Read[api.StackKnowledgeBase](committed(servicetables.ArchivistLayout.Files.KnowledgeBase.Path), "KnowledgeBase")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if kb.Spec.Gateway.Port != 4000 || kb.Spec.Issuer.Shared == nil || kb.Spec.Issuer.Shared.AccessTokenLifespan != 300 || kb.Spec.Messaging.Image == nil {
 		t.Errorf("the KnowledgeBase did not read into its type: %+v", kb.Spec)
 	}
-	index, err := Read[api.KnowledgeIndex](committed(servicetables.ArchivistLayout.Stack.KnowledgeIndex), "KnowledgeIndex")
+	index, err := Read[api.KnowledgeIndex](committed(servicetables.ArchivistLayout.Files.KnowledgeIndex.Path), "KnowledgeIndex")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestTheFixtureDocumentsReadIntoTheirTypes(t *testing.T) {
 	if issuer.Spec.Port != 8080 || issuer.Spec.Database.Image == nil || issuer.Spec.Database.Port == nil || *issuer.Spec.Database.Port != 5432 {
 		t.Errorf("the Issuer did not read into its type: %+v", issuer.Spec)
 	}
-	inference, err := Read[api.Inference](committed(servicetexts.ArchivistLayoutStackInference("anthropic")), "Inference")
+	inference, err := Read[api.Inference](committed(servicetexts.ArchivistLayoutFilesInferencePath("anthropic")), "Inference")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,7 @@ func TestTheFixtureDocumentsReadIntoTheirTypes(t *testing.T) {
 	if !named || anthropic.ApiKey == nil || anthropic.ApiKey.FromEnv != "ANTHROPIC_API_KEY" || inference.Spec.Engines.Jobs.Yield == nil {
 		t.Errorf("the Inference did not read into its type: %+v", inference.Spec)
 	}
-	project, err := Read[api.ProjectConfig](committed(servicetables.ArchivistLayout.ProjectFile), "ProjectConfig")
+	project, err := Read[api.ProjectConfig](committed(servicetables.ArchivistLayout.Files.ProjectFile.Path), "ProjectConfig")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +310,7 @@ func TestTheFixtureDocumentsReadIntoTheirTypes(t *testing.T) {
 		t.Errorf("the project file did not read into its type: %+v", project)
 	}
 
-	_, err = Read[api.WorkerPool](committed(servicetables.ArchivistLayout.Stack.KnowledgeIndex), "WorkerPool")
+	_, err = Read[api.WorkerPool](committed(servicetables.ArchivistLayout.Files.KnowledgeIndex.Path), "WorkerPool")
 	var refused *Refused
 	if !errors.As(err, &refused) || refused.Kind != "WorkerPool" || len(refused.Refusals) == 0 {
 		t.Fatalf("a KnowledgeIndex read as a WorkerPool must be refused, and was: %v", err)

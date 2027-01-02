@@ -22,7 +22,7 @@ func TestABrokenProjectFileIsRefusedAtItsLine(t *testing.T) {
 		t.Fatal(err)
 	}
 	yamlFile := "project:\n  name: kb\ngit:\n  sync: true\nsite:\n  domian: example.org:kb\n  siteName: KB\n"
-	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.ProjectFile), []byte(yamlFile), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.Files.ProjectFile.Path), []byte(yamlFile), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	_, _, err := resolveRootArg(root)
@@ -60,10 +60,10 @@ func TestAProjectFileThatIsNotYAMLIsRefused(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(root, servicetables.ArchivistLayout.Folder), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.ProjectFile), []byte("project: [\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.Files.ProjectFile.Path), []byte("project: [\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := resolveRootArg(root); !projectFileRefused(err) || !strings.Contains(err.Error(), filepath.FromSlash(servicetables.ArchivistLayout.ProjectFile)) {
+	if _, _, err := resolveRootArg(root); !projectFileRefused(err) || !strings.Contains(err.Error(), filepath.FromSlash(servicetables.ArchivistLayout.Files.ProjectFile.Path)) {
 		t.Errorf("a config.yaml that is not YAML must be refused as a root, naming it, and resolving it said %v", err)
 	}
 }

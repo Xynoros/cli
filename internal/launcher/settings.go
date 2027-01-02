@@ -141,7 +141,7 @@ Settings:
                                    issuer too, over plain HTTP. Apple
                                    container only.
   config          knowledge base   Which Inference document a start runs:
-                                   ` + servicetexts.ArchivistLayoutStackInference("<name>") + `
+                                   ` + servicetexts.ArchivistLayoutFilesInferencePath("<name>") + `
   secret-store    knowledge base   Where the values the launcher generates for
                                    the knowledge base are kept: op://<vault>,
                                    one 1Password item per knowledge base, or
@@ -461,7 +461,7 @@ func unsetRuntime(u *UI, kb kbRoot) bool { return recorded(u, setRuntimePref("")
 // loadRootStack loads kb's documents with its Inference document named
 // name, refusing as a start would.
 func loadRootStack(u *UI, kb kbRoot, name string) (*stack.Stack, bool) {
-	document := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(name))
+	document := filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath(name))
 	if _, err := os.Stat(filepath.Join(kb.dir, document)); err != nil {
 		u.Fail("Config not found: %s", document)
 		return nil, false

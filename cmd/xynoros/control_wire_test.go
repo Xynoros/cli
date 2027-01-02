@@ -544,7 +544,7 @@ func TestTheStatusSaysWhichContainerEachServiceRunsIn(t *testing.T) {
 	s := newScenario(t, "container")
 	// A ceiling of the document's own, which is not the launcher's default.
 	const smelter = "    image: ghcr.io/xynoros/xynolog-smelter:latest\n    resources: { limits: { memory: "
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeIndex, smelter+"2G", smelter+"8G")
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path, smelter+"2G", smelter+"8G")
 	began := time.Now().Add(-time.Second)
 	start := func(label string) (stdout string) {
 		t.Helper()

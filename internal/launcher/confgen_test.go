@@ -69,7 +69,7 @@ func TestGeneratedRefinementExampleNamesAJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := string(files[servicetexts.ArchivistLayoutStackInference("anthropic")])
+	text := string(files[servicetexts.ArchivistLayoutFilesInferencePath("anthropic")])
 	inference, err := stack.Parse[api.Inference]("anthropic.yaml", "Inference", []byte(text))
 	if err != nil {
 		t.Fatalf("the example breaks the document: %v", err)
@@ -131,7 +131,7 @@ func TestInitRecordsTheConfigItWroteAsTheRootsPreference(t *testing.T) {
 	if pref == "" {
 		t.Fatal("init recorded no config preference, so `xynoros start` falls through to its hardcoded default — which no born KB has a document for")
 	}
-	if _, err := os.Stat(filepath.Join(root, servicetexts.ArchivistLayoutStackInference(pref))); err != nil {
+	if _, err := os.Stat(filepath.Join(root, servicetexts.ArchivistLayoutFilesInferencePath(pref))); err != nil {
 		t.Errorf("init recorded %q as this root's config, but wrote no such Inference document: %v", pref, err)
 	}
 }

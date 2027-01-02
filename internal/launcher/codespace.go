@@ -1074,7 +1074,7 @@ func reconcileDid(u *UI, st *StackState, force bool) {
 		fmt.Fprintf(os.Stderr, "    recorded: %s\n", st.KBDid)
 		fmt.Fprintf(os.Stderr, "    running:  %s\n", remote)
 		fmt.Fprintln(os.Stderr, "    The codespace is running a different KB than when the record was made")
-		fmt.Fprintf(os.Stderr, "    (a re-created codespace, or an edited %s). Nothing was\n", servicetables.ArchivistLayout.ProjectFile)
+		fmt.Fprintf(os.Stderr, "    (a re-created codespace, or an edited %s). Nothing was\n", servicetables.ArchivistLayout.Files.ProjectFile.Path)
 		fmt.Fprintln(os.Stderr, "    changed here — delete that codespace and its record with: xynoros stop --repo "+st.Codespace.Repo+" --delete")
 	}
 }
@@ -1084,7 +1084,7 @@ func reconcileDid(u *UI, st *StackState, force bool) {
 // the workspace, so a relative path silently fails with "No such file or
 // directory". The glob expands remotely and does not depend on the workspace
 // directory's name.
-var codespaceProjectFile = "/workspaces/*/" + servicetables.ArchivistLayout.ProjectFile
+var codespaceProjectFile = "/workspaces/*/" + servicetables.ArchivistLayout.Files.ProjectFile.Path
 
 // fetchRemoteDid reads the codespace's committed identity card.
 func fetchRemoteDid(u *UI, name string) (api.KbDid, bool) {

@@ -76,7 +76,7 @@ func definedWorkers(root string, st *stack.Stack, pool workerPoolDocument) ([]wo
 		if name == started || checkWorkerName(name) != nil {
 			continue
 		}
-		file := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(name))
+		file := filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath(name))
 		sets[name] = file
 		doc, err := stack.LoadInference(root, name)
 		jobs := jobEngines(doc.Spec.Engines.Jobs)

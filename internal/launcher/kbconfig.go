@@ -103,7 +103,7 @@ func (k *kbIdentity) name(root string) string {
 func (r kbRoot) served() (api.KbIdentity, error) {
 	domain := r.ident.domain()
 	if domain == "" {
-		return api.KbIdentity{}, fmt.Errorf("the knowledge base declares no site.domain in its %s: its services have no identity to run under", servicetables.ArchivistLayout.ProjectFile)
+		return api.KbIdentity{}, fmt.Errorf("the knowledge base declares no site.domain in its %s: its services have no identity to run under", servicetables.ArchivistLayout.Files.ProjectFile.Path)
 	}
 	return api.KbIdentity{Name: r.ident.name(r.dir), Domain: domain}, nil
 }
@@ -113,7 +113,7 @@ func (r kbRoot) served() (api.KbIdentity, error) {
 // It is the one reader of the file: a command reads it once, when it resolves
 // its root, and carries what it read.
 func readKBIdentity(root string) (*kbIdentity, error) {
-	path := filepath.Join(root, servicetables.ArchivistLayout.ProjectFile)
+	path := filepath.Join(root, servicetables.ArchivistLayout.Files.ProjectFile.Path)
 	text, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil

@@ -230,11 +230,11 @@ func TestInitWritesAGatewayPortNoKnownRootCommits(t *testing.T) {
 	harness.Home(t)
 	committing := func(port string) string {
 		root := t.TempDir()
-		path := filepath.Join(root, servicetables.ArchivistLayout.Stack.KnowledgeBase)
+		path := filepath.Join(root, servicetables.ArchivistLayout.Files.KnowledgeBase.Path)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		b, err := os.ReadFile(filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Stack.KnowledgeBase))
+		b, err := os.ReadFile(filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Files.KnowledgeBase.Path))
 		if err != nil {
 			t.Fatal(err)
 		}

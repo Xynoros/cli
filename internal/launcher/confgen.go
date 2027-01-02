@@ -119,9 +119,9 @@ func generateStack(p genParams, name string) (map[string][]byte, error) {
 	everyJob(&inference.Spec.Engines.Jobs, engine)
 
 	files := map[string]any{
-		servicetables.ArchivistLayout.Stack.KnowledgeBase:  kb,
-		servicetables.ArchivistLayout.Stack.KnowledgeIndex: index,
-		servicetexts.ArchivistLayoutStackInference(name):   inference,
+		servicetables.ArchivistLayout.Files.KnowledgeBase.Path:  kb,
+		servicetables.ArchivistLayout.Files.KnowledgeIndex.Path: index,
+		servicetexts.ArchivistLayoutFilesInferencePath(name):    inference,
 	}
 	out := map[string][]byte{}
 	for path, document := range files {
@@ -132,7 +132,7 @@ func generateStack(p genParams, name string) (map[string][]byte, error) {
 		out[path] = text
 	}
 	if p.ModelLight != "" {
-		at := servicetexts.ArchivistLayoutStackInference(name)
+		at := servicetexts.ArchivistLayoutFilesInferencePath(name)
 		out[at] = append(out[at], []byte(fmt.Sprintf(
 			"# Per-job refinement is yours to make. For example, a lighter model\n"+
 				"# for the high-volume annotation jobs: under spec.engines.jobs.mark,\n"+
@@ -181,7 +181,7 @@ func writeVettedStack(u *UI, root string, files map[string][]byte) bool {
 	}
 	names := stack.InferenceNames(vet)
 	if len(names) == 0 {
-		u.Fail("The documents hold no Inference document (%s): a start has no models to run with.", filepath.FromSlash(servicetexts.ArchivistLayoutStackInference("<name>")))
+		u.Fail("The documents hold no Inference document (%s): a start has no models to run with.", filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath("<name>")))
 		return false
 	}
 	for _, name := range names {
@@ -214,24 +214,24 @@ func writeVettedStack(u *UI, root string, files map[string][]byte) bool {
 		paths = append(paths, belowStack(path))
 	}
 	sort.Strings(paths)
-	u.Ok("%s/ written: %s %s", servicetables.ArchivistLayout.Stack.Directory, strings.Join(paths, ", "), u.Dim("(vetted by the plan deriver)"))
+	u.Ok("%s/ written: %s %s", servicetables.ArchivistLayout.StackDirectory, strings.Join(paths, ", "), u.Dim("(vetted by the plan deriver)"))
 	return true
 }
 
 // belowStack: document, a path below the root, as one below the stack's
 // directory.
 func belowStack(document string) string {
-	return filepath.FromSlash(strings.TrimPrefix(document, servicetables.ArchivistLayout.Stack.Directory+"/"))
+	return filepath.FromSlash(strings.TrimPrefix(document, servicetables.ArchivistLayout.StackDirectory+"/"))
 }
 
 // writeStackFiles writes each document by its path below root. A path that
 // would leave the stack's directory is refused.
 func writeStackFiles(root string, files map[string][]byte) error {
-	dir := filepath.Join(root, servicetables.ArchivistLayout.Stack.Directory)
+	dir := filepath.Join(root, servicetables.ArchivistLayout.StackDirectory)
 	for path, text := range files {
 		target := filepath.Join(root, path)
 		if rel, err := filepath.Rel(dir, target); err != nil || strings.HasPrefix(rel, "..") {
-			return fmt.Errorf("%q is not a path below %s", path, servicetables.ArchivistLayout.Stack.Directory)
+			return fmt.Errorf("%q is not a path below %s", path, servicetables.ArchivistLayout.StackDirectory)
 		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return err

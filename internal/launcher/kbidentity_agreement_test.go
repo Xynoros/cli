@@ -55,7 +55,7 @@ func TestKBIdentityAgreesWithTheSharedTable(t *testing.T) {
 				t.Fatal(err)
 			}
 			if c.Config != nil {
-				if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.ProjectFile), []byte(*c.Config), 0o644); err != nil {
+				if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.Files.ProjectFile.Path), []byte(*c.Config), 0o644); err != nil {
 					t.Fatal(err)
 				}
 			}

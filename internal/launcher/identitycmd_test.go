@@ -352,7 +352,7 @@ func replaceIn(t *testing.T, path, old, new string) {
 func TestIdentityGrantAndRevokeSayWhatToDoAtAnIssuerTheLauncherDoesNotRun(t *testing.T) {
 	admin := newStubAdmin(t, fixtureKB(t).key(), nil)
 	root := fixtureCopy(t, syncFixture(t, admin), func(root string) {
-		replaceIn(t, filepath.Join(root, servicetables.ArchivistLayout.Stack.KnowledgeBase), "    shared:\n      accessTokenLifespan: 300\n",
+		replaceIn(t, filepath.Join(root, servicetables.ArchivistLayout.Files.KnowledgeBase.Path), "    shared:\n      accessTokenLifespan: 300\n",
 			"    external: { type: keycloak, url: https://login.example.com/realms/kb }\n")
 	})
 	for _, c := range []struct {

@@ -28,7 +28,7 @@ func TestTheStagingDirIsReachableOnlyByItsOwner(t *testing.T) {
 // site.siteName.
 func TestTheProjectFileNamesTheSite(t *testing.T) {
 	committed := "project:\n  name: Example Knowledge Base\n  version: 0.1.0\ngit:\n  sync: true\nsite:\n  domain: example.org:kb\n  siteName: The Example Site\n"
-	id, err := yamlKBIdentity(servicetables.ArchivistLayout.ProjectFile, []byte(committed))
+	id, err := yamlKBIdentity(servicetables.ArchivistLayout.Files.ProjectFile.Path, []byte(committed))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -399,7 +399,7 @@ func otherKnowledgeBases(root string) iter.Seq2[rootEntry, api.StackKnowledgeBas
 			if e.Path == root {
 				continue
 			}
-			kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(e.Path, servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase")
+			kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(e.Path, servicetables.ArchivistLayout.Files.KnowledgeBase.Path), "KnowledgeBase")
 			if err != nil {
 				continue
 			}

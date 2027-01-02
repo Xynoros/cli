@@ -47,7 +47,7 @@ func TestEveryDocumentThatNamesItsKBNamesTheGatewaysKB(t *testing.T) {
 	if !naming["gateway"] {
 		t.Fatal("the gateway's schema has no kb: this census compares every document with the gateway's")
 	}
-	committed, err := os.ReadFile(filepath.Join(fixtureRoot, servicetables.ArchivistLayout.ProjectFile))
+	committed, err := os.ReadFile(filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Files.ProjectFile.Path))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestEveryDocumentThatNamesItsKBNamesTheGatewaysKB(t *testing.T) {
 		// A domain may hold escapes, which every document carries as they are.
 		"example.github.io%3A8443:a%2Cb%3Dc",
 	} {
-		ident, err := yamlKBIdentity(servicetables.ArchivistLayout.ProjectFile, []byte(strings.Replace(string(committed), fixtureDomain, domain, 1)))
+		ident, err := yamlKBIdentity(servicetables.ArchivistLayout.Files.ProjectFile.Path, []byte(strings.Replace(string(committed), fixtureDomain, domain, 1)))
 		if err != nil {
 			t.Fatal(err)
 		}

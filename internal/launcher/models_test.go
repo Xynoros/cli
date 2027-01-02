@@ -120,12 +120,12 @@ func TestWriteVettedStackRefusesUnstartable(t *testing.T) {
 	}
 	// A knowledge base with no KnowledgeIndex.
 	bad := generated()
-	delete(bad, servicetables.ArchivistLayout.Stack.KnowledgeIndex)
+	delete(bad, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path)
 	if writeVettedStack(u, root, bad) {
-		t.Fatalf("documents with no %s passed the vet", servicetables.ArchivistLayout.Stack.KnowledgeIndex)
+		t.Fatalf("documents with no %s passed the vet", servicetables.ArchivistLayout.Files.KnowledgeIndex.Path)
 	}
-	if _, err := os.Stat(filepath.Join(root, servicetables.ArchivistLayout.Stack.Directory)); !os.IsNotExist(err) {
-		t.Errorf("the refusal left %s behind: %v", servicetables.ArchivistLayout.Stack.Directory, err)
+	if _, err := os.Stat(filepath.Join(root, servicetables.ArchivistLayout.StackDirectory)); !os.IsNotExist(err) {
+		t.Errorf("the refusal left %s behind: %v", servicetables.ArchivistLayout.StackDirectory, err)
 	}
 
 	// And the generator's real output passes — the same gate, both verdicts.

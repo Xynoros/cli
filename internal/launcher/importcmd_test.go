@@ -40,7 +40,7 @@ func TestExportImportRoundTrips(t *testing.T) {
 
 	// The KB came back: identity, the record, and content — byte-identical.
 	came := recordFiles(t)
-	came[servicetables.ArchivistLayout.ProjectFile] = "testkb"
+	came[servicetables.ArchivistLayout.Files.ProjectFile.Path] = "testkb"
 	came["docs/overview.md"] = "# Overview"
 	came["notes/thesis.md"] = "# Thesis"
 	for rel, want := range came {
@@ -129,7 +129,7 @@ func TestImportRefusesPathTraversal(t *testing.T) {
 	archive := filepath.Join(dir, "evil.tar.gz")
 	writeTarGzFixture(t, archive, map[string]string{
 		"../escaped.md": "should never be written",
-		servicetables.ArchivistLayout.ProjectFile: "project:\n  name: x\n",
+		servicetables.ArchivistLayout.Files.ProjectFile.Path: "project:\n  name: x\n",
 	})
 	dest := filepath.Join(dir, "root")
 

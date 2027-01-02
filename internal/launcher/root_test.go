@@ -25,7 +25,7 @@ func TestReRegistrationDropsMovedKBCorpse(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := "project:\n  name: family\ngit:\n  sync: false\nsite:\n  domain: pingel.org\n  siteName: Family\n"
-	if err := os.WriteFile(filepath.Join(kb, servicetables.ArchivistLayout.ProjectFile), []byte(cfg), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(kb, servicetables.ArchivistLayout.Files.ProjectFile.Path), []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -68,7 +68,7 @@ func TestReRegistrationDropsMovedKBCorpse(t *testing.T) {
 // which runs the launcher's broker.
 func fixtureKnowledgeBase(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Stack.KnowledgeBase))
+	b, err := os.ReadFile(filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Files.KnowledgeBase.Path))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func brokerDocument(t *testing.T, servers string, alsoLaunchers bool) string {
 func kbWithDocument(t *testing.T, domain, document string) string {
 	t.Helper()
 	root := kbNamed(t, domain)
-	path := filepath.Join(root, servicetables.ArchivistLayout.Stack.KnowledgeBase)
+	path := filepath.Join(root, servicetables.ArchivistLayout.Files.KnowledgeBase.Path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +139,7 @@ func TestTheKnowledgeBaseHereThatNamesTheSameBrokerIsFound(t *testing.T) {
 			other := kbWithDocument(t, domain, brokerDocument(t, c.theirs, false))
 			launchers := kbWithDocument(t, "example.org:launchers", fixtureKnowledgeBase(t))
 			broken := kbWithDocument(t, "example.org:broken", brokerDocument(t, c.ours, true))
-			if _, err := stack.Read[api.StackKnowledgeBase](filepath.Join(broken, servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase"); err == nil {
+			if _, err := stack.Read[api.StackKnowledgeBase](filepath.Join(broken, servicetables.ArchivistLayout.Files.KnowledgeBase.Path), "KnowledgeBase"); err == nil {
 				t.Fatal("a document naming both brokers holds: the broken root would prove nothing")
 			}
 			var reg rootsRegistry

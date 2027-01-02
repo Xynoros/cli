@@ -216,15 +216,15 @@ func shimDir(t *testing.T, runtimes ...string) string {
 // fixtureDocuments: the documents of the fixture knowledge base's stack, below
 // its root.
 var fixtureDocuments = []string{
-	servicetables.ArchivistLayout.Stack.KnowledgeBase, servicetables.ArchivistLayout.Stack.KnowledgeIndex,
-	servicetexts.ArchivistLayoutStackInference("anthropic"), servicetexts.ArchivistLayoutStackInference("ollama-gemma"),
+	servicetables.ArchivistLayout.Files.KnowledgeBase.Path, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path,
+	servicetexts.ArchivistLayoutFilesInferencePath("anthropic"), servicetexts.ArchivistLayoutFilesInferencePath("ollama-gemma"),
 }
 
 // mkKB lays out a fake KB clone with the fixture's project file and documents.
 func mkKB(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
-	for _, name := range append([]string{servicetables.ArchivistLayout.ProjectFile}, fixtureDocuments...) {
+	for _, name := range append([]string{servicetables.ArchivistLayout.Files.ProjectFile.Path}, fixtureDocuments...) {
 		b, err := os.ReadFile(libraryTestdata("kb", name))
 		if err != nil {
 			t.Fatal(err)
@@ -316,7 +316,7 @@ func (s *scenario) stageOf(t *testing.T) string {
 // as its site, so its DID, its stores and its realm's audience are its own.
 func withDomain(t *testing.T, root, domain string) {
 	t.Helper()
-	path := filepath.Join(root, servicetables.ArchivistLayout.ProjectFile)
+	path := filepath.Join(root, servicetables.ArchivistLayout.Files.ProjectFile.Path)
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -1915,11 +1915,11 @@ func TestTheSharedTelemetryLifecycle(t *testing.T) {
 // :local, the shared worker's included — a developer's checkout.
 func localImages(t *testing.T, s *scenario) {
 	t.Helper()
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeBase,
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeBase.Path,
 		"xynolog-gateway:latest", "xynolog-gateway:local",
 		"xynolog-dispatcher:latest", "xynolog-dispatcher:local",
 		"xynolog-archivist:latest", "xynolog-archivist:local")
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeIndex,
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path,
 		"xynolog-librarian:latest", "xynolog-librarian:local",
 		"xynolog-smelter:latest", "xynolog-smelter:local",
 		"xynolog-weaver:latest", "xynolog-weaver:local")
@@ -2091,7 +2091,7 @@ func TestStartConfigNotFound(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("want exit 1, got %d", code)
 	}
-	mustContain(t, "stderr", stderr, "Config not found: "+filepath.FromSlash(servicetexts.ArchivistLayoutStackInference("nope")))
+	mustContain(t, "stderr", stderr, "Config not found: "+filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath("nope")))
 }
 
 func TestStartNoRuntime(t *testing.T) {
@@ -2607,7 +2607,7 @@ const sharedVectorsBlock = "  vectors:\n    type: qdrant\n    shared: {}\n"
 // machine's.
 func withOwnVectors(t *testing.T, root string) {
 	t.Helper()
-	path := filepath.Join(root, servicetables.ArchivistLayout.Stack.KnowledgeIndex)
+	path := filepath.Join(root, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path)
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -3009,7 +3009,7 @@ func TestCleanSharedRemovesTheSharedQdrantsStore(t *testing.T) {
 // gateway's, where clients reach it too.
 func withGatewayPort(t *testing.T, root string, port int) {
 	t.Helper()
-	path := filepath.Join(root, servicetables.ArchivistLayout.Stack.KnowledgeBase)
+	path := filepath.Join(root, servicetables.ArchivistLayout.Files.KnowledgeBase.Path)
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -3390,7 +3390,7 @@ func TestEachKnowledgeBaseRunsOnAPortBlockOfItsOwn(t *testing.T) {
 		"--inference", "anthropic", "--model", "claude-sonnet-4-5-20250929",
 		"--embedding", "ollama:nomic-embed-text", "--config-name", "anthropic",
 		"--ollama-base", "http://127.0.0.1:1", "--ollama-registry", "http://127.0.0.1:1")
-	kb, err := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Stack.KnowledgeBase))
+	kb, err := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Files.KnowledgeBase.Path))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -3403,11 +3403,11 @@ func TestEachKnowledgeBaseRunsOnAPortBlockOfItsOwn(t *testing.T) {
 func externalBroker(t *testing.T, s *scenario, servers string) {
 	t.Helper()
 	launchers := regexp.MustCompile(`(?m)^    image: nats:.*\n    resources: \{ limits: \{ memory: 512M \} \}\n`)
-	text := fixtureDocument(t, servicetables.ArchivistLayout.Stack.KnowledgeBase)
+	text := fixtureDocument(t, servicetables.ArchivistLayout.Files.KnowledgeBase.Path)
 	if n := len(launchers.FindAllString(text, -1)); n != 1 {
 		t.Fatalf("the fixture's knowledge-base.yaml names the launcher's broker %d times, not once", n)
 	}
-	writeDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeBase, launchers.ReplaceAllLiteralString(text,
+	writeDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeBase.Path, launchers.ReplaceAllLiteralString(text,
 		"    external: { servers: \""+servers+"\", user: { fromEnv: EXT_NATS_USER }, password: { fromEnv: EXT_NATS_PASSWORD } }\n"))
 }
 
@@ -3433,7 +3433,7 @@ func TestAStartOnTheBrokerAnotherKnowledgeBaseHereNamesIsRefused(t *testing.T) {
 			t.Fatalf("%s on the first's broker: exit %d, want 1\nstdout:\n%s\nstderr:\n%s", label, code, stdout, stderr)
 		}
 		mustContain(t, label, stderr,
-			`spec.messaging.external.servers is "nats://nats.example.com:4223", which `+filepath.Join(first, servicetables.ArchivistLayout.Stack.KnowledgeBase)+" names too: a broker serves one knowledge base",
+			`spec.messaging.external.servers is "nats://nats.example.com:4223", which `+filepath.Join(first, servicetables.ArchivistLayout.Files.KnowledgeBase.Path)+" names too: a broker serves one knowledge base",
 			"xynoros forget "+first)
 		mustNotContain(t, label, strings.TrimPrefix(s.argv(t), before), "run -d")
 	}
@@ -3749,7 +3749,7 @@ func TestStartRefusesKBWithoutDid(t *testing.T) {
 	// prevent. Identity is declared, never defaulted. ProjectConfig requires
 	// the domain, so a KB with no project file is the one that has none.
 	s := newScenario(t, "container")
-	if err := os.Remove(filepath.Join(s.kb, servicetables.ArchivistLayout.ProjectFile)); err != nil {
+	if err := os.Remove(filepath.Join(s.kb, servicetables.ArchivistLayout.Files.ProjectFile.Path)); err != nil {
 		t.Fatal(err)
 	}
 	// Refused even in --dry-run: a plan for a KB that cannot be identified is
@@ -3761,7 +3761,7 @@ func TestStartRefusesKBWithoutDid(t *testing.T) {
 	mustContain(t, "stderr", stderr, "did:web", "config.yaml", "site:", "domain")
 
 	// And the fix-it must be actionable: adding the domain makes it start.
-	if err := os.WriteFile(filepath.Join(s.kb, servicetables.ArchivistLayout.ProjectFile),
+	if err := os.WriteFile(filepath.Join(s.kb, servicetables.ArchivistLayout.Files.ProjectFile.Path),
 		[]byte("project:\n  name: No Did KB\ngit:\n  sync: true\nsite:\n  domain: example.github.io:no-did-kb\n  siteName: No Did KB\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -3777,7 +3777,7 @@ func TestStartRefusesKBWithoutDid(t *testing.T) {
 // --dry-run.
 func TestStartReadsTheYAMLProjectFile(t *testing.T) {
 	s := newScenario(t, "container")
-	path := filepath.Join(s.kb, servicetables.ArchivistLayout.ProjectFile)
+	path := filepath.Join(s.kb, servicetables.ArchivistLayout.Files.ProjectFile.Path)
 	project, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -6013,7 +6013,7 @@ func TestEachServiceGetsOnlyTheSecretsItReads(t *testing.T) {
 // is not demanded.
 func TestStartDemandsOnlyTheVariablesSomethingReads(t *testing.T) {
 	s := newScenario(t, "container")
-	editDocument(t, s, servicetexts.ArchivistLayoutStackInference("ollama-gemma"),
+	editDocument(t, s, servicetexts.ArchivistLayoutFilesInferencePath("ollama-gemma"),
 		"    ollama: {}\n", "    ollama: {}\n    openai: { baseURL: https://api.openai.com/v1, apiKey: { fromEnv: INERT } }\n")
 	if _, stderr, code := s.run(t, "start", "--config", "ollama-gemma"); code != 0 {
 		t.Fatalf("start demanded a variable nothing reads: exit %d\n%s", code, stderr)
@@ -6061,7 +6061,7 @@ func TestRemoteModelCheckReadsTheConfiguredKey(t *testing.T) {
 	t.Cleanup(func() { srv.Close() })
 
 	s := newScenario(t, "container")
-	deriveDocument(t, s, servicetexts.ArchivistLayoutStackInference("anthropic"), servicetexts.ArchivistLayoutStackInference("own-key"),
+	deriveDocument(t, s, servicetexts.ArchivistLayoutFilesInferencePath("anthropic"), servicetexts.ArchivistLayoutFilesInferencePath("own-key"),
 		"name: anthropic", "name: own-key",
 		"baseURL: https://api.anthropic.com", "baseURL: http://"+ln.Addr().String(),
 		"fromEnv: ANTHROPIC_API_KEY", "fromEnv: MY_KEY")
@@ -6806,7 +6806,7 @@ func TestExportRepoStreamsTheCodespacesKB(t *testing.T) {
 		t.Fatalf("export: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	entries := tarGzEntries(t, archive)
-	mustContain(t, "archive", entries, servicetables.ArchivistLayout.ProjectFile, servicetables.ArchivistLayout.Streams.Vocabulary.Path+"/events-000001.jsonl")
+	mustContain(t, "archive", entries, servicetables.ArchivistLayout.Files.ProjectFile.Path, servicetables.ArchivistLayout.Streams.Vocabulary.Directory+"/events-000001.jsonl")
 	if strings.Contains(entries, ".git/") {
 		t.Errorf("the archive carries .git without --with-git:\n%s", entries)
 	}
@@ -6820,7 +6820,7 @@ func TestExportRepoStreamsTheCodespacesKB(t *testing.T) {
 	if stdout, stderr, code := s.run(t, "export", "--repo", csRepo, "--with-git", "--force"); code != 0 {
 		t.Fatalf("export --with-git --force: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	mustContain(t, "archive --with-git", tarGzEntries(t, archive), ".git/HEAD", servicetables.ArchivistLayout.ProjectFile)
+	mustContain(t, "archive --with-git", tarGzEntries(t, archive), ".git/HEAD", servicetables.ArchivistLayout.Files.ProjectFile.Path)
 
 	failed := filepath.Join(s.cwd, "failed.tar.gz")
 	s.extraEnv = append(s.extraEnv, "FAKERT_GH_SSH_FAIL=1")
@@ -7681,7 +7681,7 @@ func TestCodespaceDryRunAndLogs(t *testing.T) {
 		"gh api /repos/"+csRepo+"/codespaces/machines",
 		"gh codespace create --repo "+csRepo+" --machine <machine>",
 		"gh codespace ports forward",
-		"cat /workspaces/*/"+servicetables.ArchivistLayout.ProjectFile)
+		"cat /workspaces/*/"+servicetables.ArchivistLayout.Files.ProjectFile.Path)
 	if log, _ := os.ReadFile(s.log); strings.Contains(string(log), "gh ") {
 		t.Errorf("dry-run invoked gh:\n%s", log)
 	}
@@ -8013,7 +8013,7 @@ func TestMultiStackLocalPlusCodespace(t *testing.T) {
 // else, at uri, its password read from EXT_GRAPH.
 func externalGraph(t *testing.T, s *scenario, uri string) {
 	t.Helper()
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeIndex,
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path,
 		"    image: neo4j:5.26.28-community@sha256:ff32db30b2baff97971e441b46bfd9c832c1b62c970398ef579244c06b21d357\n    resources: { limits: { memory: 2G } }\n",
 		"    external: { uri: \""+uri+"\", password: { fromEnv: EXT_GRAPH } }\n")
 }
@@ -8110,7 +8110,7 @@ func onlyReads(t *testing.T, s *scenario) {
 // finds the worker running, and stop stops it.
 func TestStartOfAKnowledgeBaseThatNamesNoEngineBoot(t *testing.T) {
 	s := newScenario(t, "container")
-	writeDocument(t, s, servicetexts.ArchivistLayoutStackInference("no-engine"), noJobEngines)
+	writeDocument(t, s, servicetexts.ArchivistLayoutFilesInferencePath("no-engine"), noJobEngines)
 	stdout, stderr, code := s.run(t, "start", "--config", "no-engine")
 	if code != 0 {
 		t.Fatalf("exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
@@ -8150,7 +8150,7 @@ func TestStartOfAKnowledgeBaseThatNamesNoEngineBoot(t *testing.T) {
 // worker. A start runs the worker, and logs follows it with the rest.
 func TestLogsOfAStackRecordedWithoutAWorker(t *testing.T) {
 	s := newScenario(t, "container")
-	writeDocument(t, s, servicetexts.ArchivistLayoutStackInference("no-engine"), noJobEngines)
+	writeDocument(t, s, servicetexts.ArchivistLayoutFilesInferencePath("no-engine"), noJobEngines)
 	if err := os.MkdirAll(filepath.Dir(statePathFor(s.home)), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -8174,7 +8174,7 @@ func TestLogsOfAStackRecordedWithoutAWorker(t *testing.T) {
 // container and health wait are in it.
 func TestStartOfAKnowledgeBaseThatNamesNoEngineDryRun(t *testing.T) {
 	s := newScenario(t, "container")
-	writeDocument(t, s, servicetexts.ArchivistLayoutStackInference("no-engine"), noJobEngines)
+	writeDocument(t, s, servicetexts.ArchivistLayoutFilesInferencePath("no-engine"), noJobEngines)
 	stdout, stderr, code := s.run(t, "start", "--config", "no-engine", "--dry-run")
 	if code != 0 {
 		t.Fatalf("exit %d\nstderr:\n%s", code, stderr)
@@ -8185,7 +8185,7 @@ func TestStartOfAKnowledgeBaseThatNamesNoEngineDryRun(t *testing.T) {
 // Asked for by name, its worker is run too.
 func TestStartServiceWorkerOfAKnowledgeBaseThatNamesNoEngine(t *testing.T) {
 	s := newScenario(t, "container")
-	writeDocument(t, s, servicetexts.ArchivistLayoutStackInference("no-engine"), noJobEngines)
+	writeDocument(t, s, servicetexts.ArchivistLayoutFilesInferencePath("no-engine"), noJobEngines)
 	mustRun(t, s, "start", "--config", "no-engine")
 	sharedRunsAsRecorded(t, s, "worker-local")
 	_, argv := mustRun(t, s, "start", "--service", "worker", "--config", "no-engine")
@@ -8197,7 +8197,7 @@ func TestStartServiceWorkerOfAKnowledgeBaseThatNamesNoEngine(t *testing.T) {
 // vectors, its key read from VOYAGE_API_KEY.
 func voyageEmbedding(t *testing.T, s *scenario) {
 	t.Helper()
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeIndex,
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path,
 		"    type: ollama\n    model: nomic-embed-text\n",
 		"    type: voyage\n    model: voyage-3\n    apiKey: { fromEnv: VOYAGE_API_KEY }\n")
 }
@@ -8264,7 +8264,7 @@ func TestServiceGatewayPortFollowsConfig(t *testing.T) {
 	// --service gateway port-claims the KnowledgeBase's gateway port, not a
 	// static 4000.
 	s := newScenario(t, "container")
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeBase, "    port: 4000\n", "    port: 4001\n")
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeBase.Path, "    port: 4000\n", "    port: 4001\n")
 	stdout, _, code := s.run(t, "start", "--service", "gateway", "--dry-run")
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, stdout)
@@ -8502,7 +8502,7 @@ func TestConfigStickiness(t *testing.T) {
 		t.Fatalf("vanished recorded config: want exit 1, got %d", code)
 	}
 	mustContain(t, "stderr", stderr,
-		"Config not found: "+filepath.FromSlash(servicetexts.ArchivistLayoutStackInference("gone")),
+		"Config not found: "+filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath("gone")),
 		"'gone' is this KB's recorded preference")
 }
 
@@ -10509,7 +10509,7 @@ func TestAStartSaysWhatGoesUndoneWhileLocalIsOff(t *testing.T) {
 // 4001, so another local one on 4000 stays on the workers' lists beside it.
 func onItsOwnGatewayPort(t *testing.T, s *scenario) {
 	t.Helper()
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeBase, "    port: 4000\n    publicURL: http://localhost:4000\n", "    port: 4001\n    publicURL: http://localhost:4001\n")
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeBase.Path, "    port: 4000\n    publicURL: http://localhost:4000\n", "    port: 4001\n    publicURL: http://localhost:4001\n")
 }
 
 // A knowledge base at which every worker is off is on no worker's list, and
@@ -11571,7 +11571,7 @@ func TestRemoteModelMetadataAndAvailability(t *testing.T) {
 	// start and marked in status, instead of surfacing as a failed job.
 	anthPort := serveAnthropicModels(t, "claude-sonnet-4-5-20250929") // haiku deliberately absent
 	s := newScenario(t, "container")
-	writeDocument(t, s, servicetexts.ArchivistLayoutStackInference("anthropic-meta"), inferenceDocument("anthropic-meta", anthropicAt(anthPort), sonnet,
+	writeDocument(t, s, servicetexts.ArchivistLayoutFilesInferencePath("anthropic-meta"), inferenceDocument("anthropic-meta", anthropicAt(anthPort), sonnet,
 		map[string]string{"jobs.mark.tagging": "{ provider: anthropic, model: claude-haiku-4-5-20251001 }"}))
 	s.extraEnv = append(s.extraEnv, "ANTHROPIC_API_KEY=test-key")
 	stdout, stderr, code := s.run(t, "start", "--config", "anthropic-meta")
@@ -11647,7 +11647,7 @@ func TestStartRefusesAStackWithNoSemanticSearch(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s := newScenario(t, "container")
-			editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeIndex, c.cut, "")
+			editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path, c.cut, "")
 			stdout, stderr, code := s.run(t, "start")
 			if code == 0 {
 				t.Fatalf("start accepted a stack the gateway refuses to boot\nstdout:\n%s", stdout)
@@ -11797,7 +11797,7 @@ func mixedStackScenario(t *testing.T, env ...string) *scenario {
 	t.Helper()
 	anthPort := serveAnthropicModels(t, "claude-sonnet-4-5-20250929")
 	s := newScenario(t, "container")
-	writeDocument(t, s, servicetexts.ArchivistLayoutStackInference("mixed"), inferenceDocument("mixed", anthropicAt(anthPort), sonnet, nil))
+	writeDocument(t, s, servicetexts.ArchivistLayoutFilesInferencePath("mixed"), inferenceDocument("mixed", anthropicAt(anthPort), sonnet, nil))
 	s.extraEnv = append(s.extraEnv, "ANTHROPIC_API_KEY=test-key")
 	s.extraEnv = append(s.extraEnv, env...)
 	if _, stderr, code := s.run(t, "start", "--config", "mixed"); code != 0 {
@@ -11832,7 +11832,7 @@ func TestStatusShowsARemoteCeilingInAnOllamaDrivenRow(t *testing.T) {
 	// bare although the worker reports its limits.
 	anthPort := serveAnthropicModels(t, "claude-sonnet-4-5-20250929")
 	s := newScenario(t, "container")
-	writeDocument(t, s, servicetexts.ArchivistLayoutStackInference("mixed-ollama"), inferenceDocument("mixed-ollama", anthropicAt(anthPort)+"    ollama: {}\n", sonnet,
+	writeDocument(t, s, servicetexts.ArchivistLayoutFilesInferencePath("mixed-ollama"), inferenceDocument("mixed-ollama", anthropicAt(anthPort)+"    ollama: {}\n", sonnet,
 		map[string]string{"jobs.mark.highlighting": `{ provider: ollama, model: "gemma4:26b" }`}))
 	s.extraEnv = append(s.extraEnv,
 		"ANTHROPIC_API_KEY=test-key",
@@ -12095,7 +12095,7 @@ func TestInitBirthsIdentity(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("init: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
-	cfg, err := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.ProjectFile))
+	cfg, err := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Files.ProjectFile.Path))
 	if err != nil {
 		t.Fatalf("the project file is not written: %v", err)
 	}
@@ -12139,7 +12139,7 @@ func TestInitIdentityLadderAndRefusals(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("origin-derived init: exit %d\nstderr:\n%s", code, stderr)
 	}
-	cfg, _ := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.ProjectFile))
+	cfg, _ := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Files.ProjectFile.Path))
 	// Owner lowercased (Pages hosts are lowercase); repo name kept as-is.
 	mustContain(t, "derived did", string(cfg), `domain: "pingel-org.github.io:family-kb"`)
 	mustContain(t, "derivation announced", stdout+stderr, "pingel-org.github.io:family-kb")
@@ -12162,7 +12162,7 @@ func TestInitNoGitAndDryRun(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("init --no-git: exit %d\nstderr:\n%s", code, stderr)
 	}
-	cfg, _ := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.ProjectFile))
+	cfg, _ := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Files.ProjectFile.Path))
 	mustContain(t, "config", string(cfg), `sync: false`)
 	mustContain(t, "consequences", stdout+stderr, "--no-git")
 	for _, line := range strings.Split(s.argv(t), "\n") {
@@ -12179,7 +12179,7 @@ func TestInitNoGitAndDryRun(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("init --dry-run: exit %d\nstderr:\n%s", code, stderr)
 	}
-	mustContain(t, "plan", stdout, servicetables.ArchivistLayout.ProjectFile, "git init")
+	mustContain(t, "plan", stdout, servicetables.ArchivistLayout.Files.ProjectFile.Path, "git init")
 	if _, err := os.Stat(filepath.Join(s3.cwd, servicetables.ArchivistLayout.Folder)); !os.IsNotExist(err) {
 		t.Error("--dry-run wrote the knowledge base's folder")
 	}
@@ -12199,7 +12199,7 @@ func TestInitInteractivePrompts(t *testing.T) {
 		t.Fatalf("interactive init: exit %d\nstdout:\n%s\nstderr:\n%s", code, stdout, stderr)
 	}
 	mustContain(t, "identity warning shown", stdout, "permanent")
-	cfg, _ := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.ProjectFile))
+	cfg, _ := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Files.ProjectFile.Path))
 	mustContain(t, "prompted values", string(cfg),
 		`domain: "d.example.org:kb"`, `siteName: "My KB"`)
 }
@@ -12223,7 +12223,7 @@ func TestInitGeneratesStartableDocuments(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("init: exit %d\nstderr:\n%s", code, stderr)
 	}
-	inference, err := os.ReadFile(filepath.Join(s.cwd, servicetexts.ArchivistLayoutStackInference("anthropic")))
+	inference, err := os.ReadFile(filepath.Join(s.cwd, servicetexts.ArchivistLayoutFilesInferencePath("anthropic")))
 	if err != nil {
 		t.Fatalf("generated Inference document missing: %v", err)
 	}
@@ -12234,20 +12234,20 @@ func TestInitGeneratesStartableDocuments(t *testing.T) {
 	if n := strings.Count(string(inference), "model: "); n != 8 {
 		t.Errorf("the document names %d engines, want both actors' and every job's (8):\n%s", n, inference)
 	}
-	index, err := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Stack.KnowledgeIndex))
+	index, err := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path))
 	if err != nil {
 		t.Fatalf("generated KnowledgeIndex missing: %v", err)
 	}
 	mustContain(t, "index.yaml", string(index), "model: nomic-embed-text", "xynolog-librarian:"+imagesRelease)
-	kb, err := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Stack.KnowledgeBase))
+	kb, err := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Files.KnowledgeBase.Path))
 	if err != nil {
 		t.Fatalf("generated KnowledgeBase missing: %v", err)
 	}
 	mustContain(t, "knowledge-base.yaml", string(kb), "shared:", "accessTokenLifespan: 300")
-	if _, err := os.Stat(filepath.Join(s.cwd, servicetables.ArchivistLayout.Stack.Directory, "issuer.yaml")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(s.cwd, servicetables.ArchivistLayout.StackDirectory, "issuer.yaml")); !os.IsNotExist(err) {
 		t.Errorf("init wrote an issuer.yaml into the knowledge base (%v): the issuer's document is the machine's", err)
 	}
-	if _, err := os.Stat(filepath.Join(s.cwd, servicetables.ArchivistLayout.Stack.Directory, "workers.yaml")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(s.cwd, servicetables.ArchivistLayout.StackDirectory, "workers.yaml")); !os.IsNotExist(err) {
 		t.Errorf("init wrote a workers.yaml into the knowledge base (%v): the worker's document is shared", err)
 	}
 	stdout, stderr, code := s.run(t, "start", "--config", "anthropic", "--dry-run")
@@ -12375,7 +12375,7 @@ func TestInitAnthropicPickerValidatesAgainstLiveList(t *testing.T) {
 		t.Fatalf("default pick: exit %d\nstderr:\n%s", code, stderr)
 	}
 	mustContain(t, "default announced", stdout+stderr, "claude-sonnet-4-9")
-	inference, _ := os.ReadFile(filepath.Join(s2.cwd, servicetexts.ArchivistLayoutStackInference("anthropic")))
+	inference, _ := os.ReadFile(filepath.Join(s2.cwd, servicetexts.ArchivistLayoutFilesInferencePath("anthropic")))
 	mustContain(t, "the Inference document", string(inference), "model: claude-sonnet-4-9")
 
 	// Keyless: typed model accepted, plainly marked unvalidated.
@@ -12447,7 +12447,7 @@ func templateFixture(t *testing.T, includeBad bool) string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if includeBad && name == servicetables.ArchivistLayout.Stack.KnowledgeIndex {
+		if includeBad && name == servicetables.ArchivistLayout.Files.KnowledgeIndex.Path {
 			b = []byte(strings.Replace(string(b), "type: neo4j", "type: janusgraph", 1))
 		}
 		target := filepath.Join(root, name)
@@ -12473,7 +12473,7 @@ func templateFixture(t *testing.T, includeBad bool) string {
 		}
 	}
 	// Template identity — must NEVER reach the newborn.
-	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.ProjectFile),
+	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.Files.ProjectFile.Path),
 		[]byte("project:\n  name: Xynolog Template KB\ngit:\n  sync: true\nsite:\n  domain: xynolog.github.io:kb-template\n  siteName: Xynolog Template KB\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -12499,7 +12499,7 @@ func TestInitFromTemplateCopiesAndVets(t *testing.T) {
 			t.Errorf("%s not copied: %v", name, err)
 		}
 	}
-	cfg, _ := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.ProjectFile))
+	cfg, _ := os.ReadFile(filepath.Join(s.cwd, servicetables.ArchivistLayout.Files.ProjectFile.Path))
 	mustContain(t, "identity is init's own", string(cfg), `domain: "d.io:kb"`)
 	if strings.Contains(string(cfg), "kb-template") {
 		t.Errorf("template identity leaked into the newborn:\n%s", cfg)
@@ -12519,7 +12519,7 @@ func TestInitFromTemplateCopiesAndVets(t *testing.T) {
 		t.Fatalf("bad template: want refusal, got %d", code)
 	}
 	mustContain(t, "the deriver's own refusal", stderr, "janusgraph")
-	if _, err := os.Stat(filepath.Join(s2.cwd, servicetables.ArchivistLayout.Stack.Directory)); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(s2.cwd, servicetables.ArchivistLayout.StackDirectory)); !os.IsNotExist(err) {
 		t.Error("refusal left a part of the stack's documents")
 	}
 
@@ -12582,7 +12582,7 @@ func TestInitFromTemplateURLClones(t *testing.T) {
 		t.Fatalf("url template: exit %d\nstderr:\n%s", code, stderr)
 	}
 	mustContain(t, "argv", s.argv(t), "clone --depth 1")
-	if _, err := os.Stat(filepath.Join(s.cwd, servicetexts.ArchivistLayoutStackInference("anthropic"))); err != nil {
+	if _, err := os.Stat(filepath.Join(s.cwd, servicetexts.ArchivistLayoutFilesInferencePath("anthropic"))); err != nil {
 		t.Errorf("cloned document missing: %v", err)
 	}
 }
@@ -12600,7 +12600,7 @@ func TestInitHardeningRules(t *testing.T) {
 		t.Fatalf("traversal config-name: want refusal, got %d", code)
 	}
 	mustContain(t, "traversal refused", stderr, "simple file stem")
-	if _, err := os.Stat(filepath.Join(s.cwd, servicetables.ArchivistLayout.Stack.Directory, "escape.yaml")); err == nil {
+	if _, err := os.Stat(filepath.Join(s.cwd, servicetables.ArchivistLayout.StackDirectory, "escape.yaml")); err == nil {
 		t.Error("traversal wrote outside the Inference documents' directory")
 	}
 
@@ -12623,7 +12623,7 @@ func TestInitHardeningRules(t *testing.T) {
 	// (3) --force removes the old tree — no stale document survives.
 	s3 := newScenario(t, "container")
 	s3.cwd = t.TempDir()
-	stale := filepath.Join(s3.cwd, servicetexts.ArchivistLayoutStackInference("stale"))
+	stale := filepath.Join(s3.cwd, servicetexts.ArchivistLayoutFilesInferencePath("stale"))
 	if err := os.MkdirAll(filepath.Dir(stale), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -12641,7 +12641,7 @@ func TestInitHardeningRules(t *testing.T) {
 	// --dry-run, and not when init refuses before it writes.
 	reborn := newScenario(t, "container")
 	reborn.cwd = t.TempDir()
-	events := filepath.Join(reborn.cwd, servicetables.ArchivistLayout.Streams.Vocabulary.Path)
+	events := filepath.Join(reborn.cwd, servicetables.ArchivistLayout.Streams.Vocabulary.Directory)
 	if err := os.MkdirAll(events, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -12677,7 +12677,7 @@ func TestInitHardeningRules(t *testing.T) {
 
 	// (5) a symlinked template document is refused.
 	tpl2 := templateFixture(t, false)
-	if err := os.Symlink("/etc/hosts", filepath.Join(tpl2, servicetexts.ArchivistLayoutStackInference("evil"))); err != nil {
+	if err := os.Symlink("/etc/hosts", filepath.Join(tpl2, servicetexts.ArchivistLayoutFilesInferencePath("evil"))); err != nil {
 		t.Fatalf("this test needs a symlink in the template, and making one failed: %v", err)
 	}
 	s5 := newScenario(t, "container")
@@ -12699,7 +12699,7 @@ func TestInitHardeningRules(t *testing.T) {
 		"--ollama-base", "http://127.0.0.1:1", "--ollama-registry", "http://127.0.0.1:1"); code != 0 {
 		t.Fatalf("endpoint init: %d\n%s", code, stderr)
 	}
-	inference, _ := os.ReadFile(filepath.Join(s6.cwd, servicetexts.ArchivistLayoutStackInference("anthropic")))
+	inference, _ := os.ReadFile(filepath.Join(s6.cwd, servicetexts.ArchivistLayoutFilesInferencePath("anthropic")))
 	mustContain(t, "endpoint honored", string(inference), "baseURL: "+anthURL)
 }
 
@@ -13725,7 +13725,7 @@ func TestLauncherRunDaemonsGetGeneratedPasswords(t *testing.T) {
 // a variable's value (natsConfString).
 func TestLauncherRunBrokerIsAuthenticated(t *testing.T) {
 	s := newScenario(t, "container")
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeBase, "signal: { type: in-process }", "signal: { type: nats }")
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeBase.Path, "signal: { type: in-process }", "signal: { type: nats }")
 	if _, stderr, code := s.run(t, "start"); code != 0 {
 		t.Fatalf("start: exit %d\n%s", code, stderr)
 	}
@@ -13800,7 +13800,7 @@ func TestSecretSetRefusesADaemonPassword(t *testing.T) {
 // rather than surfacing as a dispatcher that exits at boot and is given up on.
 func TestStartRefusesAJobsDriverTheDispatcherCannotRun(t *testing.T) {
 	s := newScenario(t, "container")
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeBase, "jobs: { type: jetstream }", "jobs: { type: fs }")
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeBase.Path, "jobs: { type: jetstream }", "jobs: { type: fs }")
 	_, stderr, code := s.run(t, "start")
 	if code == 0 {
 		t.Fatalf("start accepted a jobs driver the dispatcher cannot run")
@@ -13892,7 +13892,7 @@ func TestAStartWarnsOfARealmThatPinsTheLoopbackPort(t *testing.T) {
 // the shared one.
 func externalIssuer(t *testing.T, s *scenario) {
 	t.Helper()
-	editDocument(t, s, servicetables.ArchivistLayout.Stack.KnowledgeBase,
+	editDocument(t, s, servicetables.ArchivistLayout.Files.KnowledgeBase.Path,
 		"    shared:\n      accessTokenLifespan: 300\n", "    external: { type: oidc, url: \"https://id.example.com/realms/xynolog\" }\n")
 }
 
