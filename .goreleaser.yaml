@@ -1,4 +1,4 @@
-# GoReleaser config for Xynolog's xynoros CLI.
+# GoReleaser config for the xynoros CLI.
 #
 # Channels, deliberately minimal: GitHub Release archives (darwin/linux/
 # windows × arm64/amd64, static), Linux packages, checksums, and SBOMs.
@@ -44,9 +44,9 @@ sboms:
 nfpms:
   - id: linux-packages
     package_name: xynoros
-    vendor: Xynolog
+    vendor: Xynoros
     homepage: https://github.com/xynoros/cli
-    maintainer: Xynolog
+    maintainer: Xynoros
     description: "Host CLI for managing local Xynolog stacks"
     license: Apache-2.0
     formats: [deb, rpm]
