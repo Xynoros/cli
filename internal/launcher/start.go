@@ -175,7 +175,7 @@ Examples:
 
   # See available configs
   xynoros start --list-configs
-`, servicetables.ArchivistLayout.Stack.Directory, servicetexts.ArchivistLayoutStackInference("<name>"), servicetables.ArchivistLayout.Folder,
+`, servicetables.ArchivistLayout.StackDirectory, servicetexts.ArchivistLayoutFilesInferencePath("<name>"), servicetables.ArchivistLayout.Folder,
 	listWrapped(roleList, 78, "                        "), listWrapped(groupList, 78, "                        "),
 	servicetables.ArchivistLayout.Folder, servicetables.ArchivistLayout.Folder, setVarHint(systemName(), "ANTHROPIC_API_KEY", "<your-key>"))
 
@@ -332,7 +332,7 @@ func start(u *UI, opts startOptions) int {
 	block := portBlockOf(root)
 	first := !startedBefore(root)
 	if configNeeded {
-		document := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(opts.configName))
+		document := filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath(opts.configName))
 		if _, err := os.Stat(filepath.Join(root, document)); err != nil {
 			u.Fail("Config not found: %s", document)
 			if configFrom != "" {
@@ -436,7 +436,7 @@ func start(u *UI, opts startOptions) int {
 		// rule ends.
 		if ident == nil || ident.didWeb().IsZero() {
 			u.Fail("This knowledge base declares no did:web identity, so it cannot be started.")
-			fmt.Fprintf(os.Stderr, "  Declare it in %s:\n", filepath.Join(root, servicetables.ArchivistLayout.ProjectFile))
+			fmt.Fprintf(os.Stderr, "  Declare it in %s:\n", filepath.Join(root, servicetables.ArchivistLayout.Files.ProjectFile.Path))
 			fmt.Fprintln(os.Stderr, "    site:")
 			fmt.Fprintln(os.Stderr, "      domain: \"owner.github.io:repo\"")
 			fmt.Fprintln(os.Stderr, "  It is the KB's permanent identity — the same string its event log")
@@ -648,7 +648,7 @@ func refuseSharedBroker(u *UI, kb kbRoot, st *stack.Stack) bool {
 		return false
 	}
 	u.Fail("%v", planErr(st.Files.KnowledgeBase, "spec.messaging.external.servers",
-		"is %q, which %s names too: a broker serves one knowledge base", external.Servers, filepath.Join(other.Path, servicetables.ArchivistLayout.Stack.KnowledgeBase)))
+		"is %q, which %s names too: a broker serves one knowledge base", external.Servers, filepath.Join(other.Path, servicetables.ArchivistLayout.Files.KnowledgeBase.Path)))
 	fmt.Fprintln(os.Stderr, "  Give one of them a broker of its own, or, if "+other.Path+" is gone for good:  xynoros forget "+other.Path)
 	return true
 }

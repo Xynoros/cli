@@ -21,7 +21,7 @@ import (
 var initUsage = `Usage: xynoros init [options]
 
 Create a new Xynolog KB in the current directory: its permanent identity
-(` + servicetables.ArchivistLayout.ProjectFile + `), a git repository (the /kb mount requires a clone), and a
+(` + servicetables.ArchivistLayout.Files.ProjectFile.Path + `), a git repository (the /kb mount requires a clone), and a
 registration in the launcher's roots.
 
 Interactive by design — every prompt has a flag twin, so callers can run it
@@ -41,7 +41,7 @@ With --yes and neither source, init refuses rather than guessing.
   --model-light <id>  Emitted as a commented per-job example, not a binding
   --embedding <e>     ollama:<model> (voyage: not yet — no established key var)
   --config-name <n>   The Inference document's name (default: the provider name)
-  --from-template [s] Copy ` + servicetables.ArchivistLayout.Stack.Directory + ` from the template instead of building
+  --from-template [s] Copy ` + servicetables.ArchivistLayout.StackDirectory + ` from the template instead of building
                       (s: URL or local dir; default the canonical template repo;
                       every copy is vetted by the plan deriver pre-write)
   --template-ref <r>  Git ref for a URL template source (default main)
@@ -344,7 +344,7 @@ site:
 `, name, !noGit, domain, siteName)
 	// Read back by the launcher's own reader before anything is written: what
 	// it writes holds to the schema and says what it was given.
-	born, err := yamlKBIdentity(filepath.FromSlash(servicetables.ArchivistLayout.ProjectFile), []byte(cfg))
+	born, err := yamlKBIdentity(filepath.FromSlash(servicetables.ArchivistLayout.Files.ProjectFile.Path), []byte(cfg))
 	if err != nil {
 		u.Fail("%v", err)
 		return 1
@@ -359,7 +359,7 @@ site:
 		if reborn {
 			fmt.Println("# remove the existing " + servicetables.ArchivistLayout.Folder + "/ (--force)")
 		}
-		fmt.Println("# " + servicetables.ArchivistLayout.ProjectFile + ":")
+		fmt.Println("# " + servicetables.ArchivistLayout.Files.ProjectFile.Path + ":")
 		for _, l := range strings.Split(strings.TrimRight(cfg, "\n"), "\n") {
 			fmt.Println("#   " + l)
 		}
@@ -377,11 +377,11 @@ site:
 				em = defaultEmbeddingModel
 			}
 			fmt.Printf("# %s/ — generated: %s, %s and %s (%s inference, %s embedding), vetted by the plan deriver before writing\n",
-				servicetables.ArchivistLayout.Stack.Directory, belowStack(servicetables.ArchivistLayout.Stack.KnowledgeBase), belowStack(servicetables.ArchivistLayout.Stack.KnowledgeIndex),
-				belowStack(servicetexts.ArchivistLayoutStackInference(cn)), inference, em)
+				servicetables.ArchivistLayout.StackDirectory, belowStack(servicetables.ArchivistLayout.Files.KnowledgeBase.Path), belowStack(servicetables.ArchivistLayout.Files.KnowledgeIndex.Path),
+				belowStack(servicetexts.ArchivistLayoutFilesInferencePath(cn)), inference, em)
 		}
 		if fromTemplate != "" {
-			fmt.Printf("# copy %s/ from %s (ref %s) — vetted by the plan deriver pre-write; identity NEVER copied\n", servicetables.ArchivistLayout.Stack.Directory, fromTemplate, templateRef)
+			fmt.Printf("# copy %s/ from %s (ref %s) — vetted by the plan deriver pre-write; identity NEVER copied\n", servicetables.ArchivistLayout.StackDirectory, fromTemplate, templateRef)
 		}
 		if devcontainer {
 			fmt.Println("# copy .devcontainer from the template, display name rewritten to the KB's")
@@ -507,10 +507,10 @@ site:
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		return fail("Creating %s/: %v", servicetables.ArchivistLayout.Folder, err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, servicetables.ArchivistLayout.ProjectFile), []byte(cfg), 0o644); err != nil {
-		return fail("Writing %s: %v", servicetables.ArchivistLayout.ProjectFile, err)
+	if err := os.WriteFile(filepath.Join(dir, servicetables.ArchivistLayout.Files.ProjectFile.Path), []byte(cfg), 0o644); err != nil {
+		return fail("Writing %s: %v", servicetables.ArchivistLayout.Files.ProjectFile.Path, err)
 	}
-	u.Ok("%s written %s", servicetables.ArchivistLayout.ProjectFile, u.Dim("("+domain+")"))
+	u.Ok("%s written %s", servicetables.ArchivistLayout.Files.ProjectFile.Path, u.Dim("("+domain+")"))
 
 	if genFiles != nil {
 		if !writeVettedStack(u, dir, genFiles) {
@@ -562,7 +562,7 @@ site:
 	fmt.Println("  Next steps:")
 	step := 1
 	if inference == "" {
-		fmt.Printf("    %d. %s %s\n", step, u.Bold("add a config"), u.Dim("(rerun with --inference, or write "+servicetables.ArchivistLayout.Stack.Directory+"/)"))
+		fmt.Printf("    %d. %s %s\n", step, u.Bold("add a config"), u.Dim("(rerun with --inference, or write "+servicetables.ArchivistLayout.StackDirectory+"/)"))
 		step++
 	}
 	// Only when the key is neither exported nor registered: telling someone

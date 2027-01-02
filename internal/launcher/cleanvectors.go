@@ -44,7 +44,7 @@ func onSharedVectors(kbDir string) (bool, error) {
 	if kbDir == "" {
 		return true, nil
 	}
-	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(kbDir, servicetables.ArchivistLayout.Stack.KnowledgeIndex), "KnowledgeIndex")
+	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(kbDir, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path), "KnowledgeIndex")
 	if err != nil {
 		return false, err
 	}

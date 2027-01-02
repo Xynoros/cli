@@ -28,7 +28,7 @@ func kbNamed(t *testing.T, domain string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(root, servicetables.ArchivistLayout.ProjectFile)
+	path := filepath.Join(root, servicetables.ArchivistLayout.Files.ProjectFile.Path)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -249,14 +250,14 @@ func TestControlRootsInitCancellationAndOutputHelpers(t *testing.T) {
 	root := t.TempDir()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	u, _ := controlInitUI()
+	u, lines := controlInitUI()
 	p := api.RootsInitParams{Path: root, Domain: "example.test"}
-	_, failure := controlRootsInitWith(controlInitRequest(ctx, p), u, os.Executable, exec.CommandContext)
-	if failure == nil || failure.code != api.ControlErrorCodeCancelled {
-		t.Fatalf("failure = %+v, want cancellation", failure)
+	controlRootsInitWith(controlInitRequest(ctx, p), u, os.Executable, exec.CommandContext)
+	if want := []string{"Creating local knowledge base in " + root}; !slices.Equal(*lines, want) {
+		t.Fatalf("a cancelled request said %q, want %q: it did not fail", *lines, want)
 	}
 
-	u, lines := controlInitUI()
+	u, lines = controlInitUI()
 	output := &controlInitOutput{ui: u}
 	first, err := output.Write([]byte(" first \nsecond"))
 	if err != nil || first != len(" first \nsecond") {

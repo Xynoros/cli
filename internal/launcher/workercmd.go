@@ -41,7 +41,7 @@ own at every knowledge base it serves.
                  the stack starts on, with that set's models, and it alone
                  reads the knowledge base's PDFs, which takes no model
   <a set's name> a knowledge base's worker for another of its sets of models
-                 (` + servicetexts.ArchivistLayoutStackInference("<name>") + `), beside local
+                 (` + servicetexts.ArchivistLayoutFilesInferencePath("<name>") + `), beside local
   <your name>    a worker this machine provides, with the same models at every
                  knowledge base: xynoros worker add
 

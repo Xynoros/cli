@@ -50,9 +50,9 @@ func materializeTemplate(u *UI, src, ref string) (dir string, cleanup func(), ok
 // knowledge base shares and each Inference document beside them, vetted
 // together before any is written (writeVettedStack).
 func copyTemplateStack(u *UI, root, tplDir string) bool {
-	src := filepath.Join(tplDir, servicetables.ArchivistLayout.Stack.Directory)
+	src := filepath.Join(tplDir, servicetables.ArchivistLayout.StackDirectory)
 	if _, err := os.Stat(src); err != nil {
-		u.Fail("The template has no %s: %v", servicetables.ArchivistLayout.Stack.Directory, err)
+		u.Fail("The template has no %s: %v", servicetables.ArchivistLayout.StackDirectory, err)
 		return false
 	}
 	files := map[string][]byte{}
@@ -84,7 +84,7 @@ func copyTemplateStack(u *UI, root, tplDir string) bool {
 		return false
 	}
 	if len(files) == 0 {
-		u.Fail("The template carried no documents in %s.", servicetables.ArchivistLayout.Stack.Directory)
+		u.Fail("The template carried no documents in %s.", servicetables.ArchivistLayout.StackDirectory)
 		return false
 	}
 	return writeVettedStack(u, root, files)

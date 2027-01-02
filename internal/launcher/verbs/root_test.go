@@ -27,7 +27,7 @@ func TestEveryVerbActsOnTheStackItsRootNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	project := "project:\n  name: kb\ngit:\n  sync: false\nsite:\n  domain: example.org:kb\n  siteName: KB\n"
-	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.ProjectFile), []byte(project), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, servicetables.ArchivistLayout.Files.ProjectFile.Path), []byte(project), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	named := localStack(launcher.ServiceState{Container: "xynolog-example.org-kb-gateway"})

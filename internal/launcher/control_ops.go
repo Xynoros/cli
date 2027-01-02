@@ -16,7 +16,8 @@ import (
 )
 
 // controlHandler runs one request's operation, saying what it does through u:
-// its result, or why it failed.
+// its result, or why it failed. What it returns once its request is cancelled
+// is not sent.
 type controlHandler func(req *controlRequest, u *UI) (any, *controlFailure)
 
 // controlHandlers: the handler of each method of control.Methods
@@ -64,11 +65,7 @@ func (req *controlRequest) operate() (result any, failure *controlFailure) {
 				message: fmt.Sprintf("the launcher failed: %v", p)}
 		}
 	}()
-	handler := controlHandlers[req.method.Name]
-	if req.server.handlerFor != nil {
-		handler = req.server.handlerFor(req.method.Name)
-	}
-	return handler(req, req.ui())
+	return req.server.operations[req.method.Name](req, req.ui())
 }
 
 // decode reads req's params, which checkParams held to their schema, into p.
@@ -829,7 +826,7 @@ func controlServiceRun(req *controlRequest, u *UI) (any, *controlFailure) {
 			req.server.notify(req, "notifications/serviceStarted", api.ServiceStarted{RequestId: req.id, Instance: p.Instance,
 				Container: s.container, DocumentPath: stated(s.documentPath), Address: s.address})
 			// The instance runs until it exits: the next request takes its
-			// turn meanwhile (C2).
+			// turn meanwhile.
 			req.endTurn()
 		},
 		output: func(stream, line string) {

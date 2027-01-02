@@ -30,6 +30,9 @@ type controlSchemas struct {
 	compiled map[string]*jsonschema.Schema
 }
 
+// requestIDSchema: what a request's id is.
+const requestIDSchema = "https://xynolog.org/protocol/RequestId.json"
+
 func compileControlSchemas() (*controlSchemas, error) {
 	compiler := jsonschema.NewCompiler()
 	compiler.DefaultDraft(jsonschema.Draft2020)
@@ -45,7 +48,7 @@ func compileControlSchemas() (*controlSchemas, error) {
 		}
 	}
 	s := &controlSchemas{compiler: compiler, compiled: map[string]*jsonschema.Schema{}}
-	ids := []string{control.ErrorDataSchema}
+	ids := []string{control.ErrorDataSchema, requestIDSchema}
 	for _, m := range control.Methods {
 		ids = append(ids, m.ParamsSchema, m.ResultSchema)
 	}

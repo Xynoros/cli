@@ -36,7 +36,7 @@ func writeInference(t *testing.T, root, name, providers, engines string) {
 	t.Helper()
 	text := "apiVersion: xynolog.org/v1alpha1\nkind: Inference\nmetadata:\n  name: " + name +
 		"\nspec:\n  providers: " + providers + "\n  engines: " + engines + "\n"
-	if err := os.WriteFile(filepath.Join(root, servicetexts.ArchivistLayoutStackInference(name)), []byte(text), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, servicetexts.ArchivistLayoutFilesInferencePath(name)), []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -230,8 +230,8 @@ func TestAWorkerThatCannotStandIsRefused(t *testing.T) {
 		says []string
 	}{
 		"twice in the machine's document":       {poolOf(provided("cloud", "openai", "a"), provided("cloud", "openai", "b")), []string{"stack/workers.yaml", "spec.workers", `"cloud"`, "twice"}},
-		"the name of the knowledge base's set":  {poolOf(provided("ollama-gemma", "openai", "a")), []string{"stack/workers.yaml", `"ollama-gemma"`, filepath.FromSlash(servicetexts.ArchivistLayoutStackInference("ollama-gemma"))}},
-		"the set the stack starts on":           {poolOf(provided("anthropic", "openai", "a")), []string{"stack/workers.yaml", `"anthropic"`, filepath.FromSlash(servicetexts.ArchivistLayoutStackInference("anthropic"))}},
+		"the name of the knowledge base's set":  {poolOf(provided("ollama-gemma", "openai", "a")), []string{"stack/workers.yaml", `"ollama-gemma"`, filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath("ollama-gemma"))}},
+		"the set the stack starts on":           {poolOf(provided("anthropic", "openai", "a")), []string{"stack/workers.yaml", `"anthropic"`, filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath("anthropic"))}},
 		"an engine whose provider is not there": {poolOf(stranger), []string{"stack/workers.yaml", `"openai"`, "providers"}},
 		"no engine for any job":                 {poolOf(idle), []string{"stack/workers.yaml", `"cloud"`, "no job"}},
 	} {

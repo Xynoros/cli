@@ -300,8 +300,8 @@ func TestControlRunsAServiceUnsupervised(t *testing.T) {
 
 // An instance's name is one run's while its run is in flight, whoever runs
 // it (R6): a second run of it is refused, here and when a launcher left its
-// container. A signal is answered while the run waits on its instance (C2),
-// and once the run is answered its name has no run.
+// container. A signal is answered while the run waits on its instance, and once
+// the run is answered its name has no run.
 func TestControlRunRefusesAnInstanceInUse(t *testing.T) {
 	s := newScenario(t, "container")
 	s.extraEnv = append(s.extraEnv, "FAKERT_RUN_UNTIL=signal")

@@ -327,7 +327,7 @@ func onSharedIssuer(kbDir string) (bool, error) {
 	if kbDir == "" {
 		return true, nil
 	}
-	kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(kbDir, servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase")
+	kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(kbDir, servicetables.ArchivistLayout.Files.KnowledgeBase.Path), "KnowledgeBase")
 	if err != nil {
 		return false, err
 	}

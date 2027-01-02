@@ -38,11 +38,17 @@ type controlAnswer struct {
 // diag is what the launcher wrote to stderr.
 func answered(t *testing.T, method, params string) (answer controlAnswer, diag string) {
 	t.Helper()
+	return answeredBy(t, controlHandlers, method, params)
+}
+
+// answeredBy: answered, with operations for what each method does.
+func answeredBy(t *testing.T, operations map[string]controlHandler, method, params string) (answer controlAnswer, diag string) {
+	t.Helper()
 	m, ok := controlMethodNamed(method)
 	if !ok {
 		t.Fatalf("the control API has no method %s", method)
 	}
-	s, protocol := codecServer(t)
+	s, protocol := codecServer(t, operations)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	var id api.RequestId
@@ -53,6 +59,7 @@ func answered(t *testing.T, method, params string) (answer controlAnswer, diag s
 		ctx: ctx, cancel: cancel, server: s}
 	result, failure := req.operate()
 	s.answer(req, result, failure)
+	s.finish()
 	for _, line := range protocol.lines() {
 		var message struct {
 			ID json.RawMessage `json:"id"`
@@ -259,10 +266,8 @@ func TestControlSettingsPathOfEachDocument(t *testing.T) {
 // An operation that panics fails its request alone: it is answered -32603
 // control.failed, and stderr says what panicked (E4).
 func TestControlOperationThatPanicsFailsItsRequest(t *testing.T) {
-	about := controlHandlers["launcher.about"]
-	t.Cleanup(func() { controlHandlers["launcher.about"] = about })
-	controlHandlers["launcher.about"] = func(*controlRequest, *UI) (any, *controlFailure) { panic("a test's panic") }
-	answer, diag := answered(t, "launcher.about", `{}`)
+	panics := standIns(func(*controlRequest, *UI) (any, *controlFailure) { panic("a test's panic") })
+	answer, diag := answeredBy(t, panics, "launcher.about", `{}`)
 	if answer.Error == nil || answer.Error.Code != api.ControlRpcCodeInternalError || answer.Error.Data == nil ||
 		answer.Error.Data.Code != api.ControlErrorCodeFailed {
 		t.Fatalf("answered %+v, want -32603 %s", answer, api.ControlErrorCodeFailed)

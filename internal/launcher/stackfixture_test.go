@@ -117,11 +117,11 @@ var catalogWorkerPoolDocument = workerPoolDocument{spec: catalogWorkerPool().Spe
 // memory. A copy of a
 // pin nothing moves is refused by lint:nats-version; this is what moves it.
 func TestTheFixtureStackNamesTheDescriptorsImages(t *testing.T) {
-	kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase")
+	kb, err := stack.Read[api.StackKnowledgeBase](filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Files.KnowledgeBase.Path), "KnowledgeBase")
 	if err != nil {
 		t.Fatal(err)
 	}
-	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Stack.KnowledgeIndex), "KnowledgeIndex")
+	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(fixtureRoot, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path), "KnowledgeIndex")
 	if err != nil {
 		t.Fatal(err)
 	}

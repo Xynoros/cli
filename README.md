@@ -1033,8 +1033,14 @@ same 30 seconds, before it stops the stack they work with.
 - **stdin and stdout are the protocol's alone.** What an operation prints
   becomes its request's progress. An operation that would ask a person reads
   end of file instead.
+- **What becomes of a request is stated and proved in Protocol.** Whose turn it
+  is, the one answer each request gets, what a cancellation does and what
+  closing stdin does are steps in `protocol/lean/Xynolog/Control/`.
+  `TestControlSequences` holds the launcher to `sequence-cases.json` and
+  `lean-sequence-cases.json`: requests, and what their operations do, with what
+  is seen of each step.
 - **Closing stdin ends the server.** It cancels each request in flight, waits
-  for each to end, and exits.
+  for each operation to end, and exits.
 
 The rules are in
 [the Control API specification](https://github.com/xynolog/protocol/blob/main/contract/LAUNCHER-CONTROL.md).

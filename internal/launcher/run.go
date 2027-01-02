@@ -164,12 +164,12 @@ func runImage(u *UI, kb kbRoot, service string) (image, memory string, ok bool) 
 		}
 		return string(doc.spec.Worker.Image), string(doc.spec.Worker.Resources.Limits.Memory), true
 	}
-	base, err := stack.Read[api.StackKnowledgeBase](filepath.Join(kb.dir, servicetables.ArchivistLayout.Stack.KnowledgeBase), "KnowledgeBase")
+	base, err := stack.Read[api.StackKnowledgeBase](filepath.Join(kb.dir, servicetables.ArchivistLayout.Files.KnowledgeBase.Path), "KnowledgeBase")
 	if err != nil {
 		u.Fail("%v", err)
 		return "", "", false
 	}
-	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(kb.dir, servicetables.ArchivistLayout.Stack.KnowledgeIndex), "KnowledgeIndex")
+	index, err := stack.Read[api.KnowledgeIndex](filepath.Join(kb.dir, servicetables.ArchivistLayout.Files.KnowledgeIndex.Path), "KnowledgeIndex")
 	if err != nil {
 		u.Fail("%v", err)
 		return "", "", false

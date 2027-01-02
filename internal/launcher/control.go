@@ -42,8 +42,8 @@ const controlUsage = `Usage: xynoros control
 Serve the launcher's control API on stdin and stdout: JSON-RPC 2.0, one
 message per line. It is for a program, Desktop, that drives the launcher the
 way a person drives its commands; protocol/contract/LAUNCHER-CONTROL.md is its
-contract. It serves until stdin ends, then waits for every request in flight
-to end, and exits.
+contract. It serves until stdin ends, then cancels every request in flight,
+waits for what they had begun to end, and exits.
 `
 
 // Control implements `xynoros control`.
@@ -58,13 +58,25 @@ func Control(args []string) int {
 			return 1
 		}
 	}
+	return serveStdio(controlHandlers)
+}
+
+// serveStdio serves operations to the client on this process's stdin and
+// stdout.
+func serveStdio(operations map[string]controlHandler) int {
 	schemas, err := compileControlSchemas()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "✗ The control API's schemas do not compile: %v\n", err)
 		return 1
 	}
-	s, err := newControlServer(os.Stdout, os.Stderr, schemas)
+	home, err := os.Getwd()
 	if err != nil {
+		fmt.Fprintf(os.Stderr, "✗ cannot read the directory the control server is started in: %v\n", err)
+		return 1
+	}
+	printed := &printedOutput{drained: map[string]chan struct{}{}}
+	s := newControlServer(os.Stdout, os.Stderr, schemas, home, operations, printed.drain)
+	if err := printed.capture(s.printed); err != nil {
 		fmt.Fprintf(os.Stderr, "✗ %v\n", err)
 		return 1
 	}
@@ -75,6 +87,9 @@ func Control(args []string) int {
 		return 1
 	}
 	os.Stdin = null
+	// With SIGPIPE taken, a write to a client that is gone fails, and what runs
+	// goes on to its end. Else it would end the process.
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	return s.serve(ctx, in)
@@ -90,25 +105,27 @@ type controlServer struct {
 	// names no target is resolved. A start enters its root; each turn ends
 	// back here.
 	home string
+	// operations: what each method does.
+	operations map[string]controlHandler
+	// drain waits until everything printed before it has been carried.
+	drain func()
 
-	writeMu sync.Mutex
-
+	// mu: what the client is told and what is in flight change together, so
+	// that no line about a request follows its answer, and its id is free once
+	// it is answered. Nothing is written while mu is held: a client that reads
+	// nothing can still cancel, and stop the server.
 	mu       sync.Mutex
 	inFlight map[string]*controlRequest
 	current  *controlRequest // the exclusive request whose turn it is, which owns what is printed
-	handlers sync.WaitGroup
-	// handlerFor lets tests exercise request validation and response framing
-	// without running commands that can mutate a machine or need a live stack.
-	handlerFor func(string) controlHandler
-	// drainOutput is the production output-marker barrier. Tests that exercise
-	// request handlers without the captured stdout/stderr pipes can replace it.
-	drainOutput func()
+	unsent   []*controlLine  // what the client is told, from the line being written on
+	running  sync.WaitGroup
+	writing  sync.WaitGroup
+}
 
-	// drained: what the output readers signal when they read a turn's end
-	// marker, by marker.
-	drainMu sync.Mutex
-	drained map[string]chan struct{}
-	marks   int
+// controlLine: a message to the client, a line of its own.
+type controlLine struct {
+	text    []byte
+	written chan struct{}
 }
 
 // controlRequest: one request in flight.
@@ -125,48 +142,66 @@ type controlRequest struct {
 	answered bool
 }
 
-func newControlServer(protocol, diag *os.File, schemas *controlSchemas) (*controlServer, error) {
-	home, err := os.Getwd()
-	if err != nil {
-		return nil, fmt.Errorf("cannot read the directory the control server is started in: %v", err)
+func newControlServer(protocol, diag io.Writer, schemas *controlSchemas, home string, operations map[string]controlHandler, drain func()) *controlServer {
+	return &controlServer{protocol: protocol, diag: diag, schemas: schemas, home: home, operations: operations, drain: drain,
+		inFlight: map[string]*controlRequest{}}
+}
+
+// printed takes a line an operation printed: the request whose turn it is gets
+// it as output progress; between requests it is a diagnostic.
+func (s *controlServer) printed(line string) {
+	s.mu.Lock()
+	current := s.current
+	s.mu.Unlock()
+	if current != nil {
+		current.progress("output", line)
+	} else {
+		fmt.Fprintln(s.diag, scrubSecrets(line))
 	}
-	s := &controlServer{protocol: protocol, diag: diag, schemas: schemas, home: home,
-		inFlight: map[string]*controlRequest{}, drained: map[string]chan struct{}{}}
+}
+
+// printedOutput carries what operations print to os.Stdout and os.Stderr.
+type printedOutput struct {
+	// drained: what the readers signal when they read a turn's end marker, by
+	// marker.
+	mu      sync.Mutex
+	drained map[string]chan struct{}
+	marks   int
+	// streams: what operations print to.
+	streams []io.Writer
+}
+
+// capture makes the process's os.Stdout and os.Stderr pipes, and gives said
+// each line that is printed to either.
+func (p *printedOutput) capture(said func(string)) error {
 	for _, std := range []**os.File{&os.Stdout, &os.Stderr} {
 		r, w, err := os.Pipe()
 		if err != nil {
-			return nil, fmt.Errorf("cannot capture what operations print: %v", err)
+			return fmt.Errorf("cannot capture what operations print: %v", err)
 		}
 		*std = w
-		go s.carry(r)
+		p.streams = append(p.streams, w)
+		go p.carry(r, said)
 	}
-	return s, nil
+	return nil
 }
 
-// carry reads what operations print, a line at a time: the request whose
-// turn it is gets each as output progress; between requests it is a
-// diagnostic.
-func (s *controlServer) carry(r io.Reader) {
+func (p *printedOutput) carry(r io.Reader, said func(string)) {
 	lines := bufio.NewReader(r)
 	for {
 		line, err := lines.ReadString('\n')
-		line = strings.TrimRight(line, "\r\n")
-		if mark, ok := strings.CutPrefix(line, controlTurnMark); ok {
-			s.drainMu.Lock()
-			if done := s.drained[mark]; done != nil {
+		// What was printed last may have ended no line.
+		line, mark, marked := strings.Cut(strings.TrimRight(line, "\r\n"), controlTurnMark)
+		if line != "" || !marked && err == nil {
+			said(line)
+		}
+		if marked {
+			p.mu.Lock()
+			if done := p.drained[mark]; done != nil {
 				close(done)
-				delete(s.drained, mark)
+				delete(p.drained, mark)
 			}
-			s.drainMu.Unlock()
-		} else if line != "" || err == nil {
-			s.mu.Lock()
-			current := s.current
-			s.mu.Unlock()
-			if current != nil {
-				current.progress("output", line)
-			} else {
-				fmt.Fprintln(s.diag, scrubSecrets(line))
-			}
+			p.mu.Unlock()
 		}
 		if err != nil {
 			return
@@ -174,25 +209,21 @@ func (s *controlServer) carry(r io.Reader) {
 	}
 }
 
-// controlTurnMark begins the line that marks the end of a turn's output in
-// each captured stream.
+// controlTurnMark begins what marks the end of a turn's output in each
+// captured stream.
 const controlTurnMark = "\x00xynolog-control-turn "
 
 // drain waits until everything printed before it has been carried: a mark
 // written to each captured stream comes out after all of it.
-func (s *controlServer) drain() {
-	if s.drainOutput != nil {
-		s.drainOutput()
-		return
-	}
+func (p *printedOutput) drain() {
 	var waits []chan struct{}
-	for _, w := range []*os.File{os.Stdout, os.Stderr} {
-		s.drainMu.Lock()
-		s.marks++
-		mark := strconv.Itoa(s.marks)
+	for _, w := range p.streams {
+		p.mu.Lock()
+		p.marks++
+		mark := strconv.Itoa(p.marks)
 		done := make(chan struct{})
-		s.drained[mark] = done
-		s.drainMu.Unlock()
+		p.drained[mark] = done
+		p.mu.Unlock()
 		fmt.Fprintln(w, controlTurnMark+mark)
 		waits = append(waits, done)
 	}
@@ -202,7 +233,7 @@ func (s *controlServer) drain() {
 }
 
 // serve reads requests until in ends or ctx is done, then cancels each request
-// in flight and waits for every one to end.
+// in flight, and finishes.
 func (s *controlServer) serve(ctx context.Context, in io.Reader) int {
 	lines := make(chan []byte)
 	readErr := make(chan error, 1)
@@ -243,8 +274,15 @@ loop:
 		req.cancel()
 	}
 	s.mu.Unlock()
-	s.handlers.Wait()
+	s.finish()
 	return code
+}
+
+// finish waits for every operation to end, and for the client to be told all
+// there is to tell.
+func (s *controlServer) finish() {
+	s.running.Wait()
+	s.writing.Wait()
 }
 
 // rpcMessage: a JSON-RPC message as it is read. A member JSON-RPC does not
@@ -261,7 +299,7 @@ type rpcMessage struct {
 func (s *controlServer) receive(line []byte) {
 	trimmed := bytes.TrimSpace(line)
 	if trimmed[0] == '[' {
-		s.reply(nil, nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "this API takes no batches: send each request on its own line"})
+		s.reply(nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "this API takes no batches: send each request on its own line"})
 		return
 	}
 	var msg rpcMessage
@@ -270,72 +308,84 @@ func (s *controlServer) receive(line []byte) {
 	if err := decoder.Decode(&msg); err != nil {
 		var unknown *json.UnmarshalTypeError
 		if errors.As(err, &unknown) || strings.HasPrefix(err.Error(), "json: unknown field") {
-			s.reply(nil, nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "not a JSON-RPC request: " + err.Error()})
+			s.reply(nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "not a JSON-RPC request: " + err.Error()})
 			return
 		}
-		s.reply(nil, nil, &rpcError{Code: api.ControlRpcCodeParseError, Message: "not JSON: " + err.Error()})
+		s.reply(nil, &rpcError{Code: api.ControlRpcCodeParseError, Message: "not JSON: " + err.Error()})
 		return
 	}
 	if decoder.More() {
-		s.reply(nil, nil, &rpcError{Code: api.ControlRpcCodeParseError, Message: "more than one JSON value on a line"})
+		s.reply(nil, &rpcError{Code: api.ControlRpcCodeParseError, Message: "more than one JSON value on a line"})
 		return
 	}
 	if msg.JSONRPC != "2.0" || msg.Method == nil || *msg.Method == "" {
-		s.reply(nil, nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: `a request states "jsonrpc": "2.0" and a method`})
+		s.reply(nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: `a request states "jsonrpc": "2.0" and a method`})
 		return
 	}
 	if msg.ID == nil {
 		s.notified(*msg.Method, msg.Params)
 		return
 	}
+	if fault := s.schemas.check(requestIDSchema, msg.ID); fault != nil {
+		s.reply(nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "a request's id: " + fault.message})
+		return
+	}
 	key, ok := requestKey(msg.ID)
 	if !ok {
-		s.reply(nil, nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "a request's id is a string or an integer"})
+		s.reply(nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "a request's id is written with no fraction and no exponent"})
+		return
+	}
+	s.mu.Lock()
+	_, busy := s.inFlight[key]
+	s.mu.Unlock()
+	if busy {
+		s.reply(nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "a request with the id " + string(msg.ID) + " is in flight"})
 		return
 	}
 	method, known := controlMethodNamed(*msg.Method)
 	if !known {
-		s.reply(msg.ID, nil, &rpcError{Code: api.ControlRpcCodeMethodNotFound, Message: fmt.Sprintf("no method %q: see protocol/specs/src/control/methods.json", *msg.Method)})
+		s.reply(msg.ID, &rpcError{Code: api.ControlRpcCodeMethodNotFound, Message: fmt.Sprintf("no method %q: see protocol/specs/src/control/methods.json", *msg.Method)})
 		return
 	}
 	if failure := s.schemas.checkParams(method, msg.Params); failure != nil {
-		s.reply(msg.ID, nil, failure.rpc())
+		s.reply(msg.ID, failure.rpc())
 		return
 	}
 	var id api.RequestId
 	if err := json.Unmarshal(msg.ID, &id); err != nil {
-		s.reply(msg.ID, nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "a request's id could not be read: " + err.Error()})
+		s.reply(msg.ID, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "a request's id could not be read: " + err.Error()})
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	req := &controlRequest{id: id, key: key, method: method, params: msg.Params, ctx: ctx, cancel: cancel, server: s}
 	s.mu.Lock()
-	if _, busy := s.inFlight[key]; busy {
-		s.mu.Unlock()
-		cancel()
-		s.reply(msg.ID, nil, &rpcError{Code: api.ControlRpcCodeInvalidRequest, Message: "a request with this id is in flight"})
-		return
-	}
 	s.inFlight[key] = req
 	s.mu.Unlock()
 	if method.Exclusive {
 		req.turn = s.turns.take()
 	}
-	s.handlers.Add(1)
+	s.running.Add(1)
 	go s.run(req)
 }
 
 // requestKey: an id as this server tells ids apart, and whether it is one: a
-// string, or an integer. JSON-RPC allows null and fractions; this API does
-// not, so an id always names one request.
+// string, or an integer written as one. JSON-RPC allows null and fractions;
+// this API does not, so an id always names one request, and is sent back as
+// its client wrote it.
 func requestKey(id json.RawMessage) (string, bool) {
-	var str string
-	if json.Unmarshal(id, &str) == nil {
-		return "s:" + str, true
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(id))
+	decoder.UseNumber()
+	if err := decoder.Decode(&value); err != nil {
+		return "", false
 	}
-	text := string(bytes.TrimSpace(id))
-	if _, err := strconv.ParseInt(text, 10, 64); err == nil {
-		return "n:" + text, true
+	switch value := value.(type) {
+	case string:
+		return "s:" + value, true
+	case json.Number:
+		if n, err := value.Int64(); err == nil {
+			return "n:" + strconv.FormatInt(n, 10), true
+		}
 	}
 	return "", false
 }
@@ -392,39 +442,52 @@ func controlNotificationSchema(name string) string {
 }
 
 // run handles req in its turn, and answers it: with what its operation
-// returns, or, cancelled first, with control.cancelled. An operation that
-// cannot stop when cancelled goes on to its end holding its turn, and its
-// answer is not sent.
+// returns, or, cancelled first, with control.cancelled. Cancelled before its
+// turn came, it never runs. An operation that cannot stop when cancelled goes
+// on to its end holding its turn, and what it returns is not sent.
 func (s *controlServer) run(req *controlRequest) {
-	defer s.handlers.Done()
+	defer s.running.Done()
 	if req.turn != nil {
 		select {
 		case <-req.turn.ready:
 		case <-req.ctx.Done():
+		}
+		// Both may be so, and then it hasn't begun either. serve holds the
+		// lock while it cancels what is in flight, so nothing begins meanwhile.
+		s.mu.Lock()
+		begins := req.ctx.Err() == nil
+		if begins {
+			s.current = req
+		}
+		s.mu.Unlock()
+		if !begins {
 			s.turns.abandon(req.turn)
-			s.answer(req, nil, cancelledFailure(req))
+			s.answer(req, nil, cancelled(false))
 			return
 		}
-		s.mu.Lock()
-		s.current = req
-		s.mu.Unlock()
 	}
-	answered := make(chan struct{})
+	ended := make(chan struct{})
 	go func() {
-		defer close(answered)
+		defer close(ended)
 		result, failure := req.operate()
 		if req.turn != nil {
 			// Its output, all of it carried, comes before its answer.
 			s.drain()
 		}
-		s.answer(req, result, failure)
+		// What a cancelled operation returns may be of the cancellation's
+		// making.
+		if req.ctx.Err() == nil {
+			s.answer(req, result, failure)
+		}
 	}()
 	select {
-	case <-answered:
+	case <-ended:
 	case <-req.ctx.Done():
-		s.answer(req, nil, cancelledFailure(req))
-		<-answered
 	}
+	if req.ctx.Err() != nil {
+		s.answer(req, nil, cancelled(true))
+	}
+	<-ended
 	req.endTurn()
 }
 
@@ -448,31 +511,34 @@ func (req *controlRequest) endTurn() {
 	req.turn = nil
 }
 
-// cancelledFailure: what a cancelled request is answered with.
-func cancelledFailure(req *controlRequest) *controlFailure {
-	f := &controlFailure{code: api.ControlErrorCodeCancelled, message: "cancelled by the client"}
-	if req.method.Name == "stack.start" {
-		mayStillRun := true
-		f.mayStillRun = &mayStillRun
-		f.message = "cancelled by the client: the launcher stopped waiting, and stopped nothing it started"
+// cancelled: what a cancelled request is answered with, once its operation has
+// begun, or before.
+func cancelled(begun bool) *controlFailure {
+	message := "cancelled by the client: its turn had not come, and it never runs"
+	if begun {
+		message = "cancelled by the client: the launcher stopped waiting, and what it had begun may still run"
 	}
-	return f
+	return &controlFailure{code: api.ControlErrorCodeCancelled, message: message, mayStillRun: &begun}
 }
 
 // answer sends req's one answer, unless it has one.
 func (s *controlServer) answer(req *controlRequest, result any, failure *controlFailure) {
+	response := s.responseTo(req, result, failure)
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	if req.answered {
-		s.mu.Unlock()
 		return
 	}
 	req.answered = true
 	delete(s.inFlight, req.key)
-	s.mu.Unlock()
 	req.cancel()
+	s.say(response)
+}
+
+// responseTo: the answer to req, its result held to its schema.
+func (s *controlServer) responseTo(req *controlRequest, result any, failure *controlFailure) map[string]any {
 	if failure != nil {
-		s.reply(req.id, nil, failure.rpc())
-		return
+		return s.response(req.id, nil, failure.rpc())
 	}
 	text, err := json.Marshal(result)
 	if err == nil {
@@ -482,10 +548,9 @@ func (s *controlServer) answer(req *controlRequest, result any, failure *control
 	}
 	if err != nil {
 		fmt.Fprintf(s.diag, "✗ control: %s: %v\n", req.method.Name, err)
-		s.reply(req.id, nil, (&controlFailure{code: api.ControlErrorCodeFailed, message: "the launcher could not answer: " + err.Error(), rpcCode: api.ControlRpcCodeInternalError}).rpc())
-		return
+		return s.response(req.id, nil, (&controlFailure{code: api.ControlErrorCodeFailed, message: "the launcher could not answer: " + err.Error(), rpcCode: api.ControlRpcCodeInternalError}).rpc())
 	}
-	s.reply(req.id, json.RawMessage(text), nil)
+	return s.response(req.id, json.RawMessage(text), nil)
 }
 
 // rpcError: a JSON-RPC error object.
@@ -495,8 +560,17 @@ type rpcError struct {
 	Data    *api.ErrorData     `json:"data,omitempty"`
 }
 
-// reply writes a response: id null for a request whose id could not be read.
-func (s *controlServer) reply(id json.Marshaler, result json.RawMessage, failure *rpcError) {
+// reply answers a line that no request is taken of: id nil where it names
+// none, or one in flight.
+func (s *controlServer) reply(id json.Marshaler, failure *rpcError) {
+	response := s.response(id, nil, failure)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.say(response)
+}
+
+// response: a JSON-RPC response, an error's data held to its schema.
+func (s *controlServer) response(id json.Marshaler, result json.RawMessage, failure *rpcError) map[string]any {
 	if id == nil {
 		id = json.RawMessage("null")
 	}
@@ -515,10 +589,12 @@ func (s *controlServer) reply(id json.Marshaler, result json.RawMessage, failure
 	} else {
 		response["result"] = result
 	}
-	s.write(response)
+	return response
 }
 
-// notify sends a notification about req, held to its schema first.
+// notify sends a notification about req, held to its schema first. It waits
+// until it is written, or req is answered or cancelled: an operation says no
+// more than its client reads.
 func (s *controlServer) notify(req *controlRequest, method string, params any) {
 	if !slices.Contains(req.method.Sends, method) {
 		fmt.Fprintf(s.diag, "✗ control: %s sends none of %s (its row lists %s), and one is not sent\n", req.method.Name, method, strings.Join(req.method.Sends, ", "))
@@ -535,25 +611,51 @@ func (s *controlServer) notify(req *controlRequest, method string, params any) {
 		return
 	}
 	s.mu.Lock()
-	answered := req.answered
-	s.mu.Unlock()
-	if answered {
+	if req.answered {
+		s.mu.Unlock()
 		return
 	}
-	s.write(map[string]any{"jsonrpc": "2.0", "method": method, "params": json.RawMessage(text)})
+	written := s.say(map[string]any{"jsonrpc": "2.0", "method": method, "params": json.RawMessage(text)})
+	s.mu.Unlock()
+	select {
+	case <-written:
+	case <-req.ctx.Done():
+	}
 }
 
-// write sends one message, a line of its own.
-func (s *controlServer) write(message any) {
+// say puts message after all that the client is told before it, and doesn't
+// wait for it to be written. The caller holds s.mu.
+func (s *controlServer) say(message any) (written <-chan struct{}) {
+	line := &controlLine{written: make(chan struct{})}
 	text, err := json.Marshal(message)
 	if err != nil {
 		fmt.Fprintf(s.diag, "✗ control: a message could not be written: %v\n", err)
-		return
+		close(line.written)
+		return line.written
 	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-	if _, err := s.protocol.Write(append(text, '\n')); err != nil {
-		fmt.Fprintf(s.diag, "✗ control: writing the control stream: %v\n", err)
+	line.text = append(text, '\n')
+	s.unsent = append(s.unsent, line)
+	if len(s.unsent) == 1 {
+		s.writing.Add(1)
+		go s.write()
+	}
+	return line.written
+}
+
+// write writes each line that is unsent, in order, until none is.
+func (s *controlServer) write() {
+	defer s.writing.Done()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for len(s.unsent) > 0 {
+		line := s.unsent[0]
+		s.mu.Unlock()
+		if _, err := s.protocol.Write(line.text); err != nil {
+			fmt.Fprintf(s.diag, "✗ control: writing the control stream: %v\n", err)
+		}
+		close(line.written)
+		s.mu.Lock()
+		s.unsent = s.unsent[1:]
 	}
 }
 

@@ -37,7 +37,7 @@ func recordFiles(t *testing.T) map[string]string {
 		t.Fatal(err)
 	}
 	var layout struct {
-		Streams   map[string]struct{ Path string }
+		Streams   map[string]struct{ Directory string }
 		EventFile struct{ Name string }
 	}
 	if err := json.Unmarshal(text, &layout); err != nil {
@@ -50,7 +50,10 @@ func recordFiles(t *testing.T) map[string]string {
 	named := strings.NewReplacer("{", "", "}", "")
 	files := map[string]string{}
 	for kind, log := range layout.Streams {
-		files[named.Replace(log.Path+"/"+layout.EventFile.Name)] = `{"of":"` + kind + `"}` + "\n"
+		if log.Directory == "" {
+			t.Fatalf("the layout has no directory for the log of a %s: %s", kind, text)
+		}
+		files[named.Replace(log.Directory+"/"+layout.EventFile.Name)] = `{"of":"` + kind + `"}` + "\n"
 	}
 	return files
 }
@@ -71,7 +74,7 @@ func fakeKB(t *testing.T) string {
 	}
 	write("docs/overview.md", "# Overview\n")
 	write("notes/thesis.md", "# Thesis\n")
-	write(servicetables.ArchivistLayout.ProjectFile, "project:\n  name: testkb\ngit:\n  sync: false\nsite:\n  domain: example.org\n  siteName: Test KB\n")
+	write(servicetables.ArchivistLayout.Files.ProjectFile.Path, "project:\n  name: testkb\ngit:\n  sync: false\nsite:\n  domain: example.org\n  siteName: Test KB\n")
 	for rel, events := range recordFiles(t) {
 		write(rel, events)
 	}
@@ -117,7 +120,7 @@ func TestExportCarriesTheDurableKBAndExcludesGit(t *testing.T) {
 	}
 	got := strings.Join(archiveEntries(t, out), "\n")
 
-	for _, want := range append(slices.Collect(maps.Keys(recordFiles(t))), "docs/overview.md", "notes/thesis.md", servicetables.ArchivistLayout.ProjectFile) {
+	for _, want := range append(slices.Collect(maps.Keys(recordFiles(t))), "docs/overview.md", "notes/thesis.md", servicetables.ArchivistLayout.Files.ProjectFile.Path) {
 		if !strings.Contains(got, want) {
 			t.Errorf("archive is missing %q; it holds:\n%s", want, got)
 		}
@@ -221,7 +224,7 @@ func TestExportWithGitIncludesTheRepo(t *testing.T) {
 		}
 	}
 	// The durable KB is in BOTH — the flag adds, it never substitutes.
-	for _, always := range append(slices.Collect(maps.Keys(recordFiles(t))), servicetables.ArchivistLayout.ProjectFile, "docs/overview.md") {
+	for _, always := range append(slices.Collect(maps.Keys(recordFiles(t))), servicetables.ArchivistLayout.Files.ProjectFile.Path, "docs/overview.md") {
 		if !strings.Contains(withGit, always) || !strings.Contains(without, always) {
 			t.Errorf("%q must be in both archives", always)
 		}

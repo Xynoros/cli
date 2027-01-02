@@ -669,14 +669,9 @@ func TestControlFaultKeywordsAreTheSchemas(t *testing.T) {
 	}
 }
 
-// TestEveryHandlerSendsWhatItsRowLists holds each handler to its method's
-// sends both ways. A notification other than progress is sent where its
-// handler calls notify with its name, so the names a handler's body notifies
-// are its row's. Progress is said through the request's UI, which says
-// nothing for a method whose row lists none (controlRequest.ui), so a row that
-// lists progress has a handler that takes its UI.
-func TestEveryHandlerSendsWhatItsRowLists(t *testing.T) {
-	const progress = "notifications/progress"
+// handlers: the function that handles each method, as it is written.
+func handlers(t *testing.T) map[string]*ast.FuncDecl {
+	t.Helper()
 	fset := gotoken.NewFileSet()
 	funcs := map[string]*ast.FuncDecl{}
 	handlerOf := map[string]string{}
@@ -719,12 +714,26 @@ func TestEveryHandlerSendsWhatItsRowLists(t *testing.T) {
 	if len(handlerOf) != len(controlHandlers) {
 		t.Fatalf("read %d handlers from controlHandlers' literal; it holds %d", len(handlerOf), len(controlHandlers))
 	}
-	for _, m := range control.Methods {
-		fn := funcs[handlerOf[m.Name]]
-		if fn == nil {
-			t.Errorf("%s: no function %q handles it", m.Name, handlerOf[m.Name])
-			continue
+	handlers := map[string]*ast.FuncDecl{}
+	for method, name := range handlerOf {
+		if handlers[method] = funcs[name]; handlers[method] == nil {
+			t.Fatalf("%s: no function %q handles it", method, name)
 		}
+	}
+	return handlers
+}
+
+// TestEveryHandlerSendsWhatItsRowLists holds each handler to its method's
+// sends both ways. A notification other than progress is sent where its
+// handler calls notify with its name, so the names a handler's body notifies
+// are its row's. Progress is said through the request's UI, which says
+// nothing for a method whose row lists none (controlRequest.ui), so a row that
+// lists progress has a handler that takes its UI.
+func TestEveryHandlerSendsWhatItsRowLists(t *testing.T) {
+	const progress = "notifications/progress"
+	handlers := handlers(t)
+	for _, m := range control.Methods {
+		fn := handlers[m.Name]
 		var notified []string
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
@@ -755,6 +764,32 @@ func TestEveryHandlerSendsWhatItsRowLists(t *testing.T) {
 	}
 }
 
+// The methods whose handler ends its turn before it returns are those that
+// methods.json says give up their turn.
+func TestEveryHandlerGivesUpItsTurnWhereItsRowSaysSo(t *testing.T) {
+	var table struct {
+		Methods []struct {
+			Name        string `json:"name"`
+			GivesUpTurn *bool  `json:"givesUpTurn"`
+		} `json:"methods"`
+	}
+	readControlSpec(t, "methods.json", &table)
+	handlers := handlers(t)
+	for _, m := range table.Methods {
+		ends := false
+		ast.Inspect(handlers[m.Name].Body, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok {
+				sel, ok := call.Fun.(*ast.SelectorExpr)
+				ends = ends || ok && sel.Sel.Name == "endTurn"
+			}
+			return true
+		})
+		if m.GivesUpTurn == nil || *m.GivesUpTurn != ends {
+			t.Errorf("%s: its handler ends its turn before it returns: %v, and methods.json does not say so", m.Name, ends)
+		}
+	}
+}
+
 // TestARequestSendsOnlyWhatItsRowLists: a request's UI says each line as
 // progress when its method's row lists progress, and nothing over the stream
 // when it lists none; a notification its row does not list is not sent, and
@@ -765,16 +800,16 @@ func TestARequestSendsOnlyWhatItsRowLists(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range control.Methods {
-		s, protocol := codecServer(t)
-		req := &controlRequest{id: id, method: m, server: s}
+		s, protocol := codecServer(t, controlHandlers)
+		req := &controlRequest{id: id, method: m, ctx: t.Context(), server: s}
 		req.ui().Log("a line")
 		sent := len(protocol.lines())
 		if want := slices.Contains(m.Sends, "notifications/progress"); (sent == 1) != want || sent > 1 {
 			t.Errorf("%s: its UI sent %d lines for one; its row lists progress: %v", m.Name, sent, want)
 		}
 	}
-	s, protocol := codecServer(t)
-	about := &controlRequest{id: id, method: control.LauncherAbout.MethodRow, server: s}
+	s, protocol := codecServer(t, controlHandlers)
+	about := &controlRequest{id: id, method: control.LauncherAbout.MethodRow, ctx: t.Context(), server: s}
 	s.notify(about, "notifications/userAction", api.UserAction{RequestId: id, VerificationUri: "https://issuer.example/device", UserCode: "ABCD-EFGH", ExpiresInSeconds: 600})
 	if lines := protocol.lines(); len(lines) != 0 {
 		t.Errorf("launcher.about sent %v, which its row lists none of", lines)

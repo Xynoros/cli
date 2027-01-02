@@ -41,7 +41,7 @@ type Files struct {
 // InferenceNames: the Inference documents the knowledge base at root holds,
 // by name, sorted.
 func InferenceNames(root string) []string {
-	matches, _ := filepath.Glob(filepath.Join(root, servicetexts.ArchivistLayoutStackInference("*")))
+	matches, _ := filepath.Glob(filepath.Join(root, servicetexts.ArchivistLayoutFilesInferencePath("*")))
 	names := make([]string, 0, len(matches))
 	for _, m := range matches {
 		names = append(names, strings.TrimSuffix(filepath.Base(m), filepath.Ext(m)))
@@ -53,7 +53,7 @@ func InferenceNames(root string) []string {
 // LoadInference reads the Inference document named name of the knowledge base
 // at root, held to its schema and to its name, which is its file's.
 func LoadInference(root, name string) (api.Inference, error) {
-	file := filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(name))
+	file := filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath(name))
 	doc, err := Read[api.Inference](filepath.Join(root, file), "Inference")
 	if err != nil {
 		return api.Inference{}, err
@@ -71,9 +71,9 @@ func LoadInference(root, name string) (api.Inference, error) {
 // is the machine's to keep.
 func Load(root, inference string) (*Stack, error) {
 	files := Files{
-		KnowledgeBase:  filepath.FromSlash(servicetables.ArchivistLayout.Stack.KnowledgeBase),
-		KnowledgeIndex: filepath.FromSlash(servicetables.ArchivistLayout.Stack.KnowledgeIndex),
-		Inference:      filepath.FromSlash(servicetexts.ArchivistLayoutStackInference(inference)),
+		KnowledgeBase:  filepath.FromSlash(servicetables.ArchivistLayout.Files.KnowledgeBase.Path),
+		KnowledgeIndex: filepath.FromSlash(servicetables.ArchivistLayout.Files.KnowledgeIndex.Path),
+		Inference:      filepath.FromSlash(servicetexts.ArchivistLayoutFilesInferencePath(inference)),
 	}
 	at := func(path string) string { return filepath.Join(root, path) }
 	st := &Stack{Files: files}
@@ -87,7 +87,7 @@ func Load(root, inference string) (*Stack, error) {
 	if st.Inference, err = LoadInference(root, inference); err != nil {
 		return nil, err
 	}
-	issuer := filepath.Join(servicetables.ArchivistLayout.Stack.Directory, IssuerFile)
+	issuer := filepath.Join(servicetables.ArchivistLayout.StackDirectory, IssuerFile)
 	if _, err := os.Stat(at(issuer)); err == nil {
 		return nil, fmt.Errorf("%s: the issuer the launcher runs is the machine's, described once for every knowledge base in the launcher's state home (%s), and a knowledge base names it as spec.issuer.shared — delete %s", issuer, filepath.Join(StateHomeDir, IssuerFile), issuer)
 	}
